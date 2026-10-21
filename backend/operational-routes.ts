@@ -14,6 +14,7 @@ import { dealInput, dealPatchInput } from './orkto-core/deal-input.js';
 import { scheduleRepurchaseCandidate } from './orkto-core/repurchase-scheduler.js';
 import { buildRadarSnapshot } from './orkto-core/radar.js';
 import { buildPlaybookPreview, getPlaybookDefinition } from './orkto-core/playbooks.js';
+import { aggregateEfficiencyUsage, estimatePlanCost, latestTariffFor, planExecution } from './wiaos/efficiency.js';
 import { applyResponsePipeline } from './wiaos/response-pipeline.js';
 import { buildVerifiedCommercialFact, persistAutomaticMemory } from './orkto-core/memory-engine.js';
 import { logStructured } from './observability/structured-logger.js';
@@ -340,6 +341,48 @@ export function registerOperationalRoutes(app: Express, authenticate: RequestHan
       const preview = buildPlaybookPreview(definition, { featureKey: definition.key, featureState });
       res.json({ data: { ...preview, read_only: true, execution_available: false } });
     } catch (error) { failure(res, error, 'Não foi possível calcular a prévia do Playbook.'); }
+  });
+
+  // WIA Efficiency R1: rotas somente leitura. O plano não executa inferência,
+  // não reserva Pulso e não traz dados pessoais; métricas agregam o ledger por
+  // workspace. Tarifa/política são lidas pelo client de serviço (service_role
+  // only por migration), nunca pelo client autenticado do request.
+  app.get('/api/wia-efficiency/plan', authenticate, requireDb, async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    const context = await workspaceContext(req, res, db, false); if (!context) return;
+    const messageInput = z.object({ message: z.string().trim().min(1).max(2000) }).safeParse(req.query);
+    if (!messageInput.success) return res.status(400).json({ error: 'Envie a mensagem por ?message= (1 a 2000 caracteres).', category: 'validation_error' });
+    try {
+      const plan = planExecution({ message: messageInput.data.message, env: process.env });
+      if (plan.tier > 1 && plan.authorized_model) {
+        const tariffResult = await db.from('orkto_model_tariffs').select('provider,model,version,input_microusd_per_million,output_microusd_per_million,cached_microusd_per_million,effective_from,effective_until')
+          .eq('provider', plan.authorized_model.provider).eq('model', plan.authorized_model.model_id)
+          .order('version', { ascending: false }).limit(10);
+        if (tariffResult.error) throw tariffResult.error;
+        const tariff = latestTariffFor((tariffResult.data || []) as Record<string, unknown>[], plan.authorized_model.provider, plan.authorized_model.model_id);
+        const cost = estimatePlanCost(plan, tariff);
+        res.json({ data: { ...plan, cost_estimate: { ...cost, provenance: cost.valid ? 'heuristic_tokens_with_approved_tariff' : 'unavailable_without_effective_tariff' } } });
+      } else {
+        res.json({ data: { ...plan, cost_estimate: { microusd: null, valid: false, tariffVersion: null, provenance: 'zero_inference' } } });
+      }
+    } catch (error) { failure(res, error, 'Não foi possível calcular o plano de eficiência.'); }
+  });
+
+  app.get('/api/wia-efficiency/metrics', authenticate, requireDb, async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    const context = await workspaceContext(req, res, db, false); if (!context) return;
+    try {
+      const rawMonth = req.query.month;
+      if (rawMonth !== undefined && (typeof rawMonth !== 'string' || !/^\d{4}-\d{2}$/.test(rawMonth))) {
+        return res.status(400).json({ error: 'Mês inválido. Use o formato AAAA-MM.', category: 'validation_error' });
+      }
+      const month = rawMonth ? `${rawMonth}-01` : `${new Date().toISOString().slice(0, 7)}-01`;
+      const usageResult = await db.from('orkto_model_usage').select('provider,model,task_class,gateway,prompt_tokens,cached_input_tokens,completion_tokens,total_tokens,latency_ms,mode,created_at')
+        .eq('workspace_id', context.id).eq('billing_period_start', month).order('created_at', { ascending: false }).limit(5000);
+      if (usageResult.error) throw usageResult.error;
+      const summary = aggregateEfficiencyUsage(usageResult.data || []);
+      res.json({ data: { ...summary, read_only: true, billing_period_start: month, coverage: summary.coverage } });
+    } catch (error) { failure(res, error, 'Não foi possível agregar o consumo de eficiência.'); }
   });
 
   app.get('/api/integrations/status', authenticate, requireDb, async (req,res)=>{
