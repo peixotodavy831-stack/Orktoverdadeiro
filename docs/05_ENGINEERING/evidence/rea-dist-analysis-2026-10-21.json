@@ -1,0 +1,15 @@
+﻿{
+    "evidence_id":  "ev_3ddfebeabee87f42a8865af4671ac7d50369759394292268c00de469b309673f",
+    "subject_name":  "dist",
+    "subject_format":  "directory",
+    "provider":  "{\"id\":\"rea-javascript-application\",\"name\":\"REA JavaScript application analyzer\",\"version\":\"1\"}",
+    "operation":  "analyze_javascript_application",
+    "predicate_type":  "rea.javascript-application-analysis",
+    "authority":  "\"shipped-artifact\"",
+    "confidence":  "derived",
+    "root_artifact_sha256":  "126f2c61644010229f11939645d04bf7246fec6c157efb8b4ff5e6ffbc657924",
+    "statistics":  "{\"relevant_files\":43,\"nested_asar_containers\":0,\"text_bytes_read\":4088550,\"invalid_utf8_files\":0,\"parsed_javascript_files\":34,\"skipped_javascript_files\":1,\"visited_ast_nodes\":671090,\"findings\":1325,\"modules\":10,\"parse_failures\":0}",
+    "summary":  "{\"browser_windows\":0,\"explicit_web_preferences\":0,\"preload_entrypoints\":0,\"context_bridge_apis\":0,\"exposed_api_members\":0,\"ipc\":{\"operations\":0,\"literal_channels\":0,\"dynamic_channel_operations\":0,\"renderer_transmissions\":0,\"renderer_listeners\":0,\"main_handlers\":0,\"paired_renderer_transmissions\":0,\"ambiguous_renderer_transmissions\":0,\"unpaired_literal_renderer_transmissions\":0},\"sender_validation_observations\":0,\"utility_processes\":0,\"resolved_utility_entrypoints\":0,\"native_addon_bindings\":0,\"resolved_native_addon_bindings\":0}",
+    "limitations":  "[\"CommonJS and ESM binding relationships were recovered from inert syntax and resolved only within the inventoried artifact container.\",\"Graph coverage is incomplete; unavailable facts remain explicit and must not be read as absence.\",\"JavaScript and HTML were parsed as inert text; bundle bootstrap code was never executed.\",\"Static imports, entrypoints, workers, endpoints, and storage relationships do not prove runtime execution.\",\"Static paths and relationships may remain unresolved when expressions are dynamic or obfuscated.\",\"Webpack/Rspack factories were recovered from AST literals; REA did not invoke push handlers or bundle bootstrap code.\",\"assets/vendor-react-SmLouXSA.js: Resource constraint during analyze_javascript_application: Owned JavaScript worker exhausted its heap while analyzing assets/vendor-react-SmLouXSA.js during static\"]",
+    "captured_at":  "2026-10-21T14:58:35Z"
+}

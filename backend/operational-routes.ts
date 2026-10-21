@@ -13,6 +13,7 @@ import { serviceInput } from './orkto-core/service-input.js';
 import { dealInput, dealPatchInput } from './orkto-core/deal-input.js';
 import { scheduleRepurchaseCandidate } from './orkto-core/repurchase-scheduler.js';
 import { buildRadarSnapshot } from './orkto-core/radar.js';
+import { buildPlaybookPreview, getPlaybookDefinition } from './orkto-core/playbooks.js';
 import { applyResponsePipeline } from './wiaos/response-pipeline.js';
 import { buildVerifiedCommercialFact, persistAutomaticMemory } from './orkto-core/memory-engine.js';
 import { logStructured } from './observability/structured-logger.js';
@@ -323,6 +324,22 @@ export function registerOperationalRoutes(app: Express, authenticate: RequestHan
         coverage: { partial: incomplete.length > 0, limited_sources: incomplete, leads_evaluated: messagesComplete },
       } });
     } catch (error) { failure(res, error, 'Não foi possível calcular o Radar.'); }
+  });
+
+  app.get('/api/playbooks/:key/preview', authenticate, requireDb, async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    const context = await workspaceContext(req, res, db, false); if (!context) return;
+    const requestDb = req.authenticatedSupabase || db;
+    const definition = getPlaybookDefinition(String(req.params.key || ''));
+    if (!definition) return res.status(404).json({ error: 'Playbook não encontrado.', category: 'not_found' });
+    try {
+      const configResult = await requestDb.from('orkto_feature_configs').select('status').eq('workspace_id', context.id).eq('feature_key', definition.key).maybeSingle();
+      if (configResult.error) throw configResult.error;
+      const row = configResult.data as { status?: unknown } | null;
+      const featureState = row && row.status === 'ACTIVE' ? 'active' : row ? 'inactive' : 'off_by_default';
+      const preview = buildPlaybookPreview(definition, { featureKey: definition.key, featureState });
+      res.json({ data: { ...preview, read_only: true, execution_available: false } });
+    } catch (error) { failure(res, error, 'Não foi possível calcular a prévia do Playbook.'); }
   });
 
   app.get('/api/integrations/status', authenticate, requireDb, async (req,res)=>{
