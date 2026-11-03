@@ -45,7 +45,9 @@ export async function decideWithWia(input: {
       decision: wiaDecisionSchema.parse({
         action: failed ? 'ask_clarification' : 'answer',
         messageDraft: failed ? 'Não consegui consultar esses dados agora. Nenhuma ação foi executada.' : messageForTool(route.name, run.output),
-        sourceIds: run.execution.sourceIds,
+        // The decision contract carries a bounded preview; the audited tool
+        // execution below retains the complete set (up to its own limit).
+        sourceIds: run.execution.sourceIds.slice(0,30),
         confidenceSignal: failed ? 'low' : 'high',
         requiresApproval: false,
         reasonCode: failed ? 't0_tool_unavailable' : `t0_${route.name}`,

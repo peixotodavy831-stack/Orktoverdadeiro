@@ -25,8 +25,9 @@ function fakeRead(rows: Record<string,unknown>[]) {
 
 test('trusted T0 query derives quote evidence from the authorized workspace', async () => {
   const rows=[
-    {id:'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa',workspace_id:workspaceA,status:'pending',total:10},
-    {id:'bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb',workspace_id:workspaceB,status:'pending',total:999},
+    {id:'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa',workspace_id:workspaceA,status:'pending',total:10,archived_at:null},
+    {id:'bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb',workspace_id:workspaceB,status:'pending',total:999,archived_at:null},
+    {id:'archived',workspace_id:workspaceA,status:'pending',total:9999,archived_at:'2026-01-01'},
   ];
   const db={from(table:string) { assert.equal(table,'quotes'); return fakeRead(rows); }};
   const route=routeT0Request('Mostre os orçamentos abertos');
@@ -46,7 +47,7 @@ test('unsupported model prompts never become caller-supplied execution evidence'
 });
 
 test('bounded T0 reads do not claim a false total when more rows exist', async () => {
-  const rows=Array.from({length:51},(_,i)=>({id:`quote-${i}`,workspace_id:workspaceA,status:'pending',total:10}));
+  const rows=Array.from({length:51},(_,i)=>({id:`quote-${i}`,workspace_id:workspaceA,status:'pending',total:10,archived_at:null}));
   const db={from(table:string) { assert.equal(table,'quotes'); return fakeRead(rows); }};
   const result=await executeTrustedT0(db,workspaceA,routeT0Request('orçamentos abertos')!);
   assert.equal(result.sourceIds.length,50);

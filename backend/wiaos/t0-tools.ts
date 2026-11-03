@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { ToolRegistry } from './tool-registry.js';
+import { operationalReadNames, readOperationalT0, type OperationalReadName, type OperationalReadResult } from '../../supabase/functions/orkto-core-mutations/_shared/wia-operational-read.js';
 
 const money = z.coerce.number().finite().nonnegative();
 const sourceIds = z.array(z.string()).max(100);
@@ -48,6 +49,7 @@ export type CustomerOperationalContext = {
 };
 
 export interface T0DataSource {
+  getOperationalRead?(tenantId: string, name: OperationalReadName, input: Record<string,unknown>, now: Date): Promise<OperationalReadResult>;
   getSalesToday(tenantId: string, start: string, end: string): Promise<SaleRow[]>;
   getOpenQuotes(tenantId: string, limit: number): Promise<QuoteRow[]>;
   getCustomer(tenantId: string, lookup: { customerId?: string; phone?: string }): Promise<CustomerRow | null>;
@@ -73,19 +75,23 @@ function exactPhoneCandidates(phone: string): string[] {
 export class SupabaseT0DataSource implements T0DataSource {
   constructor(private readonly client: SupabaseClient) {}
 
+  getOperationalRead(tenantId: string, name: OperationalReadName, input: Record<string,unknown>, now: Date) {
+    return readOperationalT0(this.client,tenantId,name,input,now);
+  }
+
   async getSalesToday(tenantId: string, start: string, end: string): Promise<SaleRow[]> {
     const result = await this.client.from('quotes')
       .select('id,quote_number,client_name,total,approved_at')
-      .eq('workspace_id', tenantId).eq('status', 'approved')
+      .eq('workspace_id', tenantId).is('archived_at',null).eq('status', 'approved')
       .gte('approved_at', start).lt('approved_at', end)
-      .order('approved_at', { ascending: false }).limit(100);
+      .order('approved_at', { ascending: false }).limit(101);
     return unwrap(result, z.array(saleRowSchema));
   }
 
   async getOpenQuotes(tenantId: string, limit: number): Promise<QuoteRow[]> {
     const result = await this.client.from('quotes')
       .select('id,quote_number,client_name,total,status,updated_at')
-      .eq('workspace_id', tenantId).in('status', ['pending', 'sent', 'viewed'])
+      .eq('workspace_id', tenantId).is('archived_at',null).in('status', ['pending', 'sent', 'viewed'])
       .order('updated_at', { ascending: false }).limit(limit);
     return unwrap(result, z.array(quoteRowSchema));
   }
@@ -93,7 +99,7 @@ export class SupabaseT0DataSource implements T0DataSource {
   async getCustomer(tenantId: string, lookup: { customerId?: string; phone?: string }): Promise<CustomerRow | null> {
     let query = this.client.from('clients')
       .select('id,name,phone,company,vehicle_or_service,notes,quote_count,total_revenue,last_contact_date')
-      .eq('workspace_id', tenantId);
+      .eq('workspace_id', tenantId).is('archived_at',null);
     query = lookup.customerId ? query.eq('id', lookup.customerId) : query.in('phone', exactPhoneCandidates(lookup.phone!));
     const result = await query.maybeSingle();
     return unwrap(result, customerRowSchema.nullable());
@@ -134,27 +140,29 @@ const customerInput = z.object({ customerId: z.string().uuid().optional(), phone
   .refine(value => Boolean(value.customerId) !== Boolean(value.phone), 'Informe somente customerId ou phone.');
 
 export function createT0ToolRegistry(dataSource: T0DataSource): ToolRegistry {
-  return new ToolRegistry()
+  const registry = new ToolRegistry()
     .register({
       name: 'get_sales_today', purpose: 'Consulta vendas aprovadas em um dia UTC.', requiredPermission: 'sales:read', timeoutMs: 5_000,
       inputSchema: datedInput,
-      outputSchema: z.object({ date: z.string(), timezone: z.literal('UTC'), salesCount: z.number().int(), total: money, sales: z.array(saleRowSchema), sourceIds }),
+      outputSchema: z.object({ date: z.string(), timezone: z.literal('UTC'), salesCount: z.number().int(), total: money, sales: z.array(saleRowSchema), truncated:z.boolean(), sourceIds }),
       async execute(input, context) {
         const date = input.date ?? (context.now ?? new Date()).toISOString().slice(0, 10);
         const start = new Date(`${date}T00:00:00.000Z`);
         const end = new Date(start); end.setUTCDate(end.getUTCDate() + 1);
-        const sales = await dataSource.getSalesToday(context.tenant.tenantId, start.toISOString(), end.toISOString());
-        return { date, timezone: 'UTC' as const, salesCount: sales.length, total: sales.reduce((sum, item) => sum + item.total, 0), sales, sourceIds: sales.map(item => `quote:${item.id}`) };
+        const found = await dataSource.getSalesToday(context.tenant.tenantId, start.toISOString(), end.toISOString());
+        const sales = found.slice(0,100);
+        return { date, timezone: 'UTC' as const, salesCount: sales.length, total: sales.reduce((sum, item) => sum + item.total, 0), sales, truncated:found.length>100, sourceIds: sales.map(item => `quote:${item.id}`) };
       },
       sourceIds: output => output.sourceIds,
     })
     .register({
       name: 'get_open_quotes', purpose: 'Lista orçamentos comerciais ainda abertos.', requiredPermission: 'quotes:read', timeoutMs: 5_000,
       inputSchema: limitInput,
-      outputSchema: z.object({ count: z.number().int(), total: money, quotes: z.array(quoteRowSchema), sourceIds }),
+      outputSchema: z.object({ count: z.number().int(), total: money, quotes: z.array(quoteRowSchema), truncated:z.boolean(), limit:z.number().int(), sourceIds }),
       async execute(input, context) {
-        const quotes = await dataSource.getOpenQuotes(context.tenant.tenantId, input.limit);
-        return { count: quotes.length, total: quotes.reduce((sum, item) => sum + item.total, 0), quotes, sourceIds: quotes.map(item => `quote:${item.id}`) };
+        const found = await dataSource.getOpenQuotes(context.tenant.tenantId, input.limit+1);
+        const quotes = found.slice(0,input.limit);
+        return { count: quotes.length, total: quotes.reduce((sum, item) => sum + item.total, 0), quotes, truncated:found.length>input.limit,limit:input.limit, sourceIds: quotes.map(item => `quote:${item.id}`) };
       }, sourceIds: output => output.sourceIds,
     })
     .register({
@@ -183,10 +191,23 @@ export function createT0ToolRegistry(dataSource: T0DataSource): ToolRegistry {
     .register({
       name: 'get_pending_approvals', purpose: 'Lista aprovações que aguardam decisão humana.', requiredPermission: 'approvals:read', timeoutMs: 5_000,
       inputSchema: limitInput,
-      outputSchema: z.object({ count: z.number().int(), approvals: z.array(approvalRowSchema), sourceIds }),
+      outputSchema: z.object({ count: z.number().int(), approvals: z.array(approvalRowSchema), truncated:z.boolean(),limit:z.number().int(), sourceIds }),
       async execute(input, context) {
-        const approvals = await dataSource.getPendingApprovals(context.tenant.tenantId, input.limit);
-        return { count: approvals.length, approvals, sourceIds: approvals.map(item => `approval:${item.id}`) };
+        const found = await dataSource.getPendingApprovals(context.tenant.tenantId, input.limit+1);
+        const approvals = found.slice(0,input.limit);
+        return { count: approvals.length, approvals, truncated:found.length>input.limit,limit:input.limit, sourceIds: approvals.map(item => `approval:${item.id}`) };
       }, sourceIds: output => output.sourceIds,
     });
+  for (const name of operationalReadNames) registry.register({
+    name, purpose:'Consulta operacional persistida, somente leitura e limitada à empresa atual.',
+    requiredPermission:name === 'get_awaiting_quotes' ? 'quotes:read' : name === 'get_followup_tasks' ? 'customers:read' : 'sales:read',
+    timeoutMs:5_000,
+    inputSchema:name === 'get_deal_history' ? z.object({dealId:z.string().uuid()}).strict() : z.object({}).strict(),
+    outputSchema:z.object({message:z.string().min(1),sourceIds,truncated:z.boolean()}),
+    async execute(input,context) {
+      if (!dataSource.getOperationalRead) throw new Error('WIA_OPERATIONAL_READER_UNAVAILABLE');
+      return dataSource.getOperationalRead(context.tenant.tenantId,name,input,context.now ?? new Date());
+    }, sourceIds:output=>output.sourceIds,
+  });
+  return registry;
 }

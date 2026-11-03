@@ -1,6 +1,7 @@
 import { messageForTool, type T0Route } from './wia-t0.ts';
 import { prepareProposalRecovery } from './proposal-recovery.ts';
 import {prepareWhatsAppReply} from './whatsapp-reply.ts';
+import {operationalReadNames,readOperationalT0,type OperationalReadName} from './wia-operational-read.ts';
 
 type QueryResult = { data: any; error: { message: string } | null };
 function requireData(result: QueryResult) {
@@ -45,15 +46,17 @@ export async function executeTrustedT0(db: any, workspaceId: string, route: T0Ro
   if (route.name === 'get_sales_today') {
     const start = new Date().toISOString().slice(0,10) + 'T00:00:00.000Z';
     const end = new Date(Date.parse(start) + 86_400_000).toISOString();
-    const rows = requireData(await db.from('quotes').select('id,total').eq('workspace_id',workspaceId)
+    const rows = requireData(await db.from('quotes').select('id,total').eq('workspace_id',workspaceId).is('archived_at',null)
       .eq('status','approved').gte('approved_at',start).lt('approved_at',end).limit(101)) || [];
     const bounded=rows.slice(0,100);
     output = { salesCount:bounded.length,truncated:rows.length>100,total:bounded.reduce((sum:number,row:any)=>sum+Number(row.total||0),0),sourceIds:bounded.map((row:any)=>`quote:${row.id}`) };
   } else if (route.name === 'get_open_quotes') {
-    const rows = requireData(await db.from('quotes').select('id,total').eq('workspace_id',workspaceId)
+    const rows = requireData(await db.from('quotes').select('id,total').eq('workspace_id',workspaceId).is('archived_at',null)
       .in('status',['pending','sent','viewed']).order('updated_at',{ascending:false}).limit(51)) || [];
     const bounded=rows.slice(0,50);
     output = { count:bounded.length,truncated:rows.length>50,total:bounded.reduce((sum:number,row:any)=>sum+Number(row.total||0),0),sourceIds:bounded.map((row:any)=>`quote:${row.id}`) };
+  } else if (operationalReadNames.includes(route.name as OperationalReadName)) {
+    output = await readOperationalT0(db,workspaceId,route.name as OperationalReadName,route.input);
   } else if (route.name === 'get_pending_approvals') {
     const rows = requireData(await db.from('orkto_approval_tasks').select('id').eq('workspace_id',workspaceId)
       .eq('status','pending').limit(51)) || [];
@@ -90,7 +93,7 @@ export async function executeTrustedT0(db: any, workspaceId: string, route: T0Ro
   } else throw new Error('WIA_ROUTE_UNSUPPORTED');
   const sourceIds = output.sourceIds as string[];
   const durationMs = Date.now()-began;
-  return { decision:{ action:'answer',messageDraft:messageForTool(route.name,output),sourceIds,confidenceSignal:'high',
+  return { decision:{ action:'answer',messageDraft:messageForTool(route.name,output),sourceIds:sourceIds.slice(0,30),confidenceSignal:'high',
     requiresApproval:false,reasonCode:`t0_${route.name}` }, sourceIds,durationMs,
     toolExecutions:[{toolName:route.name,status:'succeeded',sourceIds,durationMs}] };
 }

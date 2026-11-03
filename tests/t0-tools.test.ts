@@ -12,7 +12,7 @@ class FakeDataSource implements T0DataSource {
   fail = false;
   private check(id: string) { this.observedTenantIds.push(id); if (this.fail) throw new Error('database offline'); }
   async getSalesToday(id: string): Promise<SaleRow[]> { this.check(id); return [{ id: 'sale-1', quote_number: 'ORC-1', client_name: 'Ana', total: 1250, approved_at: '2026-09-25T10:00:00Z' }]; }
-  async getOpenQuotes(id: string): Promise<QuoteRow[]> { this.check(id); return [{ id: 'quote-1', quote_number: 'ORC-2', client_name: 'Bia', total: 900, status: 'sent', updated_at: null }]; }
+  async getOpenQuotes(id: string, _limit?: number): Promise<QuoteRow[]> { this.check(id); return [{ id: 'quote-1', quote_number: 'ORC-2', client_name: 'Bia', total: 900, status: 'sent', updated_at: null }]; }
   async getCustomer(id: string): Promise<CustomerRow | null> { this.check(id); return { id: 'customer-1', name: 'Caio', phone: '11999999999', company: null, vehicle_or_service: null, notes: null, quote_count: 2, total_revenue: 300, last_contact_date: null }; }
   async getCustomerOperationalContext(id: string): Promise<CustomerOperationalContext | null> {
     this.check(id);
@@ -30,7 +30,7 @@ function runtime(source = new FakeDataSource(), role: 'owner' | 'channel' = 'own
 
 test('registra as ferramentas T0 com contratos operacionais', () => {
   const { toolRuntime } = runtime();
-  assert.deepEqual(toolRuntime.registry.list().map(tool => tool.name), ['get_sales_today', 'get_open_quotes', 'get_customer', 'get_customer_operational_context', 'get_pending_approvals']);
+  assert.deepEqual(toolRuntime.registry.list().map(tool => tool.name), ['get_sales_today', 'get_open_quotes', 'get_customer', 'get_customer_operational_context', 'get_pending_approvals', 'get_awaiting_quotes', 'get_followup_tasks', 'get_closing_deals', 'get_deal_history']);
   assert.ok(toolRuntime.registry.list().every(tool => tool.timeoutMs === 5000 && tool.requiredPermission.endsWith(':read')));
 });
 
@@ -110,4 +110,17 @@ test('falha da ferramenta não cai silenciosamente para um modelo', async () => 
   assert.equal(result.usage.totalTokens, 0);
   assert.equal(result.decision.action, 'ask_clarification');
   assert.equal(result.toolExecutions[0].error?.code, 'execution_failed');
+});
+
+test('registry bounded totals disclose truncation instead of claiming the complete workspace balance',async()=>{
+  const source=new FakeDataSource();
+  source.getSalesToday=async()=>Array.from({length:101},(_,i)=>({id:`sale-${i}`,quote_number:'ORC',client_name:'Fixture',total:10,approved_at:'2026-09-25T10:00:00Z'}));
+  source.getOpenQuotes=async(_id,limit)=>Array.from({length:limit},(_,i)=>({id:`quote-${i}`,quote_number:'ORC',client_name:'Fixture',total:10,status:'sent'}));
+  for(const message of ['Quanto vendemos hoje?','Mostre os orçamentos abertos']){
+    const {toolRuntime}=runtime(source);
+    const r=await decideWithWia({message,context:{openQuotes:0,pendingValue:0,clients:0},sourceIds:[],toolRuntime});
+    assert.match(r.decision.messageDraft,/mais de/);assert.doesNotMatch(r.decision.messageDraft,/R\$/);
+    assert.equal(r.usage.totalTokens,0);assert.ok(r.decision.sourceIds.length<=30);
+    if(message.includes('vendemos'))assert.equal(r.toolExecutions[0].sourceIds.length,100);
+  }
 });
