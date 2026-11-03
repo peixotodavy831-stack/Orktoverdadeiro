@@ -1,0 +1,21 @@
+{
+  "recorded_at": "2026-11-03T14:10:55.2681063-03:00",
+  "environment": "STAGING_METADATA_ONLY",
+  "project": "orkto-staging",
+  "runtime_sha": "389a9c893a87ea18785241e7f6a1a219d964dd53",
+  "preview": "https://orkto-staging-frefbzvte-peixoto-s-projects1.vercel.app/",
+  "vercel_state": "READY",
+  "vercel_target": null,
+  "supabase_project": "ghrjongiodziasupakrk",
+  "supabase_admin": "BLOCKED_EXTERNAL",
+  "supabase_error": "MCP -32600: You do not have permission to perform this action",
+  "owner_decision": "Reconnect later",
+  "pr2": {
+    "state": "OPEN",
+    "head_sha": "78497da5bfd52166c6852aa14c06ebbf84fa1248",
+    "modified": false,
+    "draft": true
+  },
+  "new_local_code_deployed": false,
+  "limits": "Vercel metadata is not authenticated application or database evidence"
+}

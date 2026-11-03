@@ -1,0 +1,73 @@
+{
+  "recorded_at": "2026-11-03T14:10:55.2062322-03:00",
+  "environment": "LOCAL_WITH_TEST_DOUBLES",
+  "source_sha": "a03b50f9a513e3f7c51fefd2ed662118ea9cccd1",
+  "baseline_sha": "220870780cd99c1e1dbafc7f33dc5c7b4a9a3107",
+  "branch": "feat/orkto-real-system-2027",
+  "application_tests": {
+    "duration_ms": 131253.7916,
+    "failed": 0,
+    "command": "npm run test:all",
+    "passed": 436
+  },
+  "tool_tests": {
+    "duration_ms": 196402.6455,
+    "failed": 0,
+    "passed": 110
+  },
+  "typecheck": {
+    "status": "PASS_LOCAL",
+    "command": "npm run lint"
+  },
+  "edge_typecheck": {
+    "status": "PASS_LOCAL",
+    "command": "npm run lint:edge"
+  },
+  "build": {
+    "runtime_smoke": true,
+    "server": true,
+    "frontend": true,
+    "google_only_pilot": true,
+    "command": "npm run readiness:build",
+    "warning": "vendor-webgl chunk exceeds 500 kB; no new user-facing performance claim",
+    "dist_preserved": true,
+    "status": "PASS_LOCAL"
+  },
+  "raw_logs": [
+    {
+      "file": ".tmp-real-system\\r5-all-final.tap",
+      "sha256": "2556687cd300f21dd90e9ee43b7f23bb53cbcdcc5d76bbc3c0aee502bc8616c4",
+      "bytes": 129029
+    },
+    {
+      "file": ".tmp-real-system\\r5-typecheck-final.log",
+      "sha256": "adc445767be2ce0a8498d515cd4b16ab6eddb403e4a3b38e163d34e1053fc479",
+      "bytes": 40
+    },
+    {
+      "file": ".tmp-real-system\\r5-edge-final.log",
+      "sha256": "e56125d844cf396e19d56cd2e2df7a374e84f5ddee0ce1d2302538562c0527eb",
+      "bytes": 64
+    },
+    {
+      "file": ".tmp-real-system\\r5-build.log",
+      "sha256": "708385f2e89561a76302a9f1cd25395d7938992d15e96bbdb8cc380abe2bf2dc",
+      "bytes": 9263
+    }
+  ],
+  "prior_attempts": {
+    "initial_app_tests": "430 passed / 3 failed; follow-up draft router corrected",
+    "focused": "source-reference contract failure corrected; loopback sandbox denial not counted as final application failure"
+  },
+  "limits": [
+    "HTTP and persistence/provider boundaries use test doubles",
+    "No new deployment, provider E2E, authenticated Google A/B, remote RLS or managed restore performed",
+    "No CI run for this source SHA yet",
+    "Supabase administration blocked by connector permissions; owner deferred reconnection"
+  ],
+  "readiness": {
+    "READY_FOR_PRODUCTION_CANDIDATE": "NO",
+    "READY_FOR_CLOSED_PILOT": "NO",
+    "READY_FOR_PUBLIC_SALES": "NO"
+  }
+}
