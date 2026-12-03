@@ -12,23 +12,22 @@ A ORKTO é um sistema operacional comercial AI-native que ajuda empresas a trans
 
 ## Como trabalhar com esta direção
 
-1. Leia `AGENTS.md` e `docs/00_GOVERNANCE/SOURCE_OF_TRUTH.md`.
+1. Leia `AGENTS.md` quando existir no checkout e `docs/00_GOVERNANCE/SOURCE_OF_TRUTH.md`.
 2. Identifique o domínio e abra os documentos correspondentes na tabela abaixo.
 3. Confirme no código e nos dados o que existe. Blueprint, tela, mock, teste isolado ou nome de módulo não comprovam, por si só, uma capacidade de produção.
 4. Faça primeiro a menor fatia operacional completa, com dados reais, permissão, estados de erro e resultado observável.
 5. Atualize documentos de estado quando a implementação mudar. Registre decisões duradouras em `docs/00_GOVERNANCE/DECISIONS/`.
 
-| Domínio | Documento principal |
+| Domínio | Fonte disponível neste checkout |
 | --- | --- |
-| Valor, usuário e escopo | `01_PRODUCT/ORKTO_PRODUCT_SPEC.md` |
-| Marca | `02_DESIGN/ORKTO_BRAND_SYSTEM.md` |
-| App autenticado e UX/UI | `02_DESIGN/ORKTO_PRODUCT_UX.md` |
-| Site público | `03_WEBSITE/ORKTO_MARKETING_SITE.md` |
-| WIA e governança | `04_WIAOS/WIAOS_SPEC.md`, `AI_GOVERNANCE.md`, `MEMORY_FABRIC.md` |
-| Arquitetura e dados | `05_ENGINEERING/ORKTO_ARCHITECTURE_BLUEPRINT.md`, `ORKTO_DATA_MODEL.md` |
-| Estado e lacunas reais | `05_ENGINEERING/ORKTO_CURRENT_STATE.md`, `ORKTO_IMPLEMENTATION_GAP.md` |
+| Valor, público e escopo inicial | `01_PRODUCT/ORKTO_PRODUCT_SPEC.md`; hipótese e aprendizagem: `09_EXECUTION/ORKTO_GROWTH_MARKETING_2027.md` |
+| Interface e marca implementadas | `src/components/LandingPage.tsx`, `src/product/` e `src/index.css`; não há spec visual central versionada neste checkout |
+| Site público | `src/components/LandingPage.tsx`, `public/` e `09_EXECUTION/ORKTO_PROMISE_REALITY_EXECUTION_2026-11-15.md` |
+| WIA e delegação | `04_WIAOS/WIAOS_DELEGATION_CONTRACT.md`, `WIAOS-IMPLEMENTATION.md` e `09_EXECUTION/WIA_HARDENING_FINAL_2026-11-13.md` |
+| Arquitetura e dados | `ARCHITECTURE_ONDA0.md`, `CONTRATOS_ENTRADA_SAIDA.md`, `adrs/`, `backend/` e `supabase/migrations/` |
+| Estado e lacunas reais | `09_EXECUTION/ORKTO_PROMISE_REALITY_EXECUTION_2026-11-15.md`; evidência histórica: `05_ENGINEERING/ORKTO_CURRENT_STATE.md` |
 | Comercial e jurídico | `06_BUSINESS/COMMERCIAL_DECISIONS.md`, `07_LEGAL/LEGAL_READINESS.md` |
-| Ordem de execução | `09_EXECUTION/ORKTO_EXECUTION_PLAN.md` |
+| Ordem de execução | `09_EXECUTION/ORKTO_PILOT_01_PROTOCOL.md`, `ORKTO_REAL_SYSTEM_NEXT.md` e relatório de execução datado |
 
 Os documentos são concisos e evoluem com evidência. Não criar arquivos vazios para completar uma árvore idealizada.
 
@@ -55,6 +54,6 @@ A primeira prioridade é fechar uma fatia real de operação: estabelecer tenant
 
 ## Estado e referência
 
-O estado auditado mais recente encontrado no repositório é [`ORKTO-REPOSITORY-STATE-2026-09-25.md`](ORKTO-REPOSITORY-STATE-2026-09-25.md). Ele foi escrito para um commit anterior e não substitui a verificação do checkout atual. O estado de 26/09, limitações e itens que ainda precisam de confirmação ficam em `05_ENGINEERING/ORKTO_CURRENT_STATE.md` e `ORKTO_IMPLEMENTATION_GAP.md`.
+O relatório local mais recente desta trilha é [`ORKTO_PROMISE_REALITY_EXECUTION_2026-11-15.md`](09_EXECUTION/ORKTO_PROMISE_REALITY_EXECUTION_2026-11-15.md). Ele não comprova deployment, configuração remota ou produção. `05_ENGINEERING/ORKTO_CURRENT_STATE.md` reúne fotografias antigas e deve ser lido com a data/checkout de cada seção. O spec de produto e o contrato WIA definem proposta e limites; só o código/configuração observados comprovam implementação.
 
-Os documentos de funcionalidades aprovadas preservam intenção ou aprovação conceitual; não definem sozinhos sequência de implementação nem status de produção. Referências externas citadas no Master precisam estar versionadas no repositório antes de serem tratadas como material disponível.
+Os documentos de funcionalidades aprovadas preservam intenção ou aprovação conceitual; não definem sozinhos sequência de implementação nem status de produção. Specs de marca/UX, arquitetura avançada, modelo de dados e gap detalhado citados por versões anteriores do Master não estão presentes neste checkout. As fontes disponíveis foram mapeadas acima; não presuma que arquivos ausentes foram aprovados ou existem noutro lugar. Referências externas precisam estar versionadas antes de serem tratadas como material disponível.

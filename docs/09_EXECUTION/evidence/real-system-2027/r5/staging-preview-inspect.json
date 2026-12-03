@@ -1,0 +1,89 @@
+{
+  "id": "dpl_6VA6ThkMPtL8eECeRdcBsZ9473i7",
+  "name": "orkto-staging",
+  "url": "orkto-staging-bh4krj3ze-peixoto-s-projects1.vercel.app",
+  "target": "preview",
+  "readyState": "READY",
+  "createdAt": 1794608113509,
+  "builds": [
+    {
+      "id": "bld_m90fxlgfd",
+      "deploymentId": "dpl_6VA6ThkMPtL8eECeRdcBsZ9473i7",
+      "entrypoint": ".",
+      "readyState": "READY",
+      "readyStateAt": 1794608113197,
+      "createdAt": 1794608113197,
+      "createdIn": "sfo1",
+      "use": "@vercel/vc-build",
+      "config": {
+        "buildCommand": "vite build && node scripts/render-public-url.mjs",
+        "outputDirectory": "dist",
+        "nodeVersion": "26.x",
+        "projectCreatedAt": 1790623064150,
+        "vercelConfig": {
+          "buildCommand": "vite build && node scripts/render-public-url.mjs",
+          "outputDirectory": "dist",
+          "rewrites": [
+            {
+              "source": "/api/:path*",
+              "destination": "/api/server"
+            },
+            {
+              "source": "/(.*)",
+              "destination": "/index.html"
+            }
+          ],
+          "functions": {
+            "api/server.ts": {
+              "memory": 256,
+              "maxDuration": 30,
+              "includeFiles": "supabase/functions/orkto-core-mutations/_shared/pilot-access.mjs"
+            }
+          },
+          "git": {
+            "deploymentEnabled": {
+              "feat/orkto-real-system-2027": false,
+              "feat/orkto-ux-research-lab-2027": false,
+              "feat/orkto-simplicity-revolution": false,
+              "production-readiness/*": false,
+              "feat/orkto-radar-2027": false,
+              "codex/orkto-mobile-ux-2027": false,
+              "feat/orkto-intelligence-whatsapp-2027": false,
+              "feat/orkto-product-excellence-2027": false,
+              "feat/orkto-launch-2027": false,
+              "codex/orkto-whatsapp-e2e": false
+            }
+          },
+          "name": "orkto-staging",
+          "version": 2
+        }
+      },
+      "middleware": [],
+      "output": [
+        {
+          "prerender": null,
+          "type": "lambda",
+          "path": "api/server",
+          "digest": "prj_KZm12jmZIKL3Tqnk2I9DBa9MabKc/fede2617f0c5cae312578c6ad38a846b0f581d56e90c12ffab96616dbeddba50",
+          "mode": 49590,
+          "size": 3293399,
+          "lambda": {
+            "functionName": "team_7mNnmcZNv9miOp7pl7otO6wE-26ba15810d2659b70b9b9398612f13b5fd",
+            "deployedTo": [
+              "iad1"
+            ],
+            "runtime": "nodejs26.x",
+            "memorySize": 2048,
+            "timeout": 30,
+            "layers": [
+              "arn:aws:lambda:AWS_REGION_PLACEHOLDER:977805900156:layer:vercel-rusty-runtime-nodejs-1_51_19-production-32900e414e-AWS_ARCH_PLACEHOLDER:1"
+            ]
+          },
+          "edge": null
+        }
+      ],
+      "fingerprint": null
+    }
+  ],
+  "contextName": "peixoto-s-projects1"
+}

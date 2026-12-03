@@ -1,0 +1,5 @@
+select jsonb_build_object(
+ 'functions',(select jsonb_agg(jsonb_build_object('name',p.proname,'args',pg_get_function_identity_arguments(p.oid),'definition',pg_get_functiondef(p.oid),'acl',p.proacl)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('orkto_wia_finish_request','orkto_wia_claim_request','orkto_wia_complete_command','orkto_wia_decide_command','orkto_wia_reconcile_requests','orkto_reserve_pulso','orkto_guard_approval_content')),
+ 'columns',(select jsonb_agg(to_jsonb(c)) from information_schema.columns c where c.table_schema='public' and c.table_name in ('orkto_wia_runs','orkto_wia_actions','orkto_reports','orkto_approval_tasks','orkto_pulso_ledger')),
+ 'triggers',(select jsonb_agg(jsonb_build_object('table',c.relname,'name',t.tgname,'definition',pg_get_triggerdef(t.oid))) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and not t.tgisinternal and c.relname in ('orkto_wia_runs','orkto_wia_actions','orkto_reports','orkto_approval_tasks','orkto_pulso_ledger'))
+) as catalog;

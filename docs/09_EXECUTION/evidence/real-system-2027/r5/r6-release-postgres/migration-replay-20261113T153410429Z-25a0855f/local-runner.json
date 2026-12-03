@@ -1,0 +1,20 @@
+{
+  "runId": "migration-replay-20261113T153410429Z-25a0855f",
+  "status": "PASS",
+  "phase": "POSTGRES_CONCURRENCY_ASSERTIONS",
+  "startedAtUtc": "2026-11-13T15:34:10.4689289Z",
+  "endedAtUtc": "2026-11-13T15:34:58.2859533Z",
+  "postgresBin": "C:\\Users\\sobooa7iqytvqheo\\Documents\\Codex\\Orktoverdeiro-real-system-2027\\.tmp-wia-pg17\\tools\\pgsql\\bin",
+  "postgresVersion": "postgres (PostgreSQL) 17.12",
+  "coreExitCode": 0,
+  "coreReport": "result.json",
+  "cluster": {
+    "path": "C:\\Users\\sobooa7iqytvqheo\\AppData\\Local\\Temp\\orkto-disposable-migration-replay-20261113T153410429Z-25a0855f",
+    "createdByThisRun": true,
+    "started": true,
+    "stopped": true,
+    "serverLogCopied": true,
+    "removed": true
+  },
+  "failure": null
+}

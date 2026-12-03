@@ -1,0 +1,93 @@
+{
+  "date": "2026-11-13",
+  "branch": "feat/orkto-real-system-2027",
+  "head": "a8dfa4c7f4f7c566f7a46ce82e1d2e26f15aa43e",
+  "status": "STAGING_SINGLE_CONVERSATION_E2E_PASS",
+  "migration": "20261113143102_wia_atomic_completion.sql",
+  "postgres": {
+    "status": "PASS",
+    "version": "17.12",
+    "applied": 55,
+    "security": "PASS",
+    "concurrency": "PASS",
+    "evidence": "r6-release-postgres/migration-replay-20261113T153410429Z-25a0855f/"
+  },
+  "checks": {
+    "unitAndIntegration": {
+      "pass": 450,
+      "fail": 0
+    },
+    "readinessTools": {
+      "pass": 110,
+      "fail": 0
+    },
+    "typecheck": "PASS",
+    "edgeTypecheck": "PASS",
+    "build": "PASS_LOCAL_DEVELOPMENT",
+    "secretScan": "PASS_ZERO_FINDINGS",
+    "diffCheck": "PASS"
+  },
+  "remote": {
+    "staging": "DEPLOYED_CATALOG_AND_READINESS_VERIFIED",
+    "production": "NOT_TOUCHED_NOT_VERIFIED",
+    "listedProject": "ghrjongiodziasupakrk",
+    "deployed": true,
+    "migrationsApplied": true,
+    "providerInference": true,
+    "previewUrl": "https://orkto-staging-wia-peixoto.vercel.app/",
+    "edgeVersion": 41,
+    "authenticatedE2E": "PASS_SINGLE_WORKSPACE_SYNTHETIC_CONVERSATION",
+    "temporaryTestExpiresAt": "2026-11-14T22:22:26.841066+00:00",
+    "testRenewal": "OWNER_AUTHORIZED_APPLIED_READBACK_VERIFIED",
+    "remainingTestPulsoMilli": 19000,
+    "unauthenticatedWiaPost": "401_LOGIN_REQUIRED",
+    "providerAttempted": true,
+    "latestProviderError": null,
+    "latestProviderTrace": "bd475f00-43b7-4ec9-83e7-afd26cc59219",
+    "extraTestAllowance": "OWNER_AUTHORIZED_20_PULSOS_ONE_VALIDATION_COMPLETED",
+    "authRedirectConfiguration": "FIXED_VERIFIED",
+    "authRedirectBrowserE2E": "PASS_OWNER_LOGIN_AND_AUTHENTICATED_CHAT",
+    "metadataHealth": "PASS_METADATA_AND_COUNT_TOKENS_155MS",
+    "latestFailureEvidence": "staging-retest-failure.json",
+    "providerModel": "gemini-3.5-flash-lite",
+    "hostedSecurityApprovalReportE2E": "NOT_VERIFIED"
+  },
+  "readyForProductionCandidate": false,
+  "migrationSha256": "fc5b68ec512d64305aaefdea01632997f99873329532a73d40f95a8f60cbc197",
+  "localPending": [],
+  "completed": [
+    "legacy-chat-through-gateway",
+    "trusted-report-snapshot",
+    "approval-content-and-expiry",
+    "independent-postgres-concurrency"
+  ],
+  "report": "docs/09_EXECUTION/WIA_HARDENING_FINAL_2026-11-13.md",
+  "timeoutPatch": {
+    "providerMs": 40000,
+    "gatewayMs": 50000,
+    "vercelSeconds": 60,
+    "regressionTestsPassed": 29,
+    "typecheck": "PASS",
+    "edgeTypecheck": "PASS",
+    "realProviderRetest": "NOT_VERIFIED"
+  },
+  "providerHealthPatch": {
+    "tests": 31,
+    "typecheck": "PASS",
+    "edgeTypecheck": "PASS",
+    "browserTimeoutMs": 55000,
+    "metadataOnly": true,
+    "ownerAdminOnly": true,
+    "generationCallsDuringDiagnosis": 0
+  },
+  "flashLiteChecks": {
+    "focusedTests": 32,
+    "edgeTypecheck": "PASS",
+    "providerLatencyMs": 851,
+    "runDurationMs": 1263,
+    "usageRecords": 1,
+    "auditRecords": 1,
+    "chatPersistence": "READBACK_MATCH",
+    "evidence": "flash-lite-success-verification.json"
+  }
+}

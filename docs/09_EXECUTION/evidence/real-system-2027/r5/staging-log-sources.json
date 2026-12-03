@@ -1,0 +1,182 @@
+[
+  {
+    "service": "edge",
+    "sql": "logs WHERE source = 'edge_logs'",
+    "filters": [
+      "service",
+      "search",
+      "since",
+      "level"
+    ],
+    "levels": [
+      "error",
+      "warn",
+      "info"
+    ],
+    "severity": "Derived from service fields; unknown stays unknown.",
+    "kinds": []
+  },
+  {
+    "service": "postgres",
+    "sql": "logs WHERE source = 'postgres_logs'",
+    "filters": [
+      "service",
+      "search",
+      "since",
+      "level"
+    ],
+    "levels": [
+      "error",
+      "warn",
+      "info",
+      "debug",
+      "log",
+      "notice"
+    ],
+    "severity": "Derived from service fields; unknown stays unknown.",
+    "kinds": []
+  },
+  {
+    "service": "postgrest",
+    "sql": "logs WHERE source = 'postgrest_logs'",
+    "filters": [
+      "service",
+      "search",
+      "since"
+    ],
+    "levels": [],
+    "severity": null,
+    "kinds": []
+  },
+  {
+    "service": "auth",
+    "sql": "logs WHERE source = 'auth_logs'",
+    "filters": [
+      "service",
+      "search",
+      "since",
+      "level"
+    ],
+    "levels": [
+      "error",
+      "warn",
+      "info",
+      "debug",
+      "log",
+      "notice"
+    ],
+    "severity": "Derived from service fields; unknown stays unknown.",
+    "kinds": []
+  },
+  {
+    "service": "auth-audit",
+    "sql": "logs WHERE source = 'auth_audit_logs'",
+    "filters": [
+      "service",
+      "search",
+      "since"
+    ],
+    "levels": [],
+    "severity": null,
+    "kinds": []
+  },
+  {
+    "service": "storage",
+    "sql": "logs WHERE source = 'storage_logs'",
+    "filters": [
+      "service",
+      "search",
+      "since"
+    ],
+    "levels": [],
+    "severity": null,
+    "kinds": []
+  },
+  {
+    "service": "realtime",
+    "sql": "logs WHERE source = 'realtime_logs'",
+    "filters": [
+      "service",
+      "search",
+      "since"
+    ],
+    "levels": [],
+    "severity": null,
+    "kinds": []
+  },
+  {
+    "service": "functions",
+    "sql": "logs WHERE source = 'function_logs'",
+    "filters": [
+      "service",
+      "search",
+      "since",
+      "level",
+      "resource"
+    ],
+    "levels": [
+      "error",
+      "warn",
+      "info",
+      "debug",
+      "log",
+      "notice"
+    ],
+    "severity": "Derived from service fields; unknown stays unknown.",
+    "kinds": []
+  },
+  {
+    "service": "function-edge",
+    "sql": "logs WHERE source = 'function_edge_logs'",
+    "filters": [
+      "service",
+      "search",
+      "since",
+      "level",
+      "resource"
+    ],
+    "levels": [
+      "error",
+      "warn",
+      "info"
+    ],
+    "severity": "Derived from service fields; unknown stays unknown.",
+    "kinds": []
+  },
+  {
+    "service": "supavisor",
+    "sql": "logs WHERE source = 'supavisor_logs'",
+    "filters": [
+      "service",
+      "search",
+      "since"
+    ],
+    "levels": [],
+    "severity": null,
+    "kinds": []
+  },
+  {
+    "service": "pgbouncer",
+    "sql": "logs WHERE source = 'pgbouncer_logs'",
+    "filters": [
+      "service",
+      "search",
+      "since"
+    ],
+    "levels": [],
+    "severity": null,
+    "kinds": []
+  },
+  {
+    "service": "pg-upgrade",
+    "sql": "logs WHERE source = 'pg_upgrade_logs'",
+    "filters": [
+      "service",
+      "search",
+      "since"
+    ],
+    "levels": [],
+    "severity": null,
+    "kinds": []
+  }
+]

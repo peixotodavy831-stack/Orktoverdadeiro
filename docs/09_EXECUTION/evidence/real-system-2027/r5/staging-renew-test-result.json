@@ -1,0 +1,12 @@
+[
+  {
+    "renewed": {
+      "allowance_milli": 2000,
+      "expires_at": "2026-11-14T22:22:26.841066+00:00",
+      "ledger_untouched": true,
+      "policy_version": 3,
+      "status": "trial",
+      "trial_ends_at": "2026-11-14T22:22:26.841066+00:00"
+    }
+  }
+]

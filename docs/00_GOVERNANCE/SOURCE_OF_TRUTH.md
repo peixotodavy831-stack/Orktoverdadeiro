@@ -1,6 +1,15 @@
 # Fonte da verdade e precedência documental
 
-**Atualizado:** 26/09/2026
+**Atualizado:** 15/11/2026
+
+## Evidência local desta execução
+
+- Contrato proposto de produto: `../01_PRODUCT/ORKTO_PRODUCT_SPEC.md`.
+- Delegação WhatsApp/WIA implementada somente no checkout local: `../04_WIAOS/WIAOS_DELEGATION_CONTRACT.md`.
+- Execução da auditoria, verificações e blockers remotos: `../09_EXECUTION/ORKTO_PROMISE_REALITY_EXECUTION_2026-11-15.md`.
+- Prompt reutilizável para executar o escopo integral com critérios de evidência: `../09_EXECUTION/ORKTO_FULL_EXECUTION_PROMPT_2026-11-15.md`.
+- Leitura remota somente consulta de 15/11: `../09_EXECUTION/evidence/real-system-2027/r6/ORKTO_REMOTE_READBACK_2026-11-15.json`.
+- O checkout continua sujo e preserva mudanças anteriores. Esta atualização não publica ou confirma qualquer estado hospedado; use os SHA/deployment registrados em cada evidência, não datas/contagens isoladas.
 
 ## Precedência
 

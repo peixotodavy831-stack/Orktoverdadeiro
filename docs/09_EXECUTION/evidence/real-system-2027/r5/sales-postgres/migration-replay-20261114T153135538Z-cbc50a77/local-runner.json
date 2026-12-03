@@ -1,0 +1,20 @@
+{
+  "runId": "migration-replay-20261114T153135538Z-cbc50a77",
+  "status": "FAIL",
+  "phase": "SHARED_MIGRATION_VALIDATOR",
+  "startedAtUtc": "2026-11-14T15:31:35.5820664Z",
+  "endedAtUtc": "2026-11-14T15:32:50.8141276Z",
+  "postgresBin": "C:\\Users\\sobooa7iqytvqheo\\Documents\\Codex\\Orktoverdeiro-real-system-2027\\.tmp-wia-sales-pg17\\pgsql\\bin",
+  "postgresVersion": "postgres (PostgreSQL) 17.12",
+  "coreExitCode": 1,
+  "coreReport": "result.json",
+  "cluster": {
+    "path": "C:\\Users\\sobooa7iqytvqheo\\AppData\\Local\\Temp\\orkto-disposable-migration-replay-20261114T153135538Z-cbc50a77",
+    "createdByThisRun": true,
+    "started": true,
+    "stopped": true,
+    "serverLogCopied": true,
+    "removed": true
+  },
+  "failure": "Shared migration validator failed with exit code 1: SQL assertions (assert_readiness.sql) failed with exit code 3:\npsql:C:/Users/sobooa7iqytvqheo/Documents/Codex/Orktoverdeiro-real-system-2027/supabase/tests/assert_readiness.sql:113: ERROR:  Unexpected SECURITY DEFINER routine in public: orkto_confirm_wia_sale_command\r\nCONTEXT:  PL/pgSQL function inline_code_block line 31 at RAISE\r\n\nDO\r\nBEGIN\r\nDO\r\n"
+}

@@ -1,0 +1,96 @@
+[
+  {
+    "diagnosis": {
+      "ledger": [
+        {
+          "created_at": "2026-11-13T23:28:47.442844+00:00",
+          "request_key": "42914bda-d2d2-4413-88be-c1e93cab2968",
+          "reserved_milli": 1000,
+          "state": "consumed"
+        },
+        {
+          "created_at": "2026-11-13T23:23:57.653096+00:00",
+          "request_key": "bd475f00-43b7-4ec9-83e7-afd26cc59219",
+          "reserved_milli": 1000,
+          "state": "consumed"
+        },
+        {
+          "created_at": "2026-11-13T22:40:30.699396+00:00",
+          "request_key": "7f554cfc-5003-4276-8399-c74768b4b719",
+          "reserved_milli": 1000,
+          "state": "unknown"
+        },
+        {
+          "created_at": "2026-11-13T22:27:23.006814+00:00",
+          "request_key": "337f2ee2-26da-41fc-83d0-8519fc1f0b00",
+          "reserved_milli": 1000,
+          "state": "unknown"
+        },
+        {
+          "created_at": "2026-11-10T17:05:47.143237+00:00",
+          "request_key": "38578552-7615-4150-829b-f662f19dd839",
+          "reserved_milli": 1000,
+          "state": "unknown"
+        }
+      ],
+      "runs": [
+        {
+          "completed_at": "2026-11-13T23:28:48.300112+00:00",
+          "error_category": null,
+          "started_at": "2026-11-13T23:28:47.082894+00:00",
+          "status": "succeeded",
+          "trace_id": "42914bda-d2d2-4413-88be-c1e93cab2968"
+        },
+        {
+          "completed_at": "2026-11-13T23:23:58.546798+00:00",
+          "error_category": null,
+          "started_at": "2026-11-13T23:23:57.28378+00:00",
+          "status": "succeeded",
+          "trace_id": "bd475f00-43b7-4ec9-83e7-afd26cc59219"
+        },
+        {
+          "completed_at": "2026-11-13T23:05:39.788942+00:00",
+          "error_category": "pulso_configuration_or_limit",
+          "started_at": "2026-11-13T23:05:39.444063+00:00",
+          "status": "failed",
+          "trace_id": "25ed8d21-732a-45f5-8be2-75bd96df79c7"
+        },
+        {
+          "completed_at": "2026-11-13T23:05:35.489298+00:00",
+          "error_category": "pulso_configuration_or_limit",
+          "started_at": "2026-11-13T23:05:35.105748+00:00",
+          "status": "failed",
+          "trace_id": "40ae9fe3-92c6-46db-81ed-4e3d635f168e"
+        },
+        {
+          "completed_at": "2026-11-13T23:05:14.795015+00:00",
+          "error_category": "pulso_configuration_or_limit",
+          "started_at": "2026-11-13T23:05:14.418843+00:00",
+          "status": "failed",
+          "trace_id": "58257673-a04a-4912-8984-25059b5d2abc"
+        },
+        {
+          "completed_at": "2026-11-13T23:05:12.081945+00:00",
+          "error_category": "pulso_configuration_or_limit",
+          "started_at": "2026-11-13T23:05:11.698963+00:00",
+          "status": "failed",
+          "trace_id": "470f08dc-e8be-4e78-8c0b-68e0bc42054e"
+        },
+        {
+          "completed_at": "2026-11-13T23:05:03.520279+00:00",
+          "error_category": "pulso_configuration_or_limit",
+          "started_at": "2026-11-13T23:05:03.013468+00:00",
+          "status": "failed",
+          "trace_id": "f84f6f9f-ec35-4353-8edf-965c87c286d5"
+        },
+        {
+          "completed_at": "2026-11-13T22:40:58.516022+00:00",
+          "error_category": "pulso_configuration_or_limit",
+          "started_at": "2026-11-13T22:40:58.049238+00:00",
+          "status": "failed",
+          "trace_id": "d314d726-e685-404d-81b8-8d5eaf424cde"
+        }
+      ]
+    }
+  }
+]

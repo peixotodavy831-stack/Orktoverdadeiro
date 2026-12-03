@@ -1,0 +1,16 @@
+{
+  "id": "team_7mNnmcZNv9miOp7pl7otO6wE",
+  "slug": "peixoto-s-projects1",
+  "billingPlan": "hobby",
+  "billingStatus": "active",
+  "blocked": null,
+  "softBlock": {
+    "blockedAt": 1794669178814,
+    "reason": "FAIR_USE_LIMITS_EXCEEDED",
+    "blockedDueToOverageType": "fluidCpuDuration",
+    "unpauseAt": 1797261178814
+  },
+  "blockReason": null,
+  "blockedFromDeployment": null,
+  "billingPeriod": null
+}

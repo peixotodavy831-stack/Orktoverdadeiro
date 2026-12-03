@@ -1,0 +1,50 @@
+[
+  {
+    "id": "e18618ee-545f-4526-9dc0-fe0fe4106f0a",
+    "ts_ms": 1794611302008,
+    "source": "function_logs",
+    "severity_text": "INFO",
+    "level": "info",
+    "event_message": "{\"event\":\"wia.provider.metadata_health\",\"workspaceId\":\"326864da-7e92-4cb6-a968-9a8411f312a8\",\"state\":\"metadata_accessible\",\"checkedAt\":\"2026-11-13T23:08:22.008Z\",\"latencyMs\":106}\n",
+    "log_attributes": {
+      "deployment_id": "ghrjongiodziasupakrk_427d6983-dc31-4806-92d1-a0af54875d48_40",
+      "event_type": "Log",
+      "execution_id": "412e20ff-3dc2-4df0-96c3-556d9e4f1f57",
+      "function_id": "427d6983-dc31-4806-92d1-a0af54875d48",
+      "level": "info",
+      "project": "ghrjongiodziasupakrk",
+      "project_ref": "ghrjongiodziasupakrk",
+      "region": "us-east-1",
+      "request_id": "01a1d72b-4b56-7cb4-8f56-b752aa1e54ab",
+      "served_by": "supabase-edge-runtime-1.77.9 (compatible with Deno v2.1.4)",
+      "timestamp": "2026-11-13T23:08:22.008Z",
+      "version": "40"
+    },
+    "service": "functions",
+    "timestamp": "2026-11-13T23:08:22.008Z"
+  },
+  {
+    "id": "94a9a884-41b3-44f8-9fb2-3d3013d90c4c",
+    "ts_ms": 1794612072425,
+    "source": "function_logs",
+    "severity_text": "INFO",
+    "level": "info",
+    "event_message": "{\"event\":\"wia.provider.metadata_health\",\"workspaceId\":\"326864da-7e92-4cb6-a968-9a8411f312a8\",\"state\":\"metadata_accessible\",\"stage\":\"count_tokens\",\"model\":\"gemini-3.5-flash-lite\",\"checkedAt\":\"2026-11-13T23:21:12.425Z\",\"latencyMs\":155}\n",
+    "log_attributes": {
+      "deployment_id": "ghrjongiodziasupakrk_427d6983-dc31-4806-92d1-a0af54875d48_42",
+      "event_type": "Log",
+      "execution_id": "3de7bcfa-628b-4c3e-ac14-62bb46af5282",
+      "function_id": "427d6983-dc31-4806-92d1-a0af54875d48",
+      "level": "info",
+      "project": "ghrjongiodziasupakrk",
+      "project_ref": "ghrjongiodziasupakrk",
+      "region": "us-east-1",
+      "request_id": "01a1d737-0ce2-7c1c-bd52-d058f66eeac4",
+      "served_by": "supabase-edge-runtime-1.77.9 (compatible with Deno v2.1.4)",
+      "timestamp": "2026-11-13T23:21:12.425Z",
+      "version": "42"
+    },
+    "service": "functions",
+    "timestamp": "2026-11-13T23:21:12.425Z"
+  }
+]

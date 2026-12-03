@@ -1,3 +1,9 @@
+# Evidence pointer — 2026-11-15
+
+Execução local da auditoria promessa × realidade: [`ORKTO_PROMISE_REALITY_EXECUTION_2026-11-15.md`](../09_EXECUTION/ORKTO_PROMISE_REALITY_EXECUTION_2026-11-15.md). Inclui a fatia local WhatsApp→WIA, remoção dos antigos botões falsos de pagamento/confirmação, testes sintéticos, correção de claims documentais e blockers legais/hospedados. Não é prova de deployment, E2E Meta/Supabase, cliente real ou prontidão para produção.
+
+---
+
 # Product Excellence evidence pointer — 2026-10-22
 
 Somente na branch isolada `feat/orkto-product-excellence-2027`: fonte `7cd5ba7af72da5dba0f81494890b7754f2bc8f06`. [Matriz, provas locais e pendências externas](ORKTO_PRODUCT_EXCELLENCE_2026-10-22.md). PR #2 e ambientes remotos preservados. **READY_FOR_PRODUCTION_CANDIDATE=NO.** O ponteiro abaixo é histórico; não comprova o estado do novo código.

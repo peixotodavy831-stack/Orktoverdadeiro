@@ -1,0 +1,20 @@
+{
+  "runId": "migration-replay-20261114T153351923Z-c3d90acf",
+  "status": "FAIL",
+  "phase": "SHARED_MIGRATION_VALIDATOR",
+  "startedAtUtc": "2026-11-14T15:33:51.9735679Z",
+  "endedAtUtc": "2026-11-14T15:35:02.4765731Z",
+  "postgresBin": "C:\\Users\\sobooa7iqytvqheo\\Documents\\Codex\\Orktoverdeiro-real-system-2027\\.tmp-wia-sales-pg17\\pgsql\\bin",
+  "postgresVersion": "postgres (PostgreSQL) 17.12",
+  "coreExitCode": 1,
+  "coreReport": "result.json",
+  "cluster": {
+    "path": "C:\\Users\\sobooa7iqytvqheo\\AppData\\Local\\Temp\\orkto-disposable-migration-replay-20261114T153351923Z-c3d90acf",
+    "createdByThisRun": true,
+    "started": true,
+    "stopped": true,
+    "serverLogCopied": true,
+    "removed": true
+  },
+  "failure": "Shared migration validator failed with exit code 1: Security contract and negative assertions failed with exit code 3:\npsql:C:/Users/sobooa7iqytvqheo/Documents/Codex/Orktoverdeiro-real-system-2027/supabase/tests/assert_wia_request_provenance.sql:2: WARNING:  there is already a transaction in progress\r\npsql:C:/Users/sobooa7iqytvqheo/Documents/Codex/Orktoverdeiro-real-system-2027/supabase/tests/assert_wia_sales.sql:62: ERROR:  new row for relation \"orkto_audit_log\" violates check constraint \"orkto_audit_log_actor_type_check\"\r\nDETAIL:  Failing row contains (50fbcdc6-0bda-4b1e-91ba-2196b5dafff0, 97000000-0000-4000-8000-000000000001, null, null, wia.sale.confirmed, user, 97000000-0000-4000-8000-000000000001, 8e30e54f-17d0-4dbe-953e-d9ecdf133172, {\"run_id\": \"e14368a7-1fef-496f-abb2-b31b3d8f3ef7\", \"deal_id\": \"1..., 2026-11-14 12:34:28.404449-03, 97000000-0000-4000-8000-000000000001).\r\nCONTEXT:  SQL statement \"insert into public.orkto_audit_log(user_id,workspace_id,event_type,actor_type,actor_id,trace_id,event_data)\r\n values(p_actor_user_id,p_workspace_id,'wia.sale.confirmed','user',p_actor_user_id::text,v_run.trace_id,\r\n  jsonb_build_object('run_id',p_run_id,'deal_id',v_deal#>>'{deal,id}','client_id',v_client.id,'request_id',p_request_id))\"\r\nPL/pgSQL function public.orkto_confirm_wia_sale_command(uuid,uuid,text,uuid,text,uuid,uuid,text) line 77 at SQL statement\r\nPL/pgSQL function inline_code_block line 27 at assignment\r\n\nBEGIN\r\nINSERT 0 2\r\nCREATE FUNCTION\r\nCREATE TRIGGER\r\nDO\r\nROLLBACK\r\nBEGIN\r\nDO\r\nDO\r\nDO\r\nDO\r\nSET\r\nDO\r\nRESET\r\nDO\r\nINSERT 0 1\r\nDO\r\nDELETE 1\r\nDELETE 1\r\nDELETE 1\r\nSET\r\n              set_config              \r\n--------------------------------------\r\n eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee\r\n(1 row)\r\n\r\nDO\r\nRESET\r\nSET\r\n              set_config              \r\n--------------------------------------\r\n aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\r\n(1 row)\r\n\r\nDO\r\n              set_config              \r\n--------------------------------------\r\n bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\r\n(1 row)\r\n\r\nDO\r\nRESET\r\nSET\r\nDO\r\nRESET\r\nROLLBACK\r\nBEGIN\r\nINSERT 0 3\r\nINSERT 0 1\r\nDO\r\n              set_config              \r\n--------------------------------------\r\n 97500000-0000-4000-8000-000000000001\r\n(1 row)\r\n\r\nSET\r\nDO\r\nRESET\r\n              set_config              \r\n--------------------------------------\r\n 97500000-0000-4000-8000-000000000002\r\n(1 row)\r\n\r\nSET\r\nDO\r\nRESET\r\nROLLBACK\r\nBEGIN\r\nDO\r\nROLLBACK\r\nBEGIN\r\nINSERT 0 2\r\nINSERT 0 1\r\nINSERT 0 3\r\nSET\r\n              set_config              \r\n--------------------------------------\r\n 97000000-0000-4000-8000-000000000001\r\n(1 row)\r\n\r\n                              set_config                               \r\n-----------------------------------------------------------------------\r\n {\"sub\":\"97000000-0000-4000-8000-000000000001\",\"role\":\"authenticated\"}\r\n(1 row)\r\n\r\nDO\r\nRESET\r\nROLLBACK\r\nBEGIN\r\nINSERT 0 2\r\nCREATE FUNCTION\r\nCREATE TRIGGER\r\n"
+}

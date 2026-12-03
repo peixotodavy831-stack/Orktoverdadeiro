@@ -1,0 +1,56 @@
+{
+  "date": "2026-11-14",
+  "status": "IMPLEMENTED_TESTED_STAGING_WEB_BLOCKED",
+  "feature": "WIA sale negotiation confirmation",
+  "entryExample": "João Paulo vai comprar um ar-condicionado de 3400 reais de mim",
+  "scope": "staging",
+  "stagingProject": "ghrjongiodziasupakrk",
+  "webAlias": "https://orkto-staging-wia-peixoto.vercel.app/",
+  "newWebDeployment": null,
+  "edge": {
+    "version": 45,
+    "status": "ACTIVE",
+    "verifyJwt": true,
+    "salesEnabled": false
+  },
+  "migration": {
+    "version": "20261114151736",
+    "remoteCount": 56,
+    "appliedOnlyThisMigration": true,
+    "sourceMatches": true,
+    "anonExecute": false,
+    "authenticatedExecute": false,
+    "serviceExecute": true
+  },
+  "validation": {
+    "mainSuite": "464/464 PASS before final name/gate additions",
+    "tools": "110/110 PASS",
+    "finalHttpAndParser": "47/47 PASS after name matching addition",
+    "releaseGate": "26/26 PASS after default-off gate",
+    "browser": "4/4 PASS local fixtures, desktop/mobile; new/existing/error/reload without repeat",
+    "postgres": "56 migrations PASS PostgreSQL 17.12; atomic create/replay/rollback/expiry/tenant/actor tests",
+    "build": "PASS including actual local server smoke",
+    "typechecks": "PASS; Edge rechecked after default-off gate",
+    "secretScan": "0 blockers; 2 public anon-config REVIEW findings in preexisting excluded dist"
+  },
+  "blocker": {
+    "provider": "Vercel",
+    "reason": "FAIR_USE_LIMITS_EXCEEDED",
+    "resource": "fluidCpuDuration",
+    "plan": "hobby",
+    "billingStatus": "active",
+    "hostedStatus": 402,
+    "hostedError": "DEPLOYMENT_DISABLED",
+    "unpauseAt": "2026-12-14T12:12:58-03:00"
+  },
+  "businessWritesDuringHostedValidation": 0,
+  "newGenerationCalls": 0,
+  "productionChanged": false,
+  "readyForProductionCandidate": false,
+  "resumeOrder": [
+    "Resolve Vercel team CPU overage through the account owner; do not bypass usage limits.",
+    "Publish web Preview to orkto-staging with stable-origin Google pilot environment; verify READY.",
+    "Move staging-only alias and verify API/auth before setting WIA_SALES_ENABLED=ON on staging.",
+    "Owner confirms a synthetic negotiation through the authenticated UI and verifies persisted records."
+  ]
+}

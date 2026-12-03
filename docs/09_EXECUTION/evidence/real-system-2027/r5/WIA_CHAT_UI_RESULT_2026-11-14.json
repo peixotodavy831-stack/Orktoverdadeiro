@@ -1,0 +1,42 @@
+{
+  "date": "2026-11-14",
+  "scope": "staging",
+  "url": "https://orkto-staging-wia-peixoto.vercel.app/",
+  "deploymentId": "dpl_DVzRdnXqX7t4szLEmUHNHfWTgquq",
+  "deploymentState": "READY",
+  "supabaseProject": "ghrjongiodziasupakrk",
+  "edgeVersion": 43,
+  "edgeStatus": "ACTIVE",
+  "edgeVerifyJwt": true,
+  "checks": {
+    "mainSuite": "460/460 PASS before final canonical-ID correction; focused final regression 42/42 PASS",
+    "auxiliary": "110/110 PASS",
+    "typecheck": "PASS",
+    "edgeTypecheck": "PASS",
+    "build": "PASS including server smoke",
+    "browser": "6 local fixture cases PASS desktop/mobile light/dark; history/reload/errors/draft while busy",
+    "hostedRoot": 200,
+    "hostedReady": 200,
+    "hostedAuthWithoutSession": 401,
+    "publishedBundle": {
+      "status": 200,
+      "continuousChat": true,
+      "sendMessage": true,
+      "normalReply": true,
+      "canonicalServiceRun": true
+    },
+    "secretScan": "0 blockers; 2 REVIEW findings are public staging anon configurations in preexisting dist, excluded from upload",
+    "authenticatedNewUI": "NOT_VERIFIED: native browser minimized; get_window/list_windows timeouts; Browser Use reports no browser available",
+    "realGemini": "PRIOR_CONFIRMED_SUCCESS trace bd475f00-43b7-4ec9-83e7-afd26cc59219; no new generation during chat publication"
+  },
+  "changes": [
+    "continuous conversation and preserved original WIA composer/brand",
+    "history and new conversations; canonical database run ID deduplication",
+    "ordinary answers no longer falsely require draft approval",
+    "proposal/action review and tenant gates retained",
+    "model output cap 2048 tokens; explicit MODEL_OUTPUT_LIMIT",
+    "staging timeout template aligned 60 seconds; production template stays 30"
+  ],
+  "productionChanged": false,
+  "readyForProductionCandidate": false
+}
