@@ -12,7 +12,7 @@
   --orkto-border-strong: #C9C9C9;
   --orkto-text-primary: #171717;
   --orkto-text-secondary: #5F5F5F;
-  --orkto-text-muted: #767676;
+  --orkto-text-muted: #6B6B6B;
   --orkto-text-disabled: #929292;
   --orkto-icon-primary: #292929;
   --orkto-critical: #B42318;
@@ -74,12 +74,12 @@
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
-.orkto-product-surface {
+@utility orkto-product-surface {
   background: var(--orkto-surface-1);
   border-color: var(--orkto-border);
 }
 
-.orkto-product-surface-muted {
+@utility orkto-product-surface-muted {
   background: var(--orkto-surface-2);
   border-color: var(--orkto-border);
 }

@@ -139,7 +139,7 @@ export default function TodayV2Page({
     <div className="orkto-product orkto-today orkto-today-glass mx-auto min-h-full w-full max-w-[1600px] px-4 py-5 pb-24 sm:px-6 sm:py-7 lg:px-8 lg:pb-8">
       <div className="today-hero-grid">
         <header className="today-intro">
-          <div className="today-date-row"><p className="today-date">{dateLabel}</p><button type="button" onClick={handleRetryAll} aria-label="Atualizar Hoje" className="today-refresh"><RefreshCw size={15} /><span>Atualizar</span></button></div>
+          <div className="today-date-row"><p className="today-date">{dateLabel}</p><button type="button" disabled={dataLoading || inbox.status === 'loading' || deals.status === 'loading' || wia.status === 'loading'} onClick={handleRetryAll} aria-label="Atualizar Hoje" className="today-refresh disabled:cursor-not-allowed disabled:opacity-50"><RefreshCw size={15} className={dataLoading || inbox.status === 'loading' || deals.status === 'loading' || wia.status === 'loading' ? 'animate-spin' : ''} aria-hidden="true" /><span>Atualizar</span></button></div>
           <h1>Hoje, sua operação <span>em foco.</span></h1>
           <h2>{displayName ? `${greeting}, ${displayName}` : greeting}</h2>
           <p className="today-intro-description">Veja o que precisa de atenção e escolha o próximo passo.</p>
@@ -182,6 +182,7 @@ export default function TodayV2Page({
         {deals.status === 'permission_denied' && <PermissionState message="A lista de negócios exige acesso ao workspace. Nenhum negócio foi exibido." />}
         {deals.status === 'configuration_required' && <ConfigurationRequired title="Negócios precisam de configuração" message={deals.message || 'A configuração necessária para consultar negócios está ausente.'} action={onOpenSettings && <button type="button" onClick={onOpenSettings} className="orkto-product-control min-h-11 rounded-lg px-3 text-xs font-semibold">Abrir configurações</button>} />}
         {deals.status === 'backend_pending' && <BackendPending title="Consulta de negócios pendente neste ambiente" message="A lista de negócios ainda não está disponível neste ambiente." />}
+        {wia.status === 'error' || wia.status === 'offline' ? <ErrorState title="As ações da WIA não carregaram" message={wia.message || 'Não foi possível consultar as aprovações pendentes da WIA.'} onRetry={() => void loadWia()} /> : null}
 
         {!dataLoading && !dataError && inbox.status === 'success' && deals.status === 'success' && wia.status === 'success' && attentionConversations.length === 0 && riskDeals.length === 0 && pendingQuotes.length === 0 && approvalActions.length === 0 && <EmptyState title="Nada parado por aqui" description="Nenhuma pendência nas conversas, negócios, propostas e ações consultadas. Aproveite para dar o próximo passo comercial." icon={<Check size={18} />} action={<button type="button" onClick={onCreateQuote} className="today-text-action">Criar uma proposta <ArrowRight size={15} aria-hidden="true" /></button>} />}
 

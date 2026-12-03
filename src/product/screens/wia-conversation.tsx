@@ -39,7 +39,7 @@ export default function WiaConversation({accessToken,messages,pending,loading,er
   return <div className="wia-chat-scroll" ref={viewport} onScroll={()=>{
     const el=viewport.current;if(el)follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<100;
   }}>
-    <div className="wia-thread">
+    <div className="wia-thread" aria-busy={loading}>
       {loading&&messages.length===0?<div className="wia-thread-loading" role="status"><LoaderCircle size={18} className="animate-spin"/>Carregando sua conversa…</div>:null}
       {!loading&&messages.length===0&&!error&&<div className="wia-chat-welcome">
         <img src="/wia-favicon.svg" alt="" width="56" height="56"/>

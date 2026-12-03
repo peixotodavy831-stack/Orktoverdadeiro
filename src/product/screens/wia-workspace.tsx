@@ -1,7 +1,7 @@
 import { PromptInput } from '../../components/ui/wia-prompt-input';
 import { ProposalRecoveryRequest } from './proposal-recovery-request';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, History, LoaderCircle, LockKeyhole, Plus, RefreshCw, Settings2, ShieldCheck, X } from 'lucide-react';
+import { Check, ClipboardList, History, LoaderCircle, LockKeyhole, Plus, RefreshCw, Settings2, ShieldCheck, X } from 'lucide-react';
 import { getProductErrorState, productApi } from '../api';
 import type { ProductRequestState, WiaActionView } from '../types';
 import { BackendPending, ConfigurationRequired, EmptyState, ErrorState, LoadingState, PermissionState, StatusBadge } from '../ui/shared-states';
@@ -174,6 +174,7 @@ export default function WiaWorkspace({ accessToken, initialMessage = '', initial
   const decide = async (action: WiaActionView, decision: 'approve' | 'reject') => {
     setBusyAction(action.id);
     setActionNotice(null);
+    setRequestError(null);
     if (decision === 'approve') setPhase('EXECUTING');
     try {
       const path = `/api/wia/actions/${encodeURIComponent(action.id)}/${decision}`;
@@ -188,6 +189,7 @@ export default function WiaWorkspace({ accessToken, initialMessage = '', initial
         setPhase('ANALYSIS_READY');
         setActionNotice({ action: result.data });
       }
+      setRouteResult(null);
       await loadActions();
     } catch (error) {
       setPhase('FAILED');
@@ -212,8 +214,9 @@ export default function WiaWorkspace({ accessToken, initialMessage = '', initial
         <div className="wia-chat-title"><h1>WIA</h1><p>{section==='request'?'Sua inteligência operacional':section==='approvals'?'Revisar ações':'Atividade registrada'}</p></div>
       </div>
       <div className="wia-chat-tools">
-        <button type="button" id="wia-conversations-trigger" aria-label="Conversas anteriores" title="Conversas anteriores" aria-expanded={panel==='conversations'} aria-controls="wia-conversations-panel" disabled={requestPending} onClick={()=>setPanel(panel==='conversations'?null:'conversations')}><History size={19}/></button>
+        <button type="button" id="wia-conversations-trigger" aria-label="Conversas da WIA" title="Conversas da WIA" aria-expanded={panel==='conversations'} aria-controls="wia-conversations-panel" disabled={requestPending} onClick={()=>setPanel(panel==='conversations'?null:'conversations')}><History size={19}/></button>
         <button type="button" className="wia-approval-tool" aria-label={approvalActions.length?`Aprovações: ${approvalActions.length} pendentes`:'Aprovações'} title="Aprovações" aria-pressed={section==='approvals'} disabled={requestPending} onClick={()=>{setSection(section==='approvals'?'request':'approvals');setPanel(null);}}><ShieldCheck size={19}/>{approvalActions.length>0&&<span>{approvalActions.length}</span>}</button>
+        <button type="button" aria-label="Atividade e ações da WIA" title="Atividade e ações da WIA" aria-pressed={section==='history'} disabled={requestPending} onClick={()=>{setSection(section==='history'?'request':'history');setPanel(null);}}><ClipboardList size={19}/></button>
         <button type="button" id="wia-options-trigger" aria-label="Opções da WIA" title="Opções da WIA" aria-expanded={panel==='options'} aria-controls="wia-options-panel" onClick={()=>setPanel(panel==='options'?null:'options')}><Settings2 size={19}/></button>
         <button type="button" aria-label="Nova conversa" title="Nova conversa" disabled={requestPending||chat.loading} onClick={()=>{clearAnswer();chat.start();setSection('request');setPanel(null);}}><Plus size={20}/></button>
       </div>
@@ -240,7 +243,7 @@ export default function WiaWorkspace({ accessToken, initialMessage = '', initial
           <button type="button" aria-label="Fechar aviso" onClick={()=>setRequestError(null)}><X size={16}/></button>
         </div></div>}
         <PromptInput value={prompt} onChange={setPrompt} onSubmit={message=>void submitPrompt(message)} busy={requestPending}
-          disabled={chat.loading||Boolean(chat.error)} placeholder="Converse com a WIA…" reviewLabel="IA da ORKTO"
+          disabled={chat.loading} placeholder="Converse com a WIA…" reviewLabel="IA da ORKTO"
           helperText="Enter envia · Shift + Enter quebra a linha" sendLabel="Enviar mensagem" busyLabel="Aguardando resposta"/>
         <p className="wia-chat-caution">A WIA pode errar. Revise antes de agir.</p>
       </div>
@@ -249,6 +252,7 @@ export default function WiaWorkspace({ accessToken, initialMessage = '', initial
       {section === 'approvals' && <div className="space-y-5">
         <section aria-labelledby="wia-approvals-title" className="space-y-3">
           <div className="flex items-end justify-between gap-3"><div><h2 id="wia-approvals-title" className="mt-1 text-base font-semibold">Aguardando aprovação</h2></div><span className="text-xs orkto-product-muted">{actionsState.status === 'success' ? approvalActions.length : '—'}</span></div>
+          {requestError&&<div className="wia-chat-error" role="alert"><p>{requestError.message}</p><div>{requestError.retry&&<button type="button" disabled={Boolean(busyAction)||requestPending} onClick={requestError.retry}>Tentar novamente</button>}<button type="button" aria-label="Fechar aviso" onClick={()=>setRequestError(null)}><X size={16}/></button></div></div>}
           {actionsState.status === 'loading' && <LoadingState rows={2} label="Carregando ações que aguardam aprovação" />}
           {(actionsState.status === 'error' || actionsState.status === 'offline') && <ErrorState title="Não foi possível carregar as aprovações" message={actionsState.message || 'A fila de aprovação não respondeu.'} onRetry={() => void loadActions()} />}
           {actionsState.status === 'permission_denied' && <PermissionState message={actionsState.message || 'Você não tem acesso à fila de aprovação da WIA.'} />}
@@ -272,7 +276,7 @@ export default function WiaWorkspace({ accessToken, initialMessage = '', initial
         {actionsState.status === 'permission_denied' && <PermissionState message="Seu acesso não permite consultar este histórico." />}
         {['error','offline','configuration_required','backend_pending'].includes(actionsState.status) && <ErrorState title="Histórico indisponível" message={actionsState.message || 'Não foi possível carregar as ações.'} onRetry={() => void loadActions()} />}
 
-        <section className="rounded-xl border p-4 orkto-product-border orkto-product-surface" aria-labelledby="wia-activity-title"><div className="flex items-center justify-between gap-3"><h2 id="wia-activity-title" className="text-sm font-semibold">Histórico de ações</h2><button type="button" onClick={() => void loadActions()} aria-label="Atualizar ações registradas" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg orkto-product-muted hover:orkto-product-surface-muted"><RefreshCw size={15} /></button></div>{actionsState.status === 'loading' && <div className="mt-3"><LoadingState rows={3} label="Carregando ações persistidas" /></div>}{actionsState.status === 'success' && recentActions.length === 0 && <p className="mt-3 text-xs leading-5 orkto-product-muted">Nenhuma ação concluída ou preparada retornada. Pendências ficam em Aprovações.</p>}{actionsState.status === 'success' && recentActions.length > 0 && <ol className="mt-3 divide-y orkto-product-border">{recentActions.map(action => <li key={action.id} className="py-3"><div className="flex items-start justify-between gap-2"><p className="text-xs font-medium">{actionTitle(action)}</p><StatusBadge tone={action.status === 'executed' ? 'success' : action.status === 'failed' ? 'critical' : action.status === 'awaiting_approval' ? 'attention' : 'neutral'}>{actionStatusLabel(action.status)}</StatusBadge></div><p className="mt-1 line-clamp-2 text-[11px] leading-4 orkto-product-muted">{actionPayloadText(action) || action.rationale || 'Sem resumo retornado.'}</p><p className="mt-1 text-[10px] orkto-product-subtle">{action.created_at ? new Date(action.created_at).toLocaleString('pt-BR') : 'Data não retornada'}</p></li>)}</ol>}</section>
+        <section className="rounded-xl border p-4 orkto-product-border orkto-product-surface" aria-labelledby="wia-activity-title"><div className="flex items-center justify-between gap-3"><h2 id="wia-activity-title" className="text-sm font-semibold">Histórico de ações</h2><button type="button" onClick={() => void loadActions()} aria-label="Atualizar ações registradas" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg orkto-product-muted hover:bg-[var(--orkto-surface-2)]"><RefreshCw size={15} /></button></div>{actionsState.status === 'loading' && <div className="mt-3"><LoadingState rows={3} label="Carregando ações persistidas" /></div>}{actionsState.status === 'success' && recentActions.length === 0 && <p className="mt-3 text-xs leading-5 orkto-product-muted">Nenhuma ação concluída ou preparada retornada. Pendências ficam em Aprovações.</p>}{actionsState.status === 'success' && recentActions.length > 0 && <ol className="mt-3 divide-y orkto-product-border">{recentActions.map(action => <li key={action.id} className="py-3"><div className="flex items-start justify-between gap-2"><p className="text-xs font-medium">{actionTitle(action)}</p><StatusBadge tone={action.status === 'executed' ? 'success' : action.status === 'failed' ? 'critical' : action.status === 'awaiting_approval' ? 'attention' : 'neutral'}>{actionStatusLabel(action.status)}</StatusBadge></div><p className="mt-1 line-clamp-2 text-[11px] leading-4 orkto-product-muted">{actionPayloadText(action) || action.rationale || 'Sem resumo retornado.'}</p><p className="mt-1 text-[10px] orkto-product-subtle">{action.created_at ? new Date(action.created_at).toLocaleString('pt-BR') : 'Data não retornada'}</p></li>)}</ol>}</section>
       </aside>}
     </div>
   </div>;

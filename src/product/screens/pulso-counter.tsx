@@ -39,7 +39,7 @@ export default function PulsoCounter({ accessToken, onOpenBilling, refreshKey }:
       <h3>Pulsos</h3>
       <p>Unidade de consumo da ORKTO.</p>
       {state === 'loading' ? <p className="today-pulso-status">Consultando saldo…</p>
-        : state === 'error' ? <><p className="today-pulso-status">Saldo indisponível</p><p>Use Atualizar para tentar novamente.</p></>
+        : state === 'error' ? <div role="alert" style={{ color: 'var(--orkto-critical)' }}><p className="today-pulso-status">Saldo indisponível</p><p>Use Atualizar para tentar novamente.</p></div>
         : quota.state === 'known' ? <><p className="today-pulso-value">{number.format(quota.remaining)} <span>disponíveis</span></p><p>{number.format(quota.used)} utilizados ou reservados · {number.format(quota.limit)} na franquia</p></>
         : <><p className="today-pulso-status">{quota.state === 'invalid' ? 'Saldo não confirmado' : 'Franquia não configurada'}</p><p>O saldo aparece quando houver um limite aprovado.</p></>}
     </div>
