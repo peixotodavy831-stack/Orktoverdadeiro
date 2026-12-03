@@ -1,4 +1,5 @@
 import OrktoLogo from '../../src/components/OrktoLogo';
+import {parseWiaSale,salePreviewText} from '../../supabase/functions/orkto-core-mutations/_shared/wia-sale';
 import { visualTeam } from './team-fixture';
 import QuoteDetail from '../../src/components/QuoteDetail';
 import {ConsolidatedArtifactsFixture} from './consolidated-artifacts';
@@ -108,7 +109,7 @@ function json(data: unknown, status = 200) {
 function installVisualApiFixtures() {
   const scenario = new URLSearchParams(window.location.search).get('scenario');
   // Explicit visual fixture only. Reload persistence here is NOT database validation.
-  type ChatFixture = {id:string;session_id:string;role:string;content:string;created_at:string;recovered?:boolean};
+  type ChatFixture = {id:string;session_id:string;role:string;content:string;created_at:string;recovered?:boolean;runId?:string;salesDraft?:unknown};
   const chatStorageKey='orkto-visual-only-chat';
   const chatMessages:ChatFixture[]=JSON.parse(sessionStorage.getItem(chatStorageKey)||'[]');
   if(scenario==='wia-recovered')chatMessages.push(
@@ -132,6 +133,17 @@ function installVisualApiFixtures() {
       return json({data:[...sessions.values()],truncated:false});
     }
     if(path==='/api/wia/chat-history')return json({data:chatMessages.filter(row=>row.session_id===url.searchParams.get('sessionId')),truncated:false});
+    if(path.startsWith('/api/wia/sales/')){
+      const draft=parseWiaSale('João Paulo vai comprar um ar-condicionado de 3400 reais de mim')!;
+      const stored=sessionStorage.getItem('visual-sale-confirmed');
+      const deal={id:'visual-sale-only',title:draft.product,value_cents:draft.valueCents,stage:'negotiation'};
+      if(method==='POST'){
+        if(scenario==='sale-error')return json({error:'Confirmação indisponível na fixture. Nada foi salvo.'},503);
+        sessionStorage.setItem('visual-sale-confirmed','yes');return json({data:deal});
+      }
+      return json({draft,clients:scenario==='sale-existing'?[{id:'11111111-1111-4111-8111-111111111111',name:'João Paulo',phone:'11999999999'}]:[],
+        truncated:false,expired:false,confirmed:stored?{deal}:null});
+    }
     if (path === '/api/wia-efficiency/plan' && method === 'POST') {
       if (scenario === 'loading') await new Promise(() => {});
       if (scenario === 'error') return json({error:'Prévia indisponível na fixture.'},503);
@@ -161,6 +173,9 @@ function installVisualApiFixtures() {
     }
     if (scenario === 'configuration' && statefulAction) return json({ error: 'Conecte o canal para enviar.', category: 'configuration_required' }, 503);
     if (scenario === 'error' && statefulAction) return json({ error: 'Falha controlada pelo teste visual.' }, 502);
+    if (path === '/api/wia/runtime') {
+      return json({ data: { wia: { provider: 'gemini', model: 'fixture-only', testingOnly: true, state: 'configuration_required' } } });
+    }
     if (path === '/api/integrations/status') {
       const demo=scenario?.startsWith('meta-');
       const state=scenario==='meta-auth-error'?'authentication_error':scenario==='meta-revoked'?'disconnected':demo?'connected':'configuration_required';
@@ -240,10 +255,15 @@ function installVisualApiFixtures() {
       return action ? json({ data: { ...action, status: path.endsWith('/approve') ? 'executed' : 'rejected', result: {} }, externalDelivery: 'not_sent_channel_not_configured' }) : json({ error: 'Ação não encontrada no fixture.' }, 404);
     }
     if (path === '/api/wia/route-agent' && init?.method === 'POST') {
+      if(scenario==='chat-error')return json({error:'O Gemini demorou além do limite de espera.',category:'MODEL_TIMEOUT'},503);
+      if(scenario==='chat-delayed')await new Promise(resolve=>setTimeout(resolve,1000));
       const body=JSON.parse(String(init.body));const key=new Headers(init.headers).get('x-idempotency-key')||crypto.randomUUID();
-      for(const [role,content] of [['user',body.message],['assistant',visualWiaRouteResult.decision.messageDraft]])if(!chatMessages.some(row=>row.id===`${key}-${role}`))chatMessages.push({id:`${key}-${role}`,session_id:body.sessionId,role,content,created_at:new Date().toISOString()});
+      const salesDraft=parseWiaSale(body.message)||undefined;
+      const decision=salesDraft?{...visualWiaRouteResult.decision,messageDraft:salePreviewText(salesDraft),requiresApproval:false}:visualWiaRouteResult.decision;
+      const serviceRunId=salesDraft?key:`database-${key}`;
+      for(const [role,content] of [['user',body.message],['assistant',decision.messageDraft]])if(!chatMessages.some(row=>row.id===`${key}-${role}`))chatMessages.push({id:`${key}-${role}`,session_id:body.sessionId,runId:serviceRunId,role,content,created_at:new Date().toISOString(),salesDraft});
       sessionStorage.setItem(chatStorageKey,JSON.stringify(chatMessages));
-      return json({...visualWiaRouteResult,chatPersistence:'persisted',...(scenario==='uxlab'?{decision:{...visualWiaRouteResult.decision,requiresApproval:true}}:{})});
+      return json({...visualWiaRouteResult,decision,salesDraft,traceId:key,runId:key,serviceRunId,chatPersistence:'persisted',...(scenario==='uxlab'?{decision:{...visualWiaRouteResult.decision,requiresApproval:true}}:{})});
     }
     if (path === '/api/wia/actions') {
       const status = url.searchParams.get('status');
@@ -297,7 +317,7 @@ function App() {
     if (additionalScreens.some(screen => screen === view)) { setScreen(view as ScreenName); setMobileThread(false); return; }
   };
 
-  return <div className="orkto-product-shell orkto-glass-shell flex h-dvh min-h-0 overflow-hidden" data-visual-screen={screen} data-visual-theme={darkMode ? 'dark' : 'light'}>
+  return <div className={`orkto-product-shell orkto-glass-shell flex h-dvh min-h-0 overflow-hidden ${screen==='wia'?'orkto-chat-active':''}`} data-visual-screen={screen} data-visual-theme={darkMode ? 'dark' : 'light'}>
     <div className="pointer-events-none fixed left-1/2 top-1 z-[200] -translate-x-1/2 rounded-full border px-3 py-1 text-[10px] font-semibold tracking-wide orkto-product-border orkto-product-surface shadow-sm lg:left-[260px] lg:translate-x-0">VISUAL QA · FIXTURES DE TESTE</div>
     <DesktopSidebar currentView={currentView} collapsed={sidebarCollapsed} onCollapsedChange={setSidebarCollapsed} onNavigate={navigate} darkMode={darkMode} onThemeChange={setDarkMode} companyName="Ambiente de revisão" userName="QA" isInternalAdmin={false} onSignOut={() => undefined} />
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -305,7 +325,7 @@ function App() {
         <button type="button" onClick={() => navigate('dashboard')} aria-label="ORKTO, ir para Hoje" className="flex min-h-11 min-w-11 items-center rounded-lg px-1"><OrktoLogo size="sm" showSlogan={false} onlyO={true} darkMode={darkMode}/></button>
         <div className="flex items-center gap-1"><button type="button" onClick={() => setDarkMode(value => !value)} aria-label={darkMode ? 'Ativar tema claro' : 'Ativar tema escuro'} className="flex h-11 w-11 items-center justify-center rounded-lg orkto-product-muted">{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button><button type="button" onClick={() => setMenuOpen(true)} aria-label="Abrir menu" aria-expanded={menuOpen} className="flex h-11 w-11 items-center justify-center rounded-lg orkto-product-muted"><Menu size={19} /></button></div>
       </header>
-      <div id="visual-main" className={`orkto-workspace-content relative min-h-0 min-w-0 flex-1 ${screen === 'inbox' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+      <div id="visual-main" className={`orkto-workspace-content relative min-h-0 min-w-0 flex-1 ${screen === 'wia' ? 'wia-workspace-viewport' : screen === 'inbox' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
         {screen === 'today' && <TodayV2Page user={{ displayName: 'Marina' }} userProfile={visualProfile} quotes={params.get('scenario') === 'empty'||params.has('approvalBacklog') ? [] : fixtureQuotes} clients={params.get('scenario') === 'empty' ? [] : fixtureClients} accessToken={accessToken} dataLoading={false} onSelectQuote={openFixtureQuote} onCreateQuote={() => setScreen('create_quote')} onOpenDeal={() => setScreen('deals')} onOpenConversation={() => { setScreen('inbox'); setMobileThread(true); }} onReviewWia={id => {setWiaInitialActionId(id);setWiaInitialMessage('');setScreen('wia');}} onOpenWia={message => { setWiaInitialActionId(null);setWiaInitialMessage(message || ''); setScreen('wia'); }} onOpenBilling={() => setScreen('billing')} onOpenSettings={() => undefined} />}
         {screen==='public_artifacts'&&<ConsolidatedArtifactsFixture/>}
         {screen==='quote_detail'&&quoteInDetail&&<QuoteDetail quote={quoteInDetail} userProfile={visualProfile} onBack={()=>setScreen('proposals')} onEdit={()=>setScreen('create_quote')} onDuplicate={()=>setScreen('create_quote')} onQuoteUpdated={fixtureWriteBlocked} onQuoteDeleted={fixtureWriteBlocked}/>}

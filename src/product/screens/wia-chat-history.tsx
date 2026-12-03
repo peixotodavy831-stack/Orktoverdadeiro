@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { productApi } from '../api';
+import type { WiaChatMessage } from '../adapters/wia-transcript';
 
-type Message = {id:string;role:'user'|'assistant';content:string;created_at:string;sourceIds?:string[];provider?:string;model?:string;runId?:string;path?:string;recovered?:boolean};
+type Message = WiaChatMessage;
 type Session = {id:string;title:string;updatedAt:string};
 export function useWiaChat(accessToken: string|null) {
   const [sessionId,setSessionId] = useState<string>(() => crypto.randomUUID());
@@ -27,7 +28,7 @@ export function useWiaChat(accessToken: string|null) {
       setSessions(list.data); setSessionId(id); setMessages(history.data);
       setTruncated(list.truncated || history.truncated);
     } catch (cause) {
-      if (generation === sequence.current && activeScope.current === accessToken) { setLoadedScope(accessToken);setMessages([]); setError(cause instanceof Error?cause.message:'Histórico indisponível.'); }
+      if (generation === sequence.current && activeScope.current === accessToken) { setLoadedScope(accessToken); setError(cause instanceof Error?cause.message:'Histórico indisponível.'); }
     } finally { if (generation === sequence.current && activeScope.current === accessToken) setLoading(false); }
   },[accessToken]);
   useEffect(() => { setMessages([]);setSessions([]);void refresh(); return () => { sequence.current++; }; },[refresh]);

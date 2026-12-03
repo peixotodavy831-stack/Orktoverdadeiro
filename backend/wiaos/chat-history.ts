@@ -13,7 +13,8 @@ export async function readWiaChat(db: any, workspaceId: string, userId: string, 
       const text=(value:unknown)=>typeof value==='string'?value:undefined;
       return {runId:ownedRun(row)?row.run_id:undefined,
         sourceIds:Array.isArray(response?.decision?.sourceIds)?response.decision.sourceIds.filter((id:unknown)=>typeof id==='string').slice(0,30):[],
-        provider:text(response?.usage?.provider),model:text(response?.usage?.model),path:text(response?.path)};
+        provider:text(response?.usage?.provider),model:text(response?.usage?.model),path:text(response?.path),
+        salesDraft:response?.decision?.reasonCode==='sale_confirmation_required'&&response?.salesDraft?.version===1?response.salesDraft:undefined};
     };
     const replies=new Set(rows.filter((row:any)=>row.role==='assistant').map((row:any)=>row.run_id));
     const messages:any[]=[];

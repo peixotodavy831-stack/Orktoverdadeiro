@@ -12,6 +12,8 @@ import { clientInput } from './orkto-core/client-input.js';
 import { contactInput, contactPatchInput } from './orkto-core/contact-input.js';
 import { serviceInput } from './orkto-core/service-input.js';
 import { dealInput, dealPatchInput } from './orkto-core/deal-input.js';
+import { wiaSaleDraftSchema, wiaSaleConfirmationSchema } from '../supabase/functions/orkto-core-mutations/_shared/wia-sale.js';
+import { normalizedCustomerName, saleClientPattern } from './wiaos/sale-client-match.js';
 import { scheduleRepurchaseCandidate } from './orkto-core/repurchase-scheduler.js';
 import { buildPlaybookPreview, getPlaybookDefinition } from './orkto-core/playbooks.js';
 import { aggregateEfficiencyUsage, estimatePlanCost, latestTariffFor, planExecution } from './wiaos/efficiency.js';
@@ -424,6 +426,25 @@ export function registerOperationalRoutes(app: Express, authenticate: RequestHan
     } catch (error) { failure(res, error, 'Não foi possível agregar o consumo de eficiência.'); }
   });
 
+  async function readWiaRuntime(req: Request, res: Response, context: { id: string }) {
+    const runtime = await invokeCoreMutation(req, res, context, 'READ_WIA_RUNTIME',
+      req.path==='/api/wia/runtime'&&req.query.checkProvider==='1'?{checkProvider:true}:{});
+    if (!runtime) return null;
+    if (!runtime.wia) {
+      res.status(503).json({ error: 'Estado da WIA não confirmado.', category: 'configuration_required' });
+      return null;
+    }
+    return runtime.wia;
+  }
+
+  app.get('/api/wia/runtime', authenticate, requireDb, async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    const context = await workspaceContext(req, res, db, false);
+    if (!context) return;
+    const wia = await readWiaRuntime(req, res, context);
+    if (wia) res.json({ data: { wia } });
+  });
+
   app.get('/api/integrations/status', authenticate, requireDb, async (req,res)=>{
     const context=await workspaceContext(req,res,db,false);if(!context)return;
     res.setHeader('Cache-Control','private, no-store');
@@ -431,10 +452,9 @@ export function registerOperationalRoutes(app: Express, authenticate: RequestHan
       const model=createModelRegistry(process.env).standard;
       let wia={provider:model.provider as string,model:model.modelId,state:model.enabled?'configured_not_verified':'configuration_required',testingOnly:model.purpose==='development-testing'};
       if(['staging','production'].includes((process.env.APP_ENV||'').trim().toLowerCase())) {
-        const runtime=await invokeCoreMutation(req,res,context,'READ_WIA_RUNTIME',{});
-        if(!runtime)return;
-        if(!runtime.wia)return res.status(503).json({error:'Estado da WIA não confirmado.',category:'configuration_required'});
-        wia=runtime.wia;
+        const runtime = await readWiaRuntime(req, res, context);
+        if (!runtime) return;
+        wia = runtime;
       }
       const whatsappRuntime=await invokeCoreMutation(req,res,context,'READ_WHATSAPP_CONNECTION',{});
       if(!whatsappRuntime)return;
@@ -1481,70 +1501,51 @@ export function registerOperationalRoutes(app: Express, authenticate: RequestHan
     } catch (error) { failure(res, error, 'Não foi possível marcar a instrução privada como lida.'); }
   });
 
+  app.get('/api/wia/sales/:runId',authenticate,requireDb,async(req,res)=>{
+    if(!z.string().uuid().safeParse(req.params.runId).success)return res.status(400).json({error:'Pedido inválido.'});
+    const context=await workspaceContext(req,res,db);if(!context)return;
+    try{
+      const run=await db.from('orkto_wia_runs').select('id,status,completed_at,runtime_response')
+        .eq('workspace_id',context.id).eq('user_id',req.user!.id).eq('id',req.params.runId).maybeSingle();
+      if(run.error)throw run.error;
+      const draft=wiaSaleDraftSchema.safeParse(run.data?.runtime_response?.salesDraft);
+      if(!draft.success||run.data.status!=='succeeded')return res.status(404).json({error:'Pedido de negociação não encontrado.'});
+      const escaped=saleClientPattern(draft.data.customerName);
+      const [clients,confirmed]=await Promise.all([
+        db.from('clients').select('id,name,phone').eq('workspace_id',context.id).is('archived_at',null)
+          .ilike('name',escaped).order('id').limit(201),
+        db.from('orkto_wia_events').select('payload').eq('workspace_id',context.id).eq('actor_user_id',req.user!.id)
+          .eq('idempotency_key',`wia-sale:${req.params.runId}`).maybeSingle(),
+      ]);
+      if(clients.error||confirmed.error)throw clients.error||confirmed.error;
+      const matches=(clients.data||[]).filter((client:any)=>normalizedCustomerName(client.name)===normalizedCustomerName(draft.data.customerName));
+      return res.json({draft:draft.data,clients:matches.slice(0,20),truncated:(clients.data||[]).length>200||matches.length>20,
+        expired:Date.parse(run.data.completed_at)+86400000<=Date.now(),confirmed:confirmed.data?.payload?.result||null});
+    }catch(error){failure(res,error,'Não foi possível carregar a negociação.');}
+  });
+
+  app.post('/api/wia/sales/:runId/confirm',authenticate,requireDb,async(req,res)=>{
+    const parsed=wiaSaleConfirmationSchema.safeParse({...req.body,runId:req.params.runId});
+    if(!parsed.success||!z.object({confirm:z.literal(true),customerId:z.string().uuid().optional(),phone:z.string().optional()}).strict().safeParse(req.body).success)
+      return res.status(400).json({error:'Selecione o cliente ou informe um telefone válido e confirme os dados.'});
+    const context=await workspaceContext(req,res,db,false,true);if(!context)return;
+    const result=await invokeCoreMutation(req,res,context,'CONFIRM_WIA_SALE',parsed.data);if(!result)return;
+    if(!result.deal)return res.status(503).json({error:'O servidor não confirmou o negócio salvo.'});
+    return res.json({data:result.deal,replayed:result.result==='REPLAY'});
+  });
+
   app.post('/api/wia/route-agent', authenticate, async (req, res) => {
-    const parsed = z.object({ message: z.string().trim().min(1).max(4000), sessionId:z.string().uuid().optional(), overdueAmountCents: z.number().int().nonnegative().optional(), reportRequest: z.boolean().optional() }).safeParse(req.body);
+    const parsed = z.object({ message: z.string().trim().min(1).max(4000), sessionId:z.string().uuid().optional() }).strict().safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Comando da WIA inválido.' });
     if (!db) return res.status(503).json({ error: 'WIA indisponível sem banco persistente.', category: 'configuration_error' });
-    // START_WIA_RUN/COMPLETE_WIA_RUN are authorized by the Core Mutation
-    // Gateway, including plan enforcement. Do not query plan state through the
-    // shared public client before the gateway sees the authenticated request.
+    // Execution and provenance are produced by the trusted Edge gateway in every environment.
     const context = await workspaceContext(req, res, db, false, true); if (!context) return;
-    if (parsed.data.sessionId || ['staging','production'].includes((process.env.APP_ENV || '').trim().toLowerCase())) {
       const trusted = await invokeCoreMutation(req,res,context,'PREPARE_WIA_REQUEST',{message:parsed.data.message,...(parsed.data.sessionId?{sessionId:parsed.data.sessionId}:{})});
       if (!trusted) return;
-      return res.json({success:true,agent:trusted.agent,traceId:trusted.traceId,runId:trusted.runId,
+      return res.json({success:true,agent:trusted.agent,traceId:trusted.traceId,runId:trusted.serviceRunId || trusted.runId,
         serviceRunId:trusted.serviceRunId,path:trusted.path,mode:trusted.mode,replayed:trusted.replayed || false,
         decision:trusted.decision,usage:trusted.usage,toolExecutions:trusted.toolExecutions || [],
-        chatPersistence:trusted.chatPersistence,sessionId:trusted.sessionId});
-    }
-    const requestDb = req.authenticatedSupabase || db;
-    const agent = (await import('./orkto-core/full-operational.js')).routeSwarmAgent(parsed.data.message, parsed.data);
-    const ownerId = context.ownerUserId;
-    const traceId = crypto.randomUUID();
-    const started = await invokeCoreMutation(req,res,context,'START_WIA_RUN',{ traceId,agent });
-    if (!started?.wia_run_id) return;
-    const runId = started.wia_run_id;
-    let sourceIds: string[] = [];
-    try {
-      const [quotesResult, clientsResult, profileResult] = await Promise.all([
-        requestDb.from('quotes').select('id,total').eq('workspace_id',context.id).in('status',['pending','sent','viewed']).limit(50),
-        requestDb.from('clients').select('id',{count:'exact',head:true}).eq('workspace_id',context.id),
-        requestDb.from('profiles').select('company_name').eq('id',ownerId).maybeSingle(),
-      ]);
-      if (quotesResult.error) throw quotesResult.error; if (clientsResult.error) throw clientsResult.error; if (profileResult.error) throw profileResult.error;
-      sourceIds = (quotesResult.data || []).map((quote: any) => `quote:${quote.id}`);
-      const { decideWithWia } = await import('./wiaos/wia-service.js');
-      const result = await decideWithWia({
-        message: parsed.data.message,
-        context: { openQuotes: quotesResult.data?.length || 0, pendingValue: (quotesResult.data || []).reduce((sum: number, quote: any) => sum + Number(quote.total || 0),0), clients: clientsResult.count || 0, companyName: profileResult.data?.company_name || undefined },
-        sourceIds, agent,
-        ...(req.tenantContext ? { toolRuntime: { registry: (await import('./wiaos/t0-tools.js')).createT0ToolRegistry(new (await import('./wiaos/t0-tools.js')).SupabaseT0DataSource(requestDb)), context: { tenant: req.tenantContext, traceId } } } : {}),
-      });
-      const resolvedContextRefs = [...new Set([...sourceIds, ...result.decision.sourceIds])].slice(0,30);
-      const completed = await invokeCoreMutation(req,res,context,'COMPLETE_WIA_RUN',{
-        traceId,status:'succeeded',agent,contextRefs:resolvedContextRefs,path:result.path,mode:result.mode,
-        decision:result.decision,usage:result.usage,toolExecutions:result.toolExecutions.map(execution=>({
-          toolName:execution.toolName,status:execution.status,sourceIds:execution.sourceIds,
-          durationMs:execution.durationMs,...(execution.error?{error:execution.error}:{}),
-        })),
-      });
-      if (!completed) return;
-      const { runId: serviceRunId, ...decisionResult } = result;
-      return res.json({ success: true, agent, traceId, runId, serviceRunId, ...decisionResult });
-    } catch (error) {
-      await invokeCoreMutation(req,res,context,'COMPLETE_WIA_RUN',{
-        traceId,status:'failed',errorCategory:(error as { code?: string })?.code || 'execution_error',agent,
-      });
-      if (res.headersSent) return;
-      if ((error as { code?: string })?.code === 'configuration_error') {
-        return res.status(503).json({
-          error:'Configure um provider de IA aprovado para executar esta análise.',
-          category:'configuration_required',
-          status:'CONFIGURATION_REQUIRED',
-        });
-      }
-      failure(res, error, 'A WIA não conseguiu preparar a resposta com os dados disponíveis.');
-    }
+        chatPersistence:trusted.chatPersistence,sessionId:trusted.sessionId,salesDraft:trusted.salesDraft});
   });
 
   app.get('/api/reports', authenticate, requireDb, async (req, res) => {
@@ -1571,56 +1572,16 @@ export function registerOperationalRoutes(app: Express, authenticate: RequestHan
     } catch (error) { failure(res,error,'Não foi possível gerar o relatório com os dados disponíveis.'); }
   });
 
-  app.post('/api/reports/:reportId/interpret', authenticate, requireDb, async (req,res) => {
-    const context = await workspaceContext(req,res,db,false); if (!context) return;
-    const actorId = req.user?.id || context.ownerUserId;
-    let runId: string | null = null;
-    let traceId = crypto.randomUUID();
-    try {
-      const { data: report, error: reportError } = await db.from('orkto_reports').select('id,report_type,period_start,period_end,metrics,interpretation').eq('workspace_id',context.id).eq('id',req.params.reportId).maybeSingle();
-      if (reportError) throw reportError; if (!report) return res.status(404).json({ error:'Relatório não encontrado neste workspace.' });
-      if (report.interpretation) return res.status(409).json({ error:'Este relatório já possui uma interpretação WIA. Gere outra versão calculada se precisar de nova análise.', category:'already_interpreted' });
-      const access = await loadWorkspacePlanAccess(db,context.id);
-      if (!hasPlanFeature(access,'wia')) return res.status(403).json({ error:'O plano atual não inclui interpretação WIA.', category:'entitlement_required', feature:'wia' });
-      const monthlyLimit = access.entitlements.limits?.monthly_wia_runs;
-      if (monthlyLimit === undefined) return res.status(503).json({ error:'Limite mensal da WIA não está configurado para este plano.', category:'configuration_required' });
-      const usageResult = await db.rpc('orkto_consume_plan_usage',{ p_workspace_id:context.id, p_period_start:`${new Date().toISOString().slice(0,7)}-01`, p_feature_key:'monthly_wia_runs', p_delta:1, p_limit:monthlyLimit });
-      if (usageResult.error) throw usageResult.error;
-      const usage = Array.isArray(usageResult.data) ? usageResult.data[0] : usageResult.data;
-      if (!usage?.allowed) return res.status(429).json({ error:'Limite mensal da WIA atingido para este plano.', category:'plan_limit_reached', feature:'monthly_wia_runs', limit:monthlyLimit });
-
-      traceId = crypto.randomUUID();
-      const { data: run, error: runError } = await db.from('orkto_wia_runs').insert({ workspace_id:context.id, user_id:actorId, feature:'report_interpretation', agent:'reporting_agent', task_type:'deep_analysis', status:'running', trace_id:traceId, context_refs:[`report:${report.id}`], started_at:new Date().toISOString() }).select('id').single();
-      if (runError) throw runError; runId = run?.id || null; if (!runId) throw new Error('WiaRun não foi iniciado com persistência.');
-      const { decideWithWia } = await import('./wiaos/wia-service.js');
-      const reportMetrics = report.metrics && typeof report.metrics === 'object' && !Array.isArray(report.metrics)
-        ? report.metrics as Record<string, unknown>
-        : {};
-      const result = await decideWithWia({
-        agent:'reporting_agent',
-        message:`Interprete este relatório ORKTO. Use somente os dados calculados incluídos abaixo; se algo estiver ausente, diga que não há dados. Separe observações, limites e próximos passos sugeridos. Não invente métricas, não alegue causalidade e não execute nem altere ações, negócios, propostas ou políticas.\n${JSON.stringify({ type:report.report_type, periodStart:report.period_start, periodEnd:report.period_end, metrics:report.metrics })}`,
-        context:{ reportMetrics, reportType:report.report_type, reportPeriod:{ start:report.period_start, end:report.period_end } },
-        sourceIds:[`report:${report.id}`],
-      });
-      if (result.decision.action !== 'answer' || !result.decision.messageDraft.trim()) {
-        await db.from('orkto_wia_runs').update({ status:'failed', error_category:'policy_error', completed_at:new Date().toISOString() }).eq('workspace_id',context.id).eq('id',runId);
-        return res.status(409).json({ error:'A WIA não produziu uma interpretação segura; nenhuma alteração foi aplicada ao relatório.', category:'policy_error' });
-      }
-      const completedAt = new Date().toISOString();
-      const { data: updated, error: updateError } = await db.from('orkto_reports').update({ interpretation:result.decision.messageDraft, wia_run_id:runId }).eq('workspace_id',context.id).eq('id',report.id).is('interpretation',null).select('*').maybeSingle();
-      if (updateError) throw updateError; if (!updated) return res.status(409).json({ error:'O relatório recebeu outra interpretação durante esta solicitação.', category:'concurrent_update' });
-      const { error: runUpdateError } = await db.from('orkto_wia_runs').update({ status:'succeeded', provider:result.usage.provider, model:result.usage.model, task_type:result.usage.taskType, summary:result.decision.messageDraft, completed_at:completedAt }).eq('workspace_id',context.id).eq('id',runId);
-      if (runUpdateError) throw runUpdateError;
-      if (result.path === 'model') {
-        const { error: modelUsageError } = await db.from('orkto_model_usage').insert({ user_id:actorId, workspace_id:context.id, trace_id:traceId, feature:'report_interpretation', task_class:result.usage.taskType, provider:result.usage.provider, model:result.usage.model, prompt_tokens:result.usage.promptTokens, cached_input_tokens:result.usage.cachedInputTokens, completion_tokens:result.usage.completionTokens, total_tokens:result.usage.totalTokens, latency_ms:result.usage.latencyMs, mode:result.mode, billing_period_start:`${new Date().toISOString().slice(0,7)}-01` });
-        if (modelUsageError) throw modelUsageError;
-      }
-      await addAuditOrThrow(db,context.id,actorId,'report.interpreted','report',report.id,{ run_id:runId, provider:result.usage.provider, model:result.usage.model, metrics_unchanged:true });
-      res.json({ data:updated, runId, agent:'reporting_agent', provider:result.usage.provider, model:result.usage.model, interpretationType:'WIA_INTERPRETATION', metricsChanged:false });
-    } catch (error) {
-      if (runId) { try { await db.from('orkto_wia_runs').update({ status:'failed', error_category:(error as {code?:string})?.code || 'execution_error', completed_at:new Date().toISOString() }).eq('workspace_id',context.id).eq('id',runId); } catch { /* retain original failure */ } }
-      failure(res,error,'A WIA não conseguiu interpretar os dados calculados do relatório.');
-    }
+  app.post('/api/reports/:reportId/interpret', authenticate, requireDb, async (req,res)=>{
+    if(!z.string().uuid().safeParse(req.params.reportId).success||!z.object({}).strict().safeParse(req.body||{}).success)
+      return res.status(400).json({error:'Pedido de interpretação inválido.',category:'VALIDATION_FAILED'});
+    const context=await workspaceContext(req,res,db,false,true);if(!context)return;
+    const result=await invokeCoreMutation(req,res,context,'PREPARE_WIA_REPORT',{reportId:req.params.reportId});
+    if(!result)return;
+    if(!result.report)return res.status(503).json({error:'Interpretação persistida não confirmada.',category:'INTERNAL_ERROR'});
+    res.json({data:result.report,runId:result.serviceRunId,agent:result.agent,
+      provider:(result.usage as any)?.provider,model:(result.usage as any)?.model,
+      interpretationType:'WIA_INTERPRETATION',metricsChanged:false,replayed:result.replayed===true});
   });
 
   app.post('/api/case-studies/generate', authenticate, requireDb, async (req, res) => {

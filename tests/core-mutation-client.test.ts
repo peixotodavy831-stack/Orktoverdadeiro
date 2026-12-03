@@ -4,9 +4,18 @@ import { resolve } from 'node:path';
 import { test } from 'node:test';
 import type { Request, Response } from 'express';
 import { CoreMutationClient, resolveCoreMutationEndpoint } from '../backend/core-mutation-client.js';
+import { getProductErrorState, ProductApiError, productApi } from '../src/product/api.js';
 
 const staging = 'https://ghrjongiodziasupakrk.supabase.co';
 const production = 'https://qneqljlphgkptebsaonb.supabase.co';
+
+test('a browser timeout discloses the unknown outcome instead of claiming the user is offline',async(t)=>{
+  t.mock.method(globalThis,'fetch',async()=>{throw new DOMException('elapsed','TimeoutError');});
+  await assert.rejects(productApi('/api/wia/route-agent','fixture-session'),(error:any)=>{
+    assert.equal(error.status,408);assert.equal(error.category,'request_timeout');
+    assert.match(error.message,/ainda estar em andamento/);assert.equal(getProductErrorState(error),'error');return true;
+  });
+});
 
 test('live-link publication preserves Quote delivery status and keeps the RPC service-only', async () => {
   const sql = await readFile(resolve('supabase/migrations/20261010170000_live_quote_publication_state.sql'), 'utf8');
@@ -50,7 +59,7 @@ test('unconfigured gateway returns CONFIGURATION_REQUIRED without attempting a d
     status(code: number) { sentStatus = code; return this; },
     json(body: unknown) { sentBody = body; return this; },
   } as unknown as Response;
-  const req = { get() { return undefined; }, requestId: 'test-request' } as unknown as Request;
+  const req = { get(name: string) { return name === 'x-idempotency-key' ? 'test-wia-key-001' : undefined; }, requestId: 'test-request' } as unknown as Request;
   const client = new CoreMutationClient({ APP_ENV: 'production', VITE_SUPABASE_URL: staging,
     VITE_SUPABASE_ANON_KEY: 'public-test-key' }, async () => {
     fetchCalls += 1;
@@ -61,6 +70,53 @@ test('unconfigured gateway returns CONFIGURATION_REQUIRED without attempting a d
   assert.equal(fetchCalls, 0);
   assert.equal(sentStatus, 503);
   assert.deepEqual(sentBody, { error: 'Mutation Gateway indisponível.', category: 'CONFIGURATION_REQUIRED' });
+});
+
+test('WIA gateway configuration failures reach the settings state with an actionable explanation', async () => {
+  const req = { get(name: string) { return name === 'x-idempotency-key' ? 'test-wia-key-001' : undefined; }, requestId: 'test-request' } as unknown as Request;
+  let status = 0;
+  let response: { error: string; category: string } | undefined;
+  const res = {
+    status(code: number) { status = code; return this; },
+    json(body: { error: string; category: string }) { response = body; return this; },
+  } as unknown as Response;
+  const client = new CoreMutationClient({ APP_ENV: 'staging', VITE_SUPABASE_URL: staging,
+    VITE_SUPABASE_ANON_KEY: 'public-test-key' }, async () => Response.json({ code: 'CONFIGURATION_REQUIRED' }, { status: 423 }));
+  const result = await client.invoke(req, res, '11111111-1111-4111-8111-111111111111', 'PREPARE_WIA_REQUEST', { message: 'oi' });
+  assert.equal(result, null);
+  assert.equal(status, 423);
+  assert.ok(response);
+  assert.match(response.error, /Configurações.*Gemini/);
+  assert.equal(getProductErrorState(new ProductApiError(response.error, status, response.category)), 'configuration_required');
+});
+
+test('provider rejections remain distinct from user session errors through the web gateway', async () => {
+  const failures = [
+    ['MODEL_REQUEST_REJECTED',503,/formato do pedido/],
+    ['MODEL_AUTHENTICATION_REQUIRED',503,/chave do Gemini/],
+    ['MODEL_ACCESS_DENIED',503,/permissões/],
+    ['MODEL_NOT_FOUND',503,/modelo.*não está disponível/i],
+    ['MODEL_RATE_LIMITED',429,/limite de requisições ou tokens/],
+    ['MODEL_TIMEOUT',503,/Gemini demorou/],
+    ['MODEL_OUTPUT_LIMIT',503,/limite de tamanho/],
+  ] as const;
+  for(const [category,httpStatus,explanation] of failures) {
+    let status=0;
+    let response:{error:string;category:string}|undefined;
+    const req={get(name:string){return name==='x-idempotency-key'?'test-wia-key-001':undefined;},requestId:'test-request'} as unknown as Request;
+    const res={
+      status(code:number){status=code;return this;},
+      json(body:{error:string;category:string}){response=body;return this;},
+    } as unknown as Response;
+    const client=new CoreMutationClient({APP_ENV:'staging',VITE_SUPABASE_URL:staging,
+      VITE_SUPABASE_ANON_KEY:'public-test-key'},async()=>Response.json({code:category},{status:httpStatus}));
+    await client.invoke(req,res,'11111111-1111-4111-8111-111111111111','PREPARE_WIA_REQUEST',{message:'oi'});
+    assert.ok(response);
+    assert.equal(status,httpStatus);
+    assert.equal(response.category,category);
+    assert.match(response.error,explanation);
+    assert.equal(getProductErrorState(new ProductApiError(response.error,status,response.category)),'error');
+  }
 });
 
 test('web runtime has one publishable JWT path and cannot regain service-role or staging-only writes', async () => {
@@ -79,17 +135,9 @@ test('WIA preparation uses the explicit mutation lifecycle without a direct pers
   const end = source.indexOf("app.get('/api/reports'", start);
   assert.ok(start >= 0 && end > start);
   const route = source.slice(start, end);
-  assert.match(route, /'START_WIA_RUN'/);
-  assert.match(route, /'COMPLETE_WIA_RUN'/);
-  assert.match(route, /workspaceContext\(req, res, db, false, true\)/,
-    'WIA plan enforcement must remain in the Core Mutation Gateway');
-  assert.match(route, /const requestDb = req\.authenticatedSupabase \|\| db/,
-    'WIA reads must preserve the authenticated caller JWT and RLS context');
-  assert.match(route, /requestDb\.from\(['"]quotes['"]\)/);
-  assert.match(route, /requestDb\.from\(['"]clients['"]\)/);
-  assert.match(route, /requestDb\.from\(['"]profiles['"]\)/);
-  assert.match(route, /code === ['"]configuration_error['"][\s\S]*?category:['"]configuration_required['"][\s\S]*?status:['"]CONFIGURATION_REQUIRED['"]/,
-    'a disabled AI provider must fail closed as CONFIGURATION_REQUIRED');
+  assert.match(route, /'PREPARE_WIA_REQUEST'/);
+  assert.doesNotMatch(route, /START_WIA_RUN|COMPLETE_WIA_RUN|decideWithWia/);
+  assert.match(route, /workspaceContext\(req, res, db, false, true\)/);
   assert.doesNotMatch(route, /\.from\(['"]orkto_wia_(runs|events|actions|tool_calls)['"]\)/);
   assert.doesNotMatch(route, /orkto_consume_plan_usage/);
 });
@@ -109,9 +157,9 @@ test('staging WIA completion is computed inside Edge and caller-supplied provena
   const route = await readFile(resolve(process.cwd(), 'backend/operational-routes.ts'), 'utf8');
   const edge = await readFile(resolve(process.cwd(), 'supabase/functions/orkto-core-mutations/index.ts'), 'utf8');
   const section = route.slice(route.indexOf("app.post('/api/wia/route-agent'"), route.indexOf("app.get('/api/reports'"));
-  assert.match(section, /\['staging','production'\][\s\S]*?'PREPARE_WIA_REQUEST'/);
+  assert.match(section, /'PREPARE_WIA_REQUEST'/);
   assert.match(edge, /command === 'PREPARE_WIA_T0'/);
-  assert.match(edge, /executeTrustedT0\(admin,membership\.workspace_id,route\)/);
+  assert.match(edge, /prepareTrustedRequest\(admin/);
   assert.doesNotMatch(edge, /command === 'COMPLETE_WIA_RUN'|command === 'START_WIA_RUN'/);
 });
 
@@ -147,4 +195,13 @@ test('Quote retention uses the scoped gateway and never returns a raw RPC error'
   assert.doesNotMatch(route, /\.rpc\(|error\.message/);
   const edge = await readFile(resolve(process.cwd(), 'supabase/functions/orkto-core-mutations/index.ts'), 'utf8');
   assert.match(edge, /orkto_extend_quote_retention_command/);
+});
+
+test('WIA refuses an absent idempotency key before any provider transport', async () => {
+  let calls=0,status=0,body:any;
+  const client=new CoreMutationClient({APP_ENV:'staging',VITE_SUPABASE_URL:'https://ghrjongiodziasupakrk.supabase.co',VITE_SUPABASE_ANON_KEY:'fixture-public'},async()=>{calls++;throw new Error('unexpected transport');});
+  const req={get(){return undefined;}} as unknown as Request;
+  const res={status(value:number){status=value;return this;},json(value:any){body=value;return this;}} as unknown as Response;
+  const response=await client.invoke(req,res,'11111111-1111-4111-8111-111111111111','PREPARE_WIA_REQUEST',{message:'Olá'});
+  assert.equal(response,null);assert.equal(status,400);assert.equal(body.category,'IDEMPOTENCY_KEY_REQUIRED');assert.equal(calls,0);
 });

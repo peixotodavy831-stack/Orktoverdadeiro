@@ -54,17 +54,27 @@ test('Gemini recebe historico curto da conversa sem alterar contexto verificado'
     }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
   try {
-    await new GeminiModelProvider('test-key', 'test-model').decide({
+    const request = {
       message: 'E essa proposta?', context, sourceIds: ['quote:1'],
       history: [
-        { role: 'user', content: 'Como está a proposta?' },
-        { role: 'assistant', content: 'Ela está em aberto.' },
+        { role: 'user' as const, content: 'Como está a proposta?' },
+        { role: 'assistant' as const, content: 'Ela está em aberto.' },
       ],
-    });
+    };
+    await new GeminiModelProvider('test-key', 'test-model').decide(request);
     const contents = sent?.contents as Array<{ role: string; parts: Array<{ text: string }> }>;
     assert.deepEqual(contents.slice(0, 2).map(turn => turn.role), ['user', 'model']);
     assert.equal(contents[2].role, 'user');
     assert.match(contents[2].parts[0].text, /quote:1/);
+
+    await new GeminiModelProvider('test-key').decide(request);
+    const flashContents = sent?.contents as typeof contents;
+    assert.equal(flashContents.length, 1);
+    assert.equal(flashContents[0].role, 'user');
+    assert.deepEqual(JSON.parse(flashContents[0].parts[0].text).conversationHistory, request.history);
+    const generation = sent?.generationConfig as Record<string, unknown>;
+    assert.deepEqual(generation.thinkingConfig, { thinkingLevel: 'LOW' });
+    assert.equal(generation.temperature, undefined);
   } finally {
     globalThis.fetch = originalFetch;
   }

@@ -8,8 +8,8 @@ test('Today and WIA source keep handoff separate from submission',()=>{
  const wia=read('src/product/screens/wia-workspace.tsx');
  const today=read('src/product/screens/today-v2-page.tsx');
  assert.match(wia,/useState\(initialMessage\)/);
- assert.match(wia,/ainda não cadastra clientes ou negócios por comando livre/);
- assert.match(wia,/Os atalhos preenchem o pedido/);
+ // The chat no longer exposes the old instructional panels. Suggestions and
+ // message submission are exercised separately by the local browser flow.
  assert.match(today,/onOpenWia\(wiaMessage.trim\(\)/);
  assert.doesNotMatch(today,/route-agent/);
 });

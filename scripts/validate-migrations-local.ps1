@@ -1,8 +1,9 @@
 [CmdletBinding()]
 param(
   [string]$EvidenceDirectory,
-  [ValidateRange(1, 100)][int]$ExpectedMigrationCount = 34,
-  [string]$SecurityAssertionPath
+  [ValidateRange(1, 100)][int]$ExpectedMigrationCount = 57,
+  [string]$SecurityAssertionPath,
+  [string]$ConcurrencyAssertionPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -174,6 +175,10 @@ try {
     foreach ($outputLine in $validatorOutput) { Write-RunLog ([string]$outputLine) }
     Write-RunLog ("END shared migration validator: exit={0}" -f $coreExitCode)
     if ($coreExitCode -eq 0) {
+      if (-not [string]::IsNullOrWhiteSpace($ConcurrencyAssertionPath)) {
+        $phase = 'POSTGRES_CONCURRENCY_ASSERTIONS'
+        Invoke-LoggedProcess $nodeCommand.Source @($ConcurrencyAssertionPath) 'independent PostgreSQL concurrency assertions' | Out-Null
+      }
       $status = 'PASS'
     } else {
       $coreResultPath = Join-Path $evidenceRun 'result.json'

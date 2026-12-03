@@ -194,7 +194,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
           </div>
           <div className="flex items-center gap-1.5 text-[10px] text-zinc-500 font-bold">
             <Clock className="w-3.5 h-3.5 text-[#FF9F1C]" />
-            <span>Resposta instantânea via Whatsapp</span>
+            <span>Da criação à aprovação registrada</span>
           </div>
         </div>
 

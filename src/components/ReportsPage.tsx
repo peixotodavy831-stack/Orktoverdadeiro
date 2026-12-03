@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, BarChart3, CalendarDays, Check, ClipboardList, FileCheck2, MessageSquareQuote, RefreshCw, Share2, Sparkles } from 'lucide-react';
 
 type ReportType = 'DAILY_OPERATIONAL' | 'WEEKLY_TACTICAL' | 'MONTHLY_STRATEGIC' | 'ANNUAL_STRATEGIC';
@@ -19,6 +19,7 @@ const typeName = (type: ReportType) => reportTypes.find(item => item.id === type
 const dateAgo = (days: number) => { const date = new Date(); date.setDate(date.getDate() - days); return toDateInput(date); };
 
 export default function ReportsPage({ accessToken }: ReportsPageProps) {
+  const interpretationKeys=useRef(new Map<string,string>());
   const [reports, setReports] = useState<Report[]>([]);
   const [selected, setSelected] = useState<Report | null>(null);
   const [type, setType] = useState<ReportType>('WEEKLY_TACTICAL');
@@ -95,9 +96,11 @@ export default function ReportsPage({ accessToken }: ReportsPageProps) {
 
   const interpret = async () => {
     if (!selected || interpreting || selected.interpretation) return;
+    const key=interpretationKeys.current.get(selected.id)||crypto.randomUUID();
+    interpretationKeys.current.set(selected.id,key);
     setInterpreting(true); setError(''); setNotice('');
     try {
-      const response = await fetch(`/api/reports/${encodeURIComponent(selected.id)}/interpret`, { method:'POST', headers, body:JSON.stringify({}) });
+      const response = await fetch(`/api/reports/${encodeURIComponent(selected.id)}/interpret`, { method:'POST', headers:{...headers,'x-idempotency-key':key}, body:JSON.stringify({}) });
       const payload = await response.json().catch(() => null);
       if (!response.ok) throw new Error(payload?.error || 'Não foi possível pedir uma interpretação à WIA.');
       setSelected(payload.data);

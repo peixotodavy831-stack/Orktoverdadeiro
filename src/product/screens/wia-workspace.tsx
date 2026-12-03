@@ -1,14 +1,16 @@
 import { PromptInput } from '../../components/ui/wia-prompt-input';
 import { ProposalRecoveryRequest } from './proposal-recovery-request';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, LoaderCircle, LockKeyhole, RefreshCw, Sparkles, X } from 'lucide-react';
+import { Check, History, LoaderCircle, LockKeyhole, Plus, RefreshCw, Settings2, ShieldCheck, X } from 'lucide-react';
 import { getProductErrorState, productApi } from '../api';
 import type { ProductRequestState, WiaActionView } from '../types';
-import { BackendPending, ConfigurationRequired, EmptyState, ErrorState, LoadingState, PageHeader, PermissionState, StatusBadge } from '../ui/shared-states';
+import { BackendPending, ConfigurationRequired, EmptyState, ErrorState, LoadingState, PermissionState, StatusBadge } from '../ui/shared-states';
 
 import WiaRuntimeStatus from './wia-runtime-status';
 import { WiaPlanPreview } from './operation-previews';
-import { useWiaChat, WiaChatHistory } from './wia-chat-history';
+import { useWiaChat } from './wia-chat-history';
+import WiaConversation from './wia-conversation';
+import { wiaTranscript, type WiaChatTurn, type WiaSaleDraft } from '../adapters/wia-transcript';
 import { loadWiaActions } from '../adapters/wia-actions';
 
 type WiaPhase = 'CONSULTING' | 'ANALYZING' | 'PREPARING_ACTION' | 'WAITING_APPROVAL' | 'EXECUTING' | 'EXECUTED' | 'FAILED' | 'ANALYSIS_READY';
@@ -23,11 +25,13 @@ interface WiaDecision {
 }
 
 interface WiaRouteResult {
+  salesDraft?:WiaSaleDraft;
   success: boolean;
   chatPersistence?: string;
   agent?: string;
   traceId?: string;
   runId?: string;
+  serviceRunId?: string;
   decision: WiaDecision;
   usage?: { provider?: string; model?: string; taskType?: string };
   toolExecutions?: Array<{ toolName: string; status: string; sourceIds?: string[]; error?: { code?: string } }>;
@@ -50,10 +54,19 @@ const phaseLabels: Record<WiaPhase, string> = {
   ANALYSIS_READY: 'Análise disponível',
 };
 
+function actionExpired(action: WiaActionView) {
+  return Boolean(action.approval_expires_at && Date.parse(action.approval_expires_at) <= Date.now());
+}
+
 function actionTitle(action: WiaActionView) {
+  if(action.action_type==='request_approval'&&action.payload?.channel==='whatsapp')return 'Revisar resposta do WhatsApp';
   if(action.action_type==='request_approval')return 'Revisar ação preparada pela WIA';
   if(action.action_type==='send_proposal_followup')return 'Revisar follow-up da proposta';
   return action.action_type.replaceAll('_', ' ');
+}
+
+function actionIsWhatsAppReply(action:WiaActionView){
+  return action.action_type==='request_approval'&&action.payload?.channel==='whatsapp';
 }
 
 function actionStatusLabel(status: string) {
@@ -80,10 +93,11 @@ function externalDeliveryLabel(value: unknown) {
   return null;
 }
 
-export default function WiaWorkspace({ accessToken, initialMessage = '', initialActionId, onInitialActionOpened, onOpenSettings }: { accessToken: string | null; initialMessage?: string; initialActionId?: string | null; onInitialActionOpened?: () => void; onOpenSettings: () => void }) {
+export default function WiaWorkspace({ accessToken, initialMessage = '', initialActionId, onInitialActionOpened, onOpenSettings, onOpenConversation }: { accessToken: string | null; initialMessage?: string; initialActionId?: string | null; onInitialActionOpened?: () => void; onOpenSettings: () => void; onOpenConversation?: (conversationId:string,draft:string,actionId:string)=>void }) {
   const [section, setSection] = useState<'request' | 'approvals' | 'history'>(initialActionId ? 'approvals' : 'request');
   const [prompt, setPrompt] = useState(initialMessage);
-  const [lastPrompt, setLastPrompt] = useState('');
+  const [panel,setPanel]=useState<'conversations'|'options'|null>(null);
+  const [lastTurn,setLastTurn]=useState<(WiaChatTurn&{scope:string|null})|null>(null);
   const [phase, setPhase] = useState<WiaPhase | null>(null);
   const [routeResult, setRouteResult] = useState<WiaRouteResult | null>(null);
   const [requestError, setRequestError] = useState<{ status: ProductRequestState; message: string; retry?: () => void } | null>(null);
@@ -95,8 +109,8 @@ export default function WiaWorkspace({ accessToken, initialMessage = '', initial
   const promptInFlight = useRef(false);
   const executionScope = useRef(accessToken);
   executionScope.current = accessToken;
-  useEffect(()=>{setRouteResult(null);setLastPrompt('');setPhase(null);setRequestError(null);setActionNotice(null);},[accessToken]);
-  const clearAnswer = () => { setRouteResult(null);setPhase(null);setRequestError(null);setPrompt(''); };
+  useEffect(()=>{setRouteResult(null);setLastTurn(null);setPhase(null);setRequestError(null);setActionNotice(null);},[accessToken]);
+  const clearAnswer = () => { setRouteResult(null);setLastTurn(null);setPhase(null);setRequestError(null);setPrompt(''); };
 
   const loadActions = useCallback(async () => {
     actionRequest.current?.abort();
@@ -126,24 +140,32 @@ export default function WiaWorkspace({ accessToken, initialMessage = '', initial
     if (!message || promptInFlight.current || chat.loading || phase === 'EXECUTING') return;
     promptInFlight.current = true;
     const requestKey = retryKey || crypto.randomUUID();
-    setLastPrompt(message);
+    const selectedSession=chat.sessionId;
+    const sentAt=new Date().toISOString();
+    setLastTurn({sessionId:selectedSession,question:message,sentAt,scope:accessToken});
+    setPrompt(current=>current.trim()===message?'':current);
     setPhase('CONSULTING');
     setRequestError(null);
     setRouteResult(null);
     setActionNotice(null);
     try {
-      const result = await productApi<WiaRouteResult>('/api/wia/route-agent', accessToken, { method: 'POST', headers:{'x-idempotency-key':requestKey}, body: JSON.stringify({ message,sessionId:chat.sessionId }),signal:AbortSignal.timeout(30_000) });
+      const result = await productApi<WiaRouteResult>('/api/wia/route-agent', accessToken, { method: 'POST', headers:{'x-idempotency-key':requestKey}, body: JSON.stringify({ message,sessionId:selectedSession }),signal:AbortSignal.timeout(55_000) });
       if (executionScope.current !== accessToken) return;
       if (result.chatPersistence !== 'persisted') throw new Error('O servidor não confirmou o histórico salvo. Confira a conversa antes de repetir.');
       setRouteResult(result);
-      setPrompt('');
+      setLastTurn({sessionId:selectedSession,question:message,sentAt,scope:accessToken,
+        runId:result.serviceRunId||result.runId,reply:result.decision.messageDraft,
+        sourceIds:result.decision.sourceIds,provider:result.usage?.provider,model:result.usage?.model,salesDraft:result.salesDraft});
+      await Promise.all([loadActions(),chat.refresh(selectedSession)]);
+      if (executionScope.current !== accessToken) return;
       if (result.decision?.requiresApproval) setPhase('WAITING_APPROVAL');
       else setPhase('ANALYSIS_READY');
-      await loadActions();
-      await chat.refresh(chat.sessionId);
     } catch (error) {
       if (executionScope.current !== accessToken) return;
       setPhase('FAILED');
+      setLastTurn(null);
+      setPrompt(current=>current||message);
+      void chat.refresh(selectedSession);
       setRequestError({ status: getProductErrorState(error), message: error instanceof Error ? error.message : 'A WIA não conseguiu preparar a análise.', retry: () => { void submitPrompt(message,requestKey); } });
     } finally { promptInFlight.current = false; }
   };
@@ -177,51 +199,70 @@ export default function WiaWorkspace({ accessToken, initialMessage = '', initial
 
   const approvalActions = actionsState.actions.filter(action => action.status === 'awaiting_approval');
   const recentActions = actionsState.actions.filter(action => action.status !== 'awaiting_approval').slice(0, 12);
-  const references = routeResult?.decision?.sourceIds || [];
+  const messages=wiaTranscript(chat.messages,chat.sessionId,lastTurn?.scope===accessToken?lastTurn:null);
   const requestPending = phase === 'CONSULTING' || phase === 'EXECUTING';
   const openSettings = <button type="button" onClick={onOpenSettings} className="min-h-11 rounded-lg border px-3 text-xs font-semibold orkto-product-border orkto-product-control">Ver integrações</button>;
 
-  return <div className="orkto-product orkto-wia-workspace mx-auto min-h-full w-full max-w-[1100px] space-y-6 px-4 py-5 pb-6 sm:px-6 sm:py-7 lg:px-8 lg:pb-8">
-    <PageHeader title="WIA" description="Consulte registros e revise os próximos passos." actions={<button type="button" onClick={() => void loadActions()} className="flex min-h-11 items-center gap-2 rounded-lg border px-3 text-xs font-medium orkto-product-border orkto-product-surface hover:orkto-product-surface-muted"><RefreshCw size={15} aria-hidden="true" /><span className="sr-only">Atualizar atividade</span></button>} />
-
-    <nav className="wia-sections" aria-label="Seções da WIA">{([{id:'request',label:'Pedido'},{id:'approvals',label:'Aprovações'},{id:'history',label:'Histórico'}] as const).map(item => <button key={item.id} type="button" aria-pressed={section === item.id} onClick={() => setSection(item.id)}>{item.label}{item.id === 'approvals' && actionsState.status === 'success' && <span>{approvalActions.length}</span>}</button>)}</nav>
-    <div className="wia-organized-layout">
-      {section === 'request' && <div className="min-w-0 space-y-5">
-        <WiaChatHistory chat={chat} busy={requestPending} onSelect={id=>{clearAnswer();void chat.refresh(id);}} onNew={()=>{clearAnswer();chat.start();}} />
-
-        <section aria-labelledby="wia-input-title" className="rounded-xl border p-4 sm:p-5 orkto-product-border orkto-product-surface">
-          <div className="flex items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl orkto-product-surface-muted" style={{ color: 'var(--orkto-brand-text)' }}><Sparkles size={19} /></span><div><h2 id="wia-input-title" className="text-sm font-semibold">O que vamos organizar?</h2><p className="mt-1 text-xs leading-5 orkto-product-muted">Descreva seu pedido ou comece por uma consulta.</p></div></div>
-          <p className="mt-3 text-sm leading-6 orkto-product-muted">A WIA atual prepara análises e rascunhos; ainda não cadastra clientes ou negócios por comando livre. Linguagem livre depende do modelo, da configuração e dos limites aprovados.</p>
-          <PromptInput value={prompt} onChange={setPrompt} onSubmit={message => void submitPrompt(message)} busy={requestPending||chat.loading} placeholder="Descreva seu pedido para a WIA…" className="my-6" />
-          <ProposalRecoveryRequest onDraft={setPrompt} />
-          <div className="wia-query-shortcuts" aria-label="Consultas dos registros existentes">{['Propostas pendentes', 'Aprovações pendentes', 'Vendas hoje'].map(message => <button key={message} type="button" disabled={requestPending} onClick={() => { setPrompt(message); document.getElementById('wia-request')?.focus(); }} className="orkto-product-control">{message}</button>)}</div>
-          <p className="mt-3 text-xs leading-5 orkto-product-muted">Os atalhos preenchem o pedido; você decide quando consultar.</p>
-          <WiaPlanPreview message={prompt} accessToken={accessToken} disabled={requestPending} />
-        </section>
-
-        <details className="wia-configuration"><summary>Disponibilidade e integrações</summary><WiaRuntimeStatus accessToken={accessToken} onOpenSettings={onOpenSettings} /></details>
-
-        {phase && <div role="status" aria-live="polite" className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs orkto-product-border orkto-product-surface-muted"><span className="h-2 w-2 rounded-full" style={{ background: phase === 'FAILED' ? 'var(--orkto-critical)' : phase === 'EXECUTED' ? 'var(--orkto-success)' : 'var(--orkto-brand)' }} aria-hidden="true" />{phaseLabels[phase]}</div>}
-
-        {requestError && <div className="space-y-2">{requestError.status === 'permission_denied' ? <PermissionState message={requestError.message} /> : requestError.status === 'configuration_required' ? <ConfigurationRequired message={requestError.message} action={openSettings} /> : requestError.status === 'backend_pending' ? <BackendPending title="WIA pendente neste ambiente" message={requestError.message} /> : <ErrorState title="A execução da WIA falhou" message={requestError.message} onRetry={requestError.retry} />}</div>}
-
-        {routeResult && <section aria-labelledby="wia-result-title" className="wia-answer space-y-4">
-          <p className="rounded-xl p-4 text-sm orkto-product-surface-muted"><span className="font-semibold">Seu pedido: </span>{lastPrompt}</p><h2 id="wia-result-title" className="text-lg font-semibold">Resposta da WIA</h2>
-          <p className="whitespace-pre-wrap text-sm leading-7">{routeResult.decision.messageDraft || routeResult.decision.reasonCode || 'A WIA não retornou uma resposta textual.'}</p>
-          {routeResult.decision.requiresApproval && <div className="wia-review-notice"><LockKeyhole size={17} aria-hidden="true" /><div><p>Existe uma ação para sua revisão. Preparação não significa execução.</p><button type="button" className="min-h-11 font-semibold" onClick={() => setSection('approvals')}>Revisar aprovações →</button></div></div>}
-          <details className="border-t pt-3 text-xs orkto-product-border"><summary className="cursor-pointer font-medium">Como a WIA chegou aqui</summary><p className="mt-2 orkto-product-muted">Execução: {routeResult.runId || 'Não informada'}</p>{references.length ? <ul className="mt-2 space-y-1">{references.map(reference => <li key={reference} className="break-all">Fonte: {reference}</li>)}</ul> : <p className="mt-2">Nenhum registro relacionado retornado.</p>}<p className="mt-2">Modelo: {routeResult.usage?.model || 'Não informado'} · Provedor: {routeResult.usage?.provider || 'Não informado'}</p>{routeResult.toolExecutions?.map((tool,index)=><p key={index}>{tool.toolName} · {tool.status}</p>)}</details>
-        </section>}
-      </div>}
+  return <div className="orkto-product orkto-wia-workspace wia-chat-shell" onKeyDown={event=>{
+    if(event.key==='Escape'&&panel){setPanel(null);document.getElementById('wia-'+panel+'-trigger')?.focus();}
+  }}>
+    <header className="wia-chat-header">
+      <div className="wia-chat-identity">
+        <button type="button" className="wia-chat-mark" onClick={()=>{setSection('request');setPanel(null);}} aria-label="Voltar para a conversa WIA"><img src="/wia-favicon.svg" alt="" width="32" height="32"/></button>
+        <div className="wia-chat-title"><h1>WIA</h1><p>{section==='request'?'Sua inteligência operacional':section==='approvals'?'Revisar ações':'Atividade registrada'}</p></div>
+      </div>
+      <div className="wia-chat-tools">
+        <button type="button" id="wia-conversations-trigger" aria-label="Conversas anteriores" title="Conversas anteriores" aria-expanded={panel==='conversations'} aria-controls="wia-conversations-panel" disabled={requestPending} onClick={()=>setPanel(panel==='conversations'?null:'conversations')}><History size={19}/></button>
+        <button type="button" className="wia-approval-tool" aria-label={approvalActions.length?`Aprovações: ${approvalActions.length} pendentes`:'Aprovações'} title="Aprovações" aria-pressed={section==='approvals'} disabled={requestPending} onClick={()=>{setSection(section==='approvals'?'request':'approvals');setPanel(null);}}><ShieldCheck size={19}/>{approvalActions.length>0&&<span>{approvalActions.length}</span>}</button>
+        <button type="button" id="wia-options-trigger" aria-label="Opções da WIA" title="Opções da WIA" aria-expanded={panel==='options'} aria-controls="wia-options-panel" onClick={()=>setPanel(panel==='options'?null:'options')}><Settings2 size={19}/></button>
+        <button type="button" aria-label="Nova conversa" title="Nova conversa" disabled={requestPending||chat.loading} onClick={()=>{clearAnswer();chat.start();setSection('request');setPanel(null);}}><Plus size={20}/></button>
+      </div>
+    </header>
+    {panel==='conversations'&&<aside id="wia-conversations-panel" className="wia-chat-panel" aria-label="Conversas anteriores">
+      <div className="wia-panel-heading"><h2>Suas conversas</h2><button type="button" aria-label="Fechar conversas" onClick={()=>setPanel(null)}><X size={18}/></button></div>
+      {chat.sessions.length===0?<p className="wia-chat-footnote">Suas conversas salvas aparecerão aqui.</p>:<ul>{chat.sessions.map(session=><li key={session.id}><button type="button" aria-current={session.id===chat.sessionId?'true':undefined} onClick={()=>{clearAnswer();setSection('request');setPanel(null);void chat.refresh(session.id);}}><span>{session.title}</span><time dateTime={session.updatedAt}>{new Date(session.updatedAt).toLocaleDateString('pt-BR',{day:'2-digit',month:'short'})}</time></button></li>)}</ul>}
+    </aside>}
+    {panel==='options'&&<aside id="wia-options-panel" className="wia-chat-panel" aria-label="Opções da WIA">
+      <div className="wia-panel-heading"><h2>Opções da WIA</h2><button type="button" aria-label="Fechar opções" onClick={()=>setPanel(null)}><X size={18}/></button></div>
+      <WiaRuntimeStatus accessToken={accessToken} onOpenSettings={onOpenSettings}/>
+      <details className="wia-chat-option"><summary>Consultar uma proposta pelo ID</summary><ProposalRecoveryRequest onDraft={text=>{setPrompt(text);setSection('request');setPanel(null);}}/></details>
+      <details className="wia-chat-option"><summary>Ver prévia do pedido</summary><WiaPlanPreview message={prompt} accessToken={accessToken} disabled={requestPending}/></details>
+      <button type="button" className="wia-panel-link" onClick={()=>{setSection('history');setPanel(null);}}>Ver atividade e ações registradas</button>
+    </aside>}
+    {section==='request'&&<>
+      <WiaConversation accessToken={accessToken} messages={messages} pending={phase==='CONSULTING'&&!routeResult} loading={chat.loading} error={chat.error} truncated={chat.truncated}
+        onReload={()=>void chat.refresh(chat.sessionId)} onSuggestion={text=>{setPrompt(text);document.getElementById('wia-request')?.focus();}}
+        reviewRequired={Boolean(routeResult?.decision.requiresApproval)} onReview={()=>setSection('approvals')}/>
+      <div className="wia-chat-composer">
+        {requestError&&<div className="wia-chat-error" role="alert"><p>{requestError.message}</p><div>
+          {requestError.retry&&<button type="button" disabled={requestPending||chat.loading} onClick={requestError.retry}>Tentar o mesmo envio</button>}
+          {requestError.status==='configuration_required'&&<button type="button" onClick={()=>setPanel('options')}>Ver configuração</button>}
+          <button type="button" aria-label="Fechar aviso" onClick={()=>setRequestError(null)}><X size={16}/></button>
+        </div></div>}
+        <PromptInput value={prompt} onChange={setPrompt} onSubmit={message=>void submitPrompt(message)} busy={requestPending}
+          disabled={chat.loading||Boolean(chat.error)} placeholder="Converse com a WIA…" reviewLabel="IA da ORKTO"
+          helperText="Enter envia · Shift + Enter quebra a linha" sendLabel="Enviar mensagem" busyLabel="Aguardando resposta"/>
+        <p className="wia-chat-caution">A WIA pode errar. Revise antes de agir.</p>
+      </div>
+    </>}
+    <div className={section==='request'?'hidden':'wia-chat-secondary'}>
       {section === 'approvals' && <div className="space-y-5">
         <section aria-labelledby="wia-approvals-title" className="space-y-3">
-          <div className="flex items-end justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[0.14em] orkto-product-subtle">Supervisão</p><h2 id="wia-approvals-title" className="mt-1 text-base font-semibold">Aguardando aprovação</h2></div><span className="text-xs orkto-product-muted">{actionsState.status === 'success' ? approvalActions.length : '—'}</span></div>
+          <div className="flex items-end justify-between gap-3"><div><h2 id="wia-approvals-title" className="mt-1 text-base font-semibold">Aguardando aprovação</h2></div><span className="text-xs orkto-product-muted">{actionsState.status === 'success' ? approvalActions.length : '—'}</span></div>
           {actionsState.status === 'loading' && <LoadingState rows={2} label="Carregando ações que aguardam aprovação" />}
           {(actionsState.status === 'error' || actionsState.status === 'offline') && <ErrorState title="Não foi possível carregar as aprovações" message={actionsState.message || 'A fila de aprovação não respondeu.'} onRetry={() => void loadActions()} />}
           {actionsState.status === 'permission_denied' && <PermissionState message={actionsState.message || 'Você não tem acesso à fila de aprovação da WIA.'} />}
           {actionsState.status === 'configuration_required' && <ConfigurationRequired message={actionsState.message || 'A WIA precisa de configuração para carregar esta fila.'} action={openSettings} />}
           {actionsState.status === 'backend_pending' && <BackendPending title="Fila de aprovação pendente neste ambiente" message={actionsState.message || 'A API de ações não está disponível aqui.'} />}
           {actionsState.status === 'success' && approvalActions.length === 0 && <EmptyState title="Nenhuma aprovação pendente" description="A API não retornou ações aguardando aprovação." />}
-          {approvalActions.map(action => <article key={action.id} id={`wia-approval-${action.id}`} tabIndex={-1} className="rounded-xl border p-4 orkto-product-border orkto-product-surface"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{actionTitle(action)}</h3><StatusBadge tone="attention">Aguardando aprovação</StatusBadge></div>{actionPayloadText(action) && <blockquote className="mt-3 border-l-2 pl-3 text-sm leading-6 orkto-product-muted" style={{ borderColor: 'var(--orkto-brand)' }}>{actionPayloadText(action)}</blockquote>}<p className="mt-3 text-xs leading-5 orkto-product-muted">{action.rationale || 'Motivo não retornado pelo servidor.'}</p>{action.confidence != null && <p className="mt-1 text-[11px] orkto-product-subtle">Confiança retornada: {Math.round(action.confidence * 100)}%</p>}<p className="mt-1 text-[11px] orkto-product-subtle">{action.created_at ? new Date(action.created_at).toLocaleString('pt-BR') : 'Data não retornada'} · {action.run_id ? `execução ${action.run_id}` : 'sem execução vinculada'}</p><div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={!!busyAction} onClick={() => void decide(action, 'approve')} className="orkto-product-primary inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-xs font-semibold disabled:opacity-55">{busyAction === action.id ? <LoaderCircle size={14} className="animate-spin" /> : <Check size={14} />}Aprovar e criar tarefa interna</button><button type="button" disabled={!!busyAction} onClick={() => void decide(action, 'reject')} className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-xs font-medium orkto-product-border orkto-product-control disabled:opacity-55"><X size={14} />Rejeitar</button></div><p className="mt-2 text-[11px] leading-4 orkto-product-subtle">A aprovação atual cria uma tarefa interna. O canal externo não é enviado por esta ação.</p></article>)}
+          {approvalActions.map(action => {
+            const whatsappReply=actionIsWhatsAppReply(action);
+            const conversationId=typeof action.payload?.conversationId==='string'?action.payload.conversationId:null;
+            const serviceWindowEndsAt=typeof action.payload?.serviceWindowEndsAt==='string'?action.payload.serviceWindowEndsAt:null;
+            const actionDraft=typeof action.payload?.messageDraft==='string'?action.payload.messageDraft:'';
+            const draftIsInWindow=Boolean(serviceWindowEndsAt&&Date.parse(serviceWindowEndsAt)>Date.now()&&!actionExpired(action));
+            return <article key={action.id} id={`wia-approval-${action.id}`} tabIndex={-1} className="rounded-xl border p-4 orkto-product-border orkto-product-surface"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{actionTitle(action)}</h3><StatusBadge tone="attention">{actionExpired(action) ? 'Revisão expirada' : 'Aguardando aprovação'}</StatusBadge></div>{actionPayloadText(action) && <blockquote className="mt-3 border-l-2 pl-3 text-sm leading-6 orkto-product-muted" style={{ borderColor: 'var(--orkto-brand)' }}>{actionPayloadText(action)}</blockquote>}<p className="mt-3 text-xs leading-5 orkto-product-muted">{action.rationale || 'Motivo não retornado pelo servidor.'}</p>{action.confidence != null && <p className="mt-1 text-[11px] orkto-product-subtle">Confiança retornada: {Math.round(action.confidence * 100)}%</p>}<p className="mt-1 text-[11px] orkto-product-subtle">{action.approval_expires_at ? `Revisão válida até ${new Date(action.approval_expires_at).toLocaleString('pt-BR')}` : action.created_at ? new Date(action.created_at).toLocaleString('pt-BR') : 'Data não retornada'} · {action.run_id ? `execução ${action.run_id}` : 'sem execução vinculada'}</p>{whatsappReply&&serviceWindowEndsAt&&<p className="mt-1 text-[11px] orkto-product-subtle">Janela de atendimento registrada até {new Date(serviceWindowEndsAt).toLocaleString('pt-BR')}.</p>}<div className="mt-4 flex flex-wrap gap-2">{whatsappReply&&conversationId&&onOpenConversation&&<button type="button" disabled={!!busyAction} onClick={()=>onOpenConversation(conversationId,draftIsInWindow?actionDraft:'',action.id)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-xs font-medium orkto-product-border orkto-product-control">{draftIsInWindow?'Levar rascunho ao Inbox':'Abrir conversa'}</button>}<button type="button" disabled={!!busyAction || actionExpired(action)} onClick={() => void decide(action, 'approve')} className="orkto-product-primary inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-xs font-semibold disabled:opacity-55">{busyAction === action.id ? <LoaderCircle size={14} className="animate-spin" /> : <Check size={14} />}{whatsappReply?'Aprovar tarefa de resposta':'Aprovar e criar tarefa interna'}</button><button type="button" disabled={!!busyAction} onClick={() => void decide(action, 'reject')} className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-xs font-medium orkto-product-border orkto-product-control disabled:opacity-55"><X size={14} />Rejeitar</button></div><p className="mt-2 text-[11px] leading-4 orkto-product-subtle">{whatsappReply?'A aprovação cria uma tarefa interna. O rascunho pode ser editado no Inbox; o envio sempre exige ação explícita.':'A aprovação atual cria uma tarefa interna. O canal externo não é enviado por esta ação.'}</p></article>;
+          })}
         </section>
 
         {actionNotice && <div role="status" className="rounded-xl border p-4 text-sm orkto-product-border orkto-product-surface"><p className="font-semibold">{actionNotice.action.status === 'executed' ? 'Execução interna confirmada' : actionNotice.action.status === 'rejected' ? 'Ação rejeitada' : 'Estado atualizado'}</p><p className="mt-1 text-xs leading-5 orkto-product-muted">{externalDeliveryLabel(actionNotice.externalDelivery) || `Status registrado: ${actionNotice.action.status}.`}</p></div>}

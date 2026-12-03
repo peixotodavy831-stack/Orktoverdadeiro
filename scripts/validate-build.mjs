@@ -31,6 +31,7 @@ Object.assign(env, {
   APP_ENV: 'staging', VITE_APP_ENV: 'staging',
   ORKTO_AUTH_MODE: process.env.ORKTO_READINESS_GOOGLE_PILOT === '1' ? 'google_pilot' : '',
   VITE_ORKTO_AUTH_MODE: process.env.ORKTO_READINESS_GOOGLE_PILOT === '1' ? 'google_pilot' : '',
+  VITE_ORKTO_READINESS_PREVIEW: '1',
   APP_URL: 'https://orkto-staging.invalid', PUBLIC_SITE_URL: 'https://orkto-staging.invalid',
   VITE_SUPABASE_URL: 'https://ghrjongiodziasupakrk.supabase.co',
   VITE_SUPABASE_ANON_KEY: publicPlaceholder,

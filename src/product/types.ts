@@ -60,6 +60,7 @@ export interface InboxConversationView {
 }
 
 export interface WiaActionView {
+  approval_expires_at?: string | null;
   id: string;
   action_type: string;
   payload?: Record<string, unknown> | null;

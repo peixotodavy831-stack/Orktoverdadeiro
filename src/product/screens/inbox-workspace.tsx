@@ -14,6 +14,8 @@ interface InboxWorkspaceProps {
   currentView: ProductView;
   accessToken: string | null;
   selectedConversationId: string | null;
+  initialReplyDraft?: { conversationId: string; text: string; actionId: string } | null;
+  onInitialReplyDraftApplied?: () => void;
   onOpenConversation: (conversationId: string) => void;
   onBackToInbox: () => void;
   onOpenDeal: (dealId: string) => void;
@@ -86,13 +88,21 @@ function ContextPanel({ conversation, onClose, onOpenDeal, accessToken, onOpenWi
   </aside>;
 }
 
-export default function InboxWorkspace({ currentView, accessToken, selectedConversationId, onOpenConversation, onBackToInbox, onOpenDeal, onOpenSettings, onRefresh, onOpenWia }: InboxWorkspaceProps) {
+export default function InboxWorkspace({ currentView, accessToken, selectedConversationId, initialReplyDraft, onInitialReplyDraftApplied, onOpenConversation, onBackToInbox, onOpenDeal, onOpenSettings, onRefresh, onOpenWia }: InboxWorkspaceProps) {
   const updates=useInboxUpdates(accessToken);
   const updateMode=useRef(updates.mode);updateMode.current=updates.mode;
   const [listState, setListState] = useState<{ status: ProductRequestState; data: InboxConversationView[]; message?: string }>({ status: 'loading', data: [] });
   // Drafts stay in this mounted Inbox only; an auth-session change hides old drafts immediately.
   const [drafts, setDrafts] = useState<ConversationDrafts>({scope: accessToken, values: {}});
+  const appliedReplyDraft = useRef<string | null>(null);
   useEffect(() => { setDrafts({scope: accessToken, values: {}}); }, [accessToken]);
+  useEffect(() => {
+    if (!initialReplyDraft) { appliedReplyDraft.current = null; return; }
+    if (!accessToken || initialReplyDraft.conversationId !== selectedConversationId || appliedReplyDraft.current === initialReplyDraft.actionId) return;
+    appliedReplyDraft.current = initialReplyDraft.actionId;
+    setDrafts(previous => updateConversationDraft(previous, accessToken, initialReplyDraft.conversationId, initialReplyDraft.text));
+    onInitialReplyDraftApplied?.();
+  }, [accessToken, initialReplyDraft?.actionId, selectedConversationId, onInitialReplyDraftApplied]);
   const updateDraft = (id: string, value: string) => setDrafts(previous => updateConversationDraft(previous, accessToken, id, value));
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<PriorityFilter>('all');

@@ -162,10 +162,16 @@ function loadProjectLink(repoRoot) {
 export function validateStagingConfigs(defaultConfig, stagingConfig, productionConfig) {
   const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   if (![defaultConfig, stagingConfig, productionConfig].every(isRecord)) return false;
+  const stagingFunction=stagingConfig.functions?.['api/server.ts'];
+  if(!isRecord(stagingConfig.functions)||!isRecord(stagingFunction)||stagingFunction.maxDuration!==60)return false;
+  // The staged WIA request needs its 40s provider / 50s gateway budget. The
+  // production template remains unchanged until an independently reviewed release.
+  const expectedProduction={...stagingConfig,functions:{...stagingConfig.functions,
+    'api/server.ts':{...stagingFunction,maxDuration:30}}};
   const { crons, ...withoutCrons } = productionConfig;
   if (!isDeepStrictEqual(crons, [{ path: '/api/cron/automation-dispatch', schedule: '15 * * * *' }])
     || stagingConfig.buildCommand !== 'vite build && node scripts/render-public-url.mjs'
-    || !isDeepStrictEqual(stagingConfig, withoutCrons)) return false;
+    || !isDeepStrictEqual(expectedProduction, withoutCrons)) return false;
   const { git: defaultGit, ...defaultRuntime } = defaultConfig;
   const { git: stagingGit, ...stagingRuntime } = stagingConfig;
   if (!isDeepStrictEqual(defaultRuntime, stagingRuntime)

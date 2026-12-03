@@ -43,6 +43,7 @@ test('fails closed for enabled, missing or malformed deployment guards and runti
     ([d]) => { d.git = null; },
     ([d]) => { d.git.otherSetting = true; },
     ([d]) => { d.functions['api/server.ts'].maxDuration = 300; },
+    ([,,p]) => { p.functions['api/server.ts'].maxDuration = 60; },
     ([d]) => { d.rewrites[0].destination = '/different-server'; },
     ([d]) => { d.crons = []; },
     ([,s,p]) => { s.git.deploymentEnabled['production-readiness/*'] = true; p.git.deploymentEnabled['production-readiness/*'] = true; },
@@ -175,7 +176,9 @@ test('CLI Preview excludes local environment and synthetic runner material', () 
   assert.equal(defaultConfig.functions?.['api/server.ts']?.includeFiles,
     'supabase/functions/orkto-core-mutations/_shared/pilot-access.mjs');
   const {crons,...productionWithoutCrons}=productionConfig;
-  assert.deepEqual(productionWithoutCrons,stagingConfig);
+  assert.equal(stagingConfig.functions['api/server.ts'].maxDuration,60);
+  assert.deepEqual(productionWithoutCrons,{...stagingConfig,functions:{...stagingConfig.functions,
+    'api/server.ts':{...stagingConfig.functions['api/server.ts'],maxDuration:30}}});
   assert.equal(defaultConfig.crons,undefined);
   assert.deepEqual(productionConfig.crons,[{path:'/api/cron/automation-dispatch',schedule:'15 * * * *'}]);
 });

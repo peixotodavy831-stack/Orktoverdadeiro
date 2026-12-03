@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import {readMetaBody,metaMessageFingerprint,metaReceiptOutcome,metaIngestConfirmed,metaRecipientMatches} from './event-boundary.ts';
+import {shouldPrepareWhatsAppReplyReview,stableWiaId,whatsappReplyReviewDraft} from './wia-review.ts';
 
 const numericId=z.string().regex(/^\d{5,30}$/);
 const unixTime=z.string().regex(/^\d{1,12}$/);
@@ -35,6 +36,52 @@ async function signatureValid(raw:Uint8Array,supplied:string|null,secret:string)
 }
 function occurredAt(value:string){const ms=Number(value)*1000;if(!Number.isFinite(ms)||ms<0||ms>8.64e15)throw new Error('invalid_timestamp');return new Date(ms).toISOString()}
 
+async function ensureInboundWiaReplyReview(admin:any,input:{workspaceId:string;providerEventId:string;serviceMode:unknown;humanTakeover:unknown}){
+  if(input.providerEventId.length>400)return false;
+  const {data:message,error:messageError}=await admin.from('orkto_messages')
+    .select('id,conversation_id,sent_at,direction,message_type,metadata')
+    .eq('workspace_id',input.workspaceId).eq('external_event_id',input.providerEventId.replace(/^message:/,''))
+    .maybeSingle();
+  if(messageError)return false;
+  if(!message||message.direction!=='incoming'||message.message_type!=='text'||message.metadata?.content_state==='unsupported')return true;
+  if(!shouldPrepareWhatsAppReplyReview({serviceMode:input.serviceMode,humanTakeover:input.humanTakeover,
+    messageType:message.message_type,receivedAt:message.sent_at}))return true;
+
+  const runId=await stableWiaId(input.workspaceId,`run:${input.providerEventId}`);
+  const actionId=await stableWiaId(input.workspaceId,`action:${input.providerEventId}`);
+  const traceId=runId;
+  const idempotencyKey=`meta-whatsapp-reply:${runId}`;
+  const sourceIds=[`conversation:${message.conversation_id}`,`message:${message.id}`];
+  const messageDraft=whatsappReplyReviewDraft();
+  const contextRefs=[`conversation:${message.conversation_id}`,`message:${message.id}`];
+  const serviceWindowEndsAt=new Date(Date.parse(message.sent_at)+24*60*60*1000).toISOString();
+  const {error:runError}=await admin.from('orkto_wia_runs').upsert({
+    id:runId,workspace_id:input.workspaceId,user_id:null,feature:'whatsapp_inbound_reply',agent:'followup_agent',
+    task_type:'whatsapp_reply_draft',status:'succeeded',provider:'none',model:'deterministic_whatsapp_reply_v1',
+    trace_id:traceId,context_refs:contextRefs,summary:messageDraft,started_at:message.sent_at,
+    completed_at:new Date().toISOString(),
+  },{onConflict:'workspace_id,trace_id',ignoreDuplicates:true});
+  if(runError)return false;
+  const [{error:actionError},{error:eventError}]=await Promise.all([
+    admin.from('orkto_wia_actions').upsert({
+      id:actionId,workspace_id:input.workspaceId,run_id:runId,action_type:'request_approval',
+      payload:{channel:'whatsapp',conversationId:message.conversation_id,incomingMessageId:message.id,
+        sourceIds,messageDraft,serviceWindowEndsAt},
+      rationale:'Rascunho determinístico preparado para revisão no modo de atendimento configurado. Não houve chamada de modelo nem envio externo; a aprovação cria somente uma tarefa interna.',
+      risk_level:'low',confidence:null,status:'awaiting_approval',requires_approval:true,
+      idempotency_key:idempotencyKey,approval_expires_at:serviceWindowEndsAt,created_by:null,
+    },{onConflict:'workspace_id,idempotency_key',ignoreDuplicates:true}),
+    admin.from('orkto_wia_events').upsert({
+      workspace_id:input.workspaceId,run_id:runId,actor_user_id:null,event_type:'wia.whatsapp_reply.prepared',
+      source:'channel',entity_type:'wia_action',entity_ref:actionId,idempotency_key:`meta-whatsapp-reply-event:${runId}`,
+      payload:{conversation_id:message.conversation_id,message_id:message.id,action_id:actionId,
+        service_mode:input.serviceMode,requires_approval:true,external_send:false},
+      occurred_at:new Date().toISOString(),
+    },{onConflict:'workspace_id,idempotency_key',ignoreDuplicates:true}),
+  ]);
+  return !actionError&&!eventError;
+}
+
 Deno.serve(async(req:Request)=>{
   const requestId=crypto.randomUUID();
   const verifyToken=Deno.env.get('META_WEBHOOK_VERIFY_TOKEN')||'';
@@ -68,7 +115,12 @@ Deno.serve(async(req:Request)=>{
       });
       const claim=Array.isArray(claimed)?claimed[0]:claimed;
       if(claimError){retryRequired=true;continue}
-       if(claim?.decision==='DUPLICATE')continue;
+       if(claim?.decision==='DUPLICATE'){
+         if(item.type==='text'&&typeof claim.workspace_id==='string'&&!await ensureInboundWiaReplyReview(admin,{
+           workspaceId:claim.workspace_id,providerEventId:eventId,serviceMode:claim.service_mode,humanTakeover:claim.human_takeover,
+         }))retryRequired=true;
+         continue;
+       }
        if(claim?.decision==='IN_PROGRESS'){retryRequired=true;continue;}
        if(claim?.decision!=='CLAIMED'||typeof claim.connection_id!=='string'||typeof claim.claim_token!=='string')continue;
       if(item.type==='text'&&!item.text){retryRequired=true;continue;}
@@ -78,7 +130,11 @@ Deno.serve(async(req:Request)=>{
       });
       if(storeError||!metaIngestConfirmed(stored)){
          retryRequired=true;await admin.rpc('orkto_finish_meta_webhook_event',{p_provider_event_id:eventId,p_claim_token:claim.claim_token,p_status:'failed',p_failure_category:'persistence_error'});
+         continue;
       }
+      if(item.type==='text'&&typeof claim.workspace_id==='string'&&!await ensureInboundWiaReplyReview(admin,{
+        workspaceId:claim.workspace_id,providerEventId:eventId,serviceMode:claim.service_mode,humanTakeover:claim.human_takeover,
+      }))retryRequired=true;
     }
     for(const item of change.value.statuses||[]){
       const eventId=`status:${item.id}:${item.status}:${item.timestamp}`;const at=occurredAt(item.timestamp);

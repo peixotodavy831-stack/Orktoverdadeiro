@@ -4,13 +4,13 @@ import { clientInput } from './_shared/client-input.ts';
 import { contactInput, contactPatchInput } from './_shared/contact-input.ts';
 import { serviceInput } from './_shared/service-input.ts';
 import { dealInput, dealPatchInput } from './_shared/deal-input.ts';
+import { wiaSaleConfirmationSchema } from './_shared/wia-sale.ts';
 import { quoteCreateInput, quotePatchInput, calculateQuoteMoney, quoteCustomerMatchesDeal } from './_shared/quote-input.ts';
 import { onboardingInput, personalProfileInput } from './_shared/profile-input.ts';
 import { checkPlanLimit, hasPlanFeature, loadWorkspacePlanAccess } from './_shared/plan-access.ts';
 import { routeT0Request } from './_shared/wia-t0.ts';
-import { executeTrustedT0, t0Agent } from './_shared/wia-trusted.ts';
 import { prepareTrustedRequest, WiaRequestError } from './_shared/wia-request.ts';
-import { geminiTestConfiguration } from './_shared/wia-gemini.ts';
+import { geminiTestRuntime, inspectGeminiProvider } from './_shared/wia-gemini.ts';
 import { completeMetaEmbeddedSignup, inspectMetaPhoneBinding, MetaConnectionError, metaRuntimeConfig } from './_shared/meta-connection.ts';
 import {metaConnectionStatus} from './_shared/meta-status.ts';
 import { MetaSendError, sendMetaText, metaServiceWindowOpen } from './_shared/meta-send.ts';
@@ -113,7 +113,13 @@ Deno.serve(async (req: Request) => {
     let functionName: string;
     let argumentsForCommand: Record<string,unknown>;
     let eventType: string;
-    if (command === 'READ_PLAN_CATALOG' || command === 'READ_BILLING_CURRENT' || command === 'READ_WIA_RUNTIME'
+    if (command === 'READ_WIA_RUNTIME') {
+      const holder=suppliedPayload as Record<string,unknown>|null;
+      if(!holder||typeof holder!=='object'||Array.isArray(holder)||!exactKeys(holder,['checkProvider'])
+        ||(holder.checkProvider!==undefined&&typeof holder.checkProvider!=='boolean'))return response(400,'VALIDATION_FAILED',requestId,undefined,origin);
+      canonical={...(holder.checkProvider===true?{checkProvider:true}:{})};
+      functionName='';eventType='';argumentsForCommand={};
+    } else if (command === 'READ_PLAN_CATALOG' || command === 'READ_BILLING_CURRENT'
         || command === 'READ_WHATSAPP_CONNECTION' || command === 'READ_WHATSAPP_HEALTH' || command === 'DISCONNECT_WHATSAPP' || command === 'BEGIN_WHATSAPP_CONNECTION') {
       if (!suppliedPayload || typeof suppliedPayload !== 'object' || Array.isArray(suppliedPayload)
           || Object.keys(suppliedPayload).length !== 0) return response(400, 'VALIDATION_FAILED', requestId, undefined, origin);
@@ -287,6 +293,13 @@ Deno.serve(async (req: Request) => {
       functionName = 'orkto_catalog_item_command';
       eventType = 'catalog_item.archived';
       argumentsForCommand = { p_command:command,p_service_id:holder.serviceId,p_fields:{} };
+    } else if (command === 'CONFIRM_WIA_SALE') {
+      if(Deno.env.get('WIA_SALES_ENABLED')!=='ON')return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
+      const parsed=wiaSaleConfirmationSchema.safeParse(suppliedPayload);
+      if(!parsed.success)return response(400,'VALIDATION_FAILED',requestId,undefined,origin);
+      canonical={runId:parsed.data.runId,customerId:parsed.data.customerId||null,phone:parsed.data.phone?.replace(/\D/g,'')||null};
+      functionName='orkto_confirm_wia_sale_command';eventType='wia.sale.confirmed';
+      argumentsForCommand={p_run_id:canonical.runId,p_customer_id:canonical.customerId,p_phone:canonical.phone};
     } else if (command === 'CREATE_DEAL') {
       const parsed = dealInput.strict().safeParse(suppliedPayload);
       if (!parsed.success) return response(400, 'VALIDATION_FAILED', requestId, undefined, origin);
@@ -452,14 +465,25 @@ Deno.serve(async (req: Request) => {
       functionName = '';
       eventType = 'channel.send.configuration_required';
       argumentsForCommand = {};
+    } else if(command==='PREPARE_WIA_REPORT'){
+      const holder=suppliedPayload as Record<string,unknown>|null;
+      if(!holder||typeof holder!=='object'||Array.isArray(holder)||!exactKeys(holder,['reportId'])
+        ||typeof holder.reportId!=='string'||!UUID.test(holder.reportId))return response(400,'VALIDATION_FAILED',requestId,undefined,origin);
+      canonical={message:'Interprete o relatório calculado. Separe observações, limites e próximos passos sugeridos; não invente métricas ou causalidade.',reportId:holder.reportId};
+      functionName='';eventType='wia.run.started';argumentsForCommand={};
     } else if (command === 'PREPARE_WIA_T0' || command === 'PREPARE_WIA_REQUEST') {
-      const holder=suppliedPayload as {message?:unknown;sessionId?:unknown}|null;
+      const holder=suppliedPayload as {message?:unknown;sessionId?:unknown;contextRefs?:unknown}|null;
       if(!holder||typeof holder!=='object'||Array.isArray(holder)
-        ||!exactKeys(holder as Record<string,unknown>,command==='PREPARE_WIA_REQUEST'?['message','sessionId']:['message'])
+        ||!exactKeys(holder as Record<string,unknown>,command==='PREPARE_WIA_REQUEST'?['message','sessionId','contextRefs']:['message'])
         ||(holder.sessionId!==undefined&&(typeof holder.sessionId!=='string'||!UUID.test(holder.sessionId)))
         ||typeof holder.message!=='string'||holder.message.trim().length<1||holder.message.length>4000)
         return response(400,'VALIDATION_FAILED',requestId,undefined,origin);
-      canonical={message:holder.message.trim(),...(holder.sessionId?{sessionId:holder.sessionId}:{})};
+      const refs=holder.contextRefs as Record<string,unknown>|undefined;
+      if(refs!==undefined&&(!refs||typeof refs!=='object'||Array.isArray(refs)
+        ||!exactKeys(refs,['customerId','conversationId','dealId','quoteId'])
+        ||Object.values(refs).some(value=>typeof value!=='string'||!UUID.test(value))))return response(400,'VALIDATION_FAILED',requestId,undefined,origin);
+      canonical={message:holder.message.trim(),...(holder.sessionId?{sessionId:holder.sessionId}:{}),
+        ...(refs?{contextRefs:Object.fromEntries(['customerId','conversationId','dealId','quoteId'].filter(k=>refs[k]!==undefined).map(k=>[k,refs[k]]))}:{})};
       functionName='';eventType='wia.run.started';argumentsForCommand={};
     } else {
       return response(400, 'VALIDATION_FAILED', requestId, undefined, origin);
@@ -531,9 +555,10 @@ Deno.serve(async (req: Request) => {
         graphVersion:config.graphVersion,redirectUri:config.redirectUri}},origin);
     }
     if (command === 'READ_WIA_RUNTIME') {
-      const configured=geminiTestConfiguration(Deno.env,membership.workspace_id)!==null;
-      return response(200,'OK',requestId,{result:'READ',wia:{provider:'gemini',model:'gemini-3.8-flash',
-        state:configured?'configured_not_verified':'configuration_required',testingOnly:true}},origin);
+      if(canonical.checkProvider===true&&!['owner','admin'].includes(membership.role))return response(403,'PERMISSION_DENIED',requestId,undefined,origin);
+      const health=canonical.checkProvider===true?await inspectGeminiProvider(Deno.env,membership.workspace_id):undefined;
+      if(health)console.info(JSON.stringify({event:'wia.provider.metadata_health',workspaceId:membership.workspace_id,...health}));
+      return response(200,'OK',requestId,{result:'READ',wia:{...geminiTestRuntime(Deno.env,membership.workspace_id),...(health?{health}:{})}},origin);
     }
     if(command==='CHANGE_SUBSCRIPTION_SANDBOX') {
       if(!['owner','admin'].includes(membership.role))return response(403,'PERMISSION_DENIED',requestId,undefined,origin);
@@ -649,6 +674,7 @@ Deno.serve(async (req: Request) => {
     // A personal display name is independent of the workspace's commercial entitlement.
     // All business commands keep the existing read-only/configuration guard.
     if ((plan.configurationRequired || plan.readOnly) && command !== 'UPDATE_SELF_PROFILE') return response(423, 'PERMISSION_DENIED', requestId, undefined, origin);
+    if(command==='CONFIRM_WIA_SALE'&&!hasPlanFeature(plan,'wia'))return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
     if (command === 'COMPLETE_WHATSAPP_CONNECTION') {
       try {
         const completed=await completeMetaEmbeddedSignup(canonical as {
@@ -775,83 +801,38 @@ Deno.serve(async (req: Request) => {
         requestId:reservation.send_request_id,externalMessageId:accepted.externalMessageId,
         acceptedAt:accepted.acceptedAt},origin);
     }
-    if (command === 'PREPARE_WIA_REQUEST') {
+    if (command === 'PREPARE_WIA_REQUEST' || command === 'PREPARE_WIA_T0' || command === 'PREPARE_WIA_REPORT') {
+      if (command === 'PREPARE_WIA_T0') {
+        const route=routeT0Request(String(canonical.message));
+        if (!route || ['prepare_proposal_recovery','prepare_whatsapp_reply'].includes(route.name))
+          return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
+      }
       if(!hasPlanFeature(plan,'wia'))return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
       const limit=plan.entitlements.limits?.monthly_wia_runs;
       if(limit===undefined||(limit!==null&&(!Number.isSafeInteger(limit)||limit<0)))
         return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
       try {
+        const reconciliation=await admin.rpc('orkto_wia_reconcile_requests',{p_workspace_id:membership.workspace_id});
+        if(reconciliation.error)return response(503,'INTERNAL_ERROR',requestId,undefined,origin);
         const result=await prepareTrustedRequest(admin,{
           workspaceId:membership.workspace_id,actorId:user.id,requestId,
           traceId:await traceUuid(`wia-request-v1:${membership.workspace_id}:${user.id}:${idempotencyKey}`),
           message:String(canonical.message),monthlyLimit:limit,fingerprint:await fingerprint(canonical),
           ...(canonical.sessionId?{sessionId:String(canonical.sessionId)}:{}),
+          ...(canonical.reportId?{reportId:String(canonical.reportId)}:{}),
+          ...(canonical.contextRefs?{contextRefs:canonical.contextRefs as import('./_shared/wia-context.ts').WiaContextRefs}:{}),
         },Deno.env);
+        if(canonical.reportId){
+          const report=await admin.from('orkto_reports').select('id,report_type,period_start,period_end,metrics,interpretation,wia_run_id,generated_at')
+            .eq('workspace_id',membership.workspace_id).eq('id',String(canonical.reportId)).maybeSingle();
+          if(report.error||!report.data?.interpretation)return response(503,'INTERNAL_ERROR',requestId,undefined,origin);
+          return response(200,'OK',requestId,{...result,report:report.data},origin);
+        }
         return response(200,'OK',requestId,result,origin);
       } catch(error) {
         if(error instanceof WiaRequestError)return response(error.status,error.code,requestId,undefined,origin);
         return response(503,'INTERNAL_ERROR',requestId,undefined,origin);
       }
-    }
-    if (command === 'PREPARE_WIA_T0') {
-      if (!hasPlanFeature(plan,'wia')) return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
-      const limit=plan.entitlements.limits?.monthly_wia_runs;
-      if (limit === undefined || (limit !== null && (!Number.isInteger(limit)||limit<0)))
-        return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
-      const route=routeT0Request(String(canonical.message));
-      // Preparation with effects uses the fingerprinted request lifecycle only.
-      if (!route || ['prepare_proposal_recovery','prepare_whatsapp_reply'].includes(route.name)) return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
-      const agent=t0Agent(route.name);
-      const traceId=await traceUuid(`${membership.workspace_id}:${user.id}:${idempotencyKey}`);
-      const common={p_actor_user_id:user.id,p_workspace_id:membership.workspace_id,p_trace_id:traceId,
-        p_agent:agent,p_request_id:requestId};
-      const {count:recent,error:rateError}=await admin.from('orkto_wia_events')
-        .select('id',{count:'exact',head:true}).eq('workspace_id',membership.workspace_id)
-        .eq('actor_user_id',user.id).eq('event_type','wia.run.started')
-        .gte('occurred_at',new Date(Date.now()-60_000).toISOString());
-      if(rateError) return response(503,'INTERNAL_ERROR',requestId,undefined,origin);
-      if((recent||0)>=30) return response(429,'RATE_LIMITED',requestId,undefined,origin);
-      const {data:started,error:startError}=await admin.rpc('orkto_wia_start_command',{
-        ...common,p_monthly_limit:limit,
-      });
-      if(startError) return response(startError.message==='ORKTO_RATE_LIMITED'?429:503,
-        startError.message==='ORKTO_RATE_LIMITED'?'RATE_LIMITED':'INTERNAL_ERROR',requestId,undefined,origin);
-      const usage=(latencyMs:number)=>({provider:'none',modelFamily:'deterministic',gateway:'supabase-edge',
-        model:'t0-deterministic',requestedModel:'t0-deterministic',selectedModel:'t0-deterministic',
-        actualModel:'t0-deterministic',taskType:'fast',fallbackUsed:false,promptTokens:0,
-        cachedInputTokens:0,completionTokens:0,totalTokens:0,latencyMs,status:'succeeded'});
-      if(started?.result==='REPLAY' && started?.status==='succeeded') {
-        const [runResult,eventResult]=await Promise.all([
-          admin.from('orkto_wia_runs').select('id,summary,context_refs').eq('workspace_id',membership.workspace_id)
-            .eq('id',started.wia_run_id).eq('user_id',user.id).maybeSingle(),
-          admin.from('orkto_wia_events').select('payload').eq('workspace_id',membership.workspace_id)
-            .eq('run_id',started.wia_run_id).eq('event_type','wia.decision.prepared').limit(1).maybeSingle(),
-        ]);
-        if(runResult.error||eventResult.error||!runResult.data||!eventResult.data)
-          return response(503,'INTERNAL_ERROR',requestId,undefined,origin);
-        const sourceIds=Array.isArray(runResult.data.context_refs)?runResult.data.context_refs:[];
-        return response(200,'OK',requestId,{result:'REPLAY',traceId,runId:traceId,
-          serviceRunId:started.wia_run_id,agent,path:'t0',mode:'live',replayed:true,
-          decision:{action:eventResult.data.payload?.action||'answer',messageDraft:runResult.data.summary,
-            sourceIds,confidenceSignal:'high',requiresApproval:false,
-            reasonCode:eventResult.data.payload?.reason_code||`t0_${route.name}`},usage:usage(0),toolExecutions:[]},origin);
-      }
-      if(started?.result==='REPLAY') return response(409,'CONFLICT',requestId,undefined,origin);
-      let prepared;
-      try { prepared=await executeTrustedT0(admin,membership.workspace_id,route); }
-      catch {
-        await admin.rpc('orkto_wia_complete_command',{...common,p_status:'failed',p_payload:{errorCategory:'t0_query_failed'}});
-        return response(503,'INTERNAL_ERROR',requestId,undefined,origin);
-      }
-      const resultUsage=usage(prepared.durationMs);
-      const {data:completed,error:completeError}=await admin.rpc('orkto_wia_complete_command',{
-        ...common,p_status:'succeeded',p_payload:{contextRefs:prepared.sourceIds,path:'t0',mode:'live',
-          decision:prepared.decision,usage:resultUsage,toolExecutions:prepared.toolExecutions},
-      });
-      if(completeError||!completed) return response(503,'INTERNAL_ERROR',requestId,undefined,origin);
-      return response(200,'OK',requestId,{result:completed.result,traceId,runId:traceId,
-        serviceRunId:completed.wia_run_id,agent,path:'t0',mode:'live',decision:prepared.decision,
-        usage:resultUsage,toolExecutions:prepared.toolExecutions},origin);
     }
     if (command === 'CREATE_QUOTE' || command === 'UPDATE_QUOTE' || command === 'ARCHIVE_QUOTE'
         || command === 'PUBLISH_LIVE_QUOTE' || command === 'EXTEND_QUOTE_RETENTION') {

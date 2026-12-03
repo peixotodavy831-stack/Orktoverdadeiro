@@ -29,7 +29,9 @@ export async function productApi<T>(
         ...init.headers,
       },
     });
-  } catch {
+  } catch (error) {
+    if(error instanceof Error&&['AbortError','TimeoutError'].includes(error.name))
+      throw new ProductApiError('O tempo de espera terminou. A consulta pode ainda estar em andamento; confira a atividade antes de repetir.',408,'request_timeout');
     throw new ProductApiError('Não foi possível conectar ao ORKTO. Verifique sua conexão e tente novamente.', 0, 'offline');
   }
 
@@ -48,7 +50,8 @@ export function getProductErrorState(error: unknown) {
   if (!(error instanceof ProductApiError)) return 'error' as const;
   if (error.status === 401 || error.status === 403) return 'permission_denied' as const;
   if (error.status === 0 || error.category === 'offline') return 'offline' as const;
-  if (error.category?.includes('configuration') || error.category === 'channel_not_configured') {
+  const category = error.category?.toLowerCase();
+  if (category?.includes('configuration') || category === 'channel_not_configured' || category === 'model_tariff_required') {
     return 'configuration_required' as const;
   }
   if (error.status === 404 || error.status === 501) return 'backend_pending' as const;

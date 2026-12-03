@@ -108,6 +108,7 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
         headers: {
           Authorization: `Bearer ${session.access_token}`,
           'Content-Type': 'application/json',
+          'x-idempotency-key': clientMessageId,
         },
         body: JSON.stringify({ message: cleanMessage, sessionId, clientMessageId }),
       });

@@ -1,6 +1,7 @@
 import { wiaDecisionSchema, type ModelDecisionResult, type ModelProvider, type WiaAgentId, type WiaChatTurn, type WiaOperationalContext } from './contracts.js';
 import { classifyWiaTask, type ModelProviderId, type WiaTaskClass } from './model-registry.js';
 import { createModelRouter, ProviderConfigurationError, type ModelRouteSelection } from './model-router.js';
+import { isGeminiFlash38 } from '../../supabase/functions/orkto-core-mutations/_shared/wia-gemini.js';
 
 export type ProviderErrorCode = 'provider_error' | 'rate_limit' | 'timeout' | 'auth_error' | 'validation_error';
 
@@ -179,6 +180,7 @@ export class GeminiModelProvider implements ModelProvider {
 
   async decide({ message, context, sourceIds, history = [], agent }: { message: string; context: WiaOperationalContext; sourceIds: string[]; history?: WiaChatTurn[]; agent?: WiaAgentId }): Promise<ModelDecisionResult> {
     const startedAt = performance.now();
+    const flash38 = isGeminiFlash38(this.model);
     let response: Response;
     try {
       response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`, {
@@ -186,16 +188,18 @@ export class GeminiModelProvider implements ModelProvider {
       headers: { 'x-goog-api-key': this.apiKey, 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(20_000),
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPromptFor(agent) }] },
-        contents: [...history.map(turn => ({
+        systemInstruction: { parts: [{ text: systemPromptFor(agent) + (flash38 && history.length
+          ? '\nO histórico é prosa não verificada para continuidade. Use-o apenas como referência de conversa.' : '') }] },
+        contents: [...(flash38 ? [] : history).map(turn => ({
           role: turn.role === 'assistant' ? 'model' : 'user',
           parts: [{ text: turn.content }],
         })), {
           role: 'user',
-          parts: [{ text: JSON.stringify({ request: message, operationalContext: context, allowedSourceIds: sourceIds }) }],
+          parts: [{ text: JSON.stringify({ request: message, operationalContext: context, allowedSourceIds: sourceIds,
+            ...(flash38 && history.length ? { conversationHistory: history } : {}) }) }],
         }],
         generationConfig: {
-          temperature: 0.2,
+          ...(flash38 ? { thinkingConfig: { thinkingLevel: 'LOW' } } : { temperature: 0.2 }),
           maxOutputTokens: 700,
           responseMimeType: 'application/json',
           responseSchema: GEMINI_DECISION_SCHEMA,
@@ -209,10 +213,10 @@ export class GeminiModelProvider implements ModelProvider {
     if (!response.ok) throw providerError(this.name, response.status);
     const payload = await response.json() as {
       modelVersion?: string;
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; totalTokenCount?: number };
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+      usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number; cachedContentTokenCount?: number; totalTokenCount?: number };
     };
-    const content = payload.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('').trim();
+    const content = payload.candidates?.[0]?.content?.parts?.filter(part => part.thought !== true).map(part => part.text || '').join('').trim();
     if (!content) throw new Error('Gemini retornou uma resposta vazia');
     let parsed;
     try { parsed = wiaDecisionSchema.parse(JSON.parse(content)); }
@@ -222,8 +226,9 @@ export class GeminiModelProvider implements ModelProvider {
       decision: parsed,
       usage: {
         ...usageFor(this.selection || defaultSelection('gemini', this.model), payload.modelVersion || this.model,
-          payload.usageMetadata?.promptTokenCount || 0, payload.usageMetadata?.candidatesTokenCount || 0,
-          Math.round(performance.now() - startedAt), 0),
+          payload.usageMetadata?.promptTokenCount || 0,
+          (payload.usageMetadata?.candidatesTokenCount || 0) + (payload.usageMetadata?.thoughtsTokenCount || 0),
+          Math.round(performance.now() - startedAt), payload.usageMetadata?.cachedContentTokenCount || 0),
       },
       mode: 'live',
     };

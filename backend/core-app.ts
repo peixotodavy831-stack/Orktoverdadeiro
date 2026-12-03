@@ -1,3 +1,4 @@
+import { loadContextualMemories } from '../supabase/functions/orkto-core-mutations/_shared/wia-context.js';
 import * as Sentry from "@sentry/node";
 import { Resend } from "resend";
 import {loadMessageHistory,messageHistoryCursor} from './channels/message-history.js';
@@ -596,50 +597,7 @@ const wiaRequestSchema = z.object({
   sessionId: z.string().uuid().optional(),
   clientMessageId: z.string().uuid().optional(),
   contextRefs: z.object({ customerId:z.string().uuid().optional(), conversationId:z.string().uuid().optional(), dealId:z.string().uuid().optional(), quoteId:z.string().uuid().optional() }).strict().optional(),
-  history: z.array(z.object({
-    role: z.enum(['user', 'assistant']),
-    content: z.string().trim().min(1).max(1000),
-  })).max(12).optional(),
-}).refine(value => Boolean(value.sessionId) === Boolean(value.clientMessageId), { message: 'sessionId e clientMessageId devem ser enviados juntos.' });
-
-function objectionTypeForMemoryQuery(message: string): string | null {
-  const value = message.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  if (/\b(caro|preco|valor|desconto|orcamento alto)\b/.test(value)) return 'price';
-  if (/\b(vou pensar|depois|agora nao|sem tempo|mais tarde)\b/.test(value)) return 'timing';
-  if (/\b(duvida|garantia|confianca|nao conheco|como funciona)\b/.test(value)) return 'trust_or_clarity';
-  return null;
-}
-
-async function loadContextualMemories(database: any, workspaceId: string, entities: Array<{ type: string; ref: string }>, limit = 12, intentText = '') {
-  const unique = [...new Map(entities.filter(item => item.ref).map(item => [`${item.type}:${item.ref}`, item])).values()];
-  let entityMemories: any[] = [];
-  if (unique.length) {
-    const refs = [...new Set(unique.map(item => item.ref))];
-    const { data, error } = await database.from('orkto_wia_memories').select('id,memory_type,entity_type,entity_ref,content,provenance,confidence,expires_at,created_at')
-      .eq('workspace_id',workspaceId).eq('status','active').in('entity_ref',refs).or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).order('created_at',{ascending:false}).limit(100);
-    if (error) throw error;
-  const allowed = new Set(unique.map(item => `${item.type}:${item.ref}`));
-  const relevant = (data || []).filter((row:any) => allowed.has(`${row.entity_type}:${row.entity_ref}`))
-    .filter((row:any) => row.memory_type === 'raw_event' || row.confidence == null || Number(row.confidence) >= 0.5);
-  let rawEvents = 0;
-    entityMemories = relevant.slice(0,100).filter((row:any) => {
-      if (row.memory_type !== 'raw_event') return true;
-      rawEvents += 1;
-      return rawEvents <= 2;
-    }).slice(0,Math.min(20,Math.max(1,limit)));
-  }
-  const objectionType = objectionTypeForMemoryQuery(intentText);
-  if (!objectionType || entityMemories.length >= Math.min(20,Math.max(1,limit))) return entityMemories;
-  const { data: patterns, error: patternError } = await database.from('orkto_wia_memories')
-    .select('id,memory_type,entity_type,entity_ref,content,provenance,confidence,expires_at,created_at')
-    .eq('workspace_id',workspaceId).eq('entity_type','workspace').eq('entity_ref',workspaceId).eq('memory_type','commercial_pattern').eq('status','active')
-    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).order('created_at',{ascending:false}).limit(50);
-  if (patternError) throw patternError;
-  const matchingPatterns = (patterns || []).filter((row:any)=>row.content?.objectionType === objectionType)
-    .filter((row:any)=>row.confidence == null || Number(row.confidence) >= 0.6).slice(0,2);
-  const allowedSlots = Math.max(0,Math.min(20,Math.max(1,limit))-entityMemories.length);
-  return [...entityMemories,...matchingPatterns.slice(0,allowedSlots)];
-}
+}).strict().refine(value => Boolean(value.sessionId) === Boolean(value.clientMessageId), { message: 'sessionId e clientMessageId devem ser enviados juntos.' });
 
 async function persistObservedMessageMemories(database: any, input: { workspaceId:string; customerId:string; conversationId:string; messageId:string; direction:'incoming'|'outgoing'; content:string; occurredAt:string; userId?:string }) {
   const candidates = deriveMessageMemoryCandidates({ messageId:input.messageId,conversationId:input.conversationId,direction:input.direction,content:input.content,occurredAt:input.occurredAt });
@@ -670,203 +628,17 @@ async function persistConversationSummary(database: any, input: { workspaceId:st
   if (data?.id) await recordCoreEvent(input.workspaceId,input.userId || null,'memory.summary_refreshed','conversation',input.conversationId,{memory_id:data.id,message_count:rows.length},'channel');
 }
 
-app.post('/api/wia/decide', authenticate, async (req, res) => {
-  if ((process.env.APP_ENV || '').trim().toLowerCase() !== 'development') {
-    return res.status(423).json({ error:'Use o fluxo WIA autorizado para este ambiente.', category:'FEATURE_DISABLED' });
-  }
-  const parsed = wiaRequestSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: 'Mensagem inválida.' });
-
-  const tenantContext = requireTenantContext(req);
-  const planAccess = await requireWritablePlan(req,res,'wia');
-  if (!planAccess) return;
-  const monthlyLimit = planAccess.entitlements.limits?.monthly_wia_runs;
-  if (monthlyLimit === undefined) return res.status(503).json({ error:'Limite mensal da WIA não está configurado para este plano.', category:'configuration_required' });
-  if (!supabase) return res.status(503).json({ error:'A cota da WIA exige banco configurado.', category:'configuration_required' });
-  const usagePeriodStart = `${new Date().toISOString().slice(0,7)}-01`;
-  const usageResult = await supabase.rpc('orkto_consume_plan_usage', {
-    p_workspace_id:tenantContext.workspaceId, p_period_start:usagePeriodStart, p_feature_key:'monthly_wia_runs', p_delta:1, p_limit:monthlyLimit,
-  });
-  if (usageResult.error) {
-    console.error('[WIA] plan_usage_record_failed', { traceId:'not-started', code:usageResult.error.code || 'unknown' });
-    return res.status(503).json({ error:'Não foi possível validar/registrar o limite mensal da WIA.', category:'configuration_required' });
-  }
-  const usage = Array.isArray(usageResult.data) ? usageResult.data[0] : usageResult.data;
-  if (!usage?.allowed) return res.status(429).json({ error:'Limite mensal da WIA atingido para este plano.', category:'plan_limit_reached', feature:'monthly_wia_runs', limit:monthlyLimit });
-  const workspaceId = tenantContext.workspaceId;
-  const actorUserId = tenantContext.userId;
-  const traceId = crypto.randomUUID();
-  const startedAt = new Date().toISOString();
-  const agent = routeSwarmAgent(parsed.data.message);
-  try {
-    let conversationHistory = parsed.data.history?.map(turn => ({ role: turn.role!, content: turn.content! }));
-    if (parsed.data.sessionId) {
-      if (!supabase) return res.status(503).json({ error: 'A conversa persistente com a WIA requer banco configurado.', category: 'configuration_error' });
-      const { data: historyRows, error: historyError } = await supabase.from('orkto_wia_chat_messages').select('role,content').eq('workspace_id',workspaceId).eq('user_id',actorUserId).eq('session_id',parsed.data.sessionId).order('created_at',{ascending:false}).limit(12);
-      if (historyError) throw historyError;
-      conversationHistory = (historyRows || []).reverse().map((turn: any) => ({ role: turn.role, content: turn.content }));
-      const { error: userMessageError } = await supabase.from('orkto_wia_chat_messages').upsert({ workspace_id:workspaceId, user_id:actorUserId, session_id:parsed.data.sessionId, role:'user', message_key:parsed.data.clientMessageId, content:parsed.data.message }, { onConflict:'workspace_id,session_id,message_key,role', ignoreDuplicates:true });
-      if (userMessageError) throw userMessageError;
-    }
-    let quotes: Array<{ id: string; total: number | string | null }> = [];
-    let companyName: string | undefined;
-    let clientsCount = 0;
-    const contextEntities: Array<{ type: string; ref: string }> = [];
-    const contextSourceIds: string[] = [];
-    const contextCustomerIds = new Set<string>();
-    const contextDealIds = new Set<string>();
-    const requestedRefs = parsed.data.contextRefs || {};
-    if (supabase) {
-      const [quotesResult, profileResult, clientsResult] = await Promise.all([
-        supabase.from('quotes').select('id,total').eq('workspace_id', tenantContext.workspaceId).in('status', ['pending', 'sent', 'viewed']).limit(30),
-        supabase.from('profiles').select('company_name').eq('id', await workspaceOwnerUserId(workspaceId)).maybeSingle(),
-        supabase.from('clients').select('id', { count: 'exact', head: true }).eq('workspace_id', tenantContext.workspaceId),
-      ]);
-      if (quotesResult.error) throw quotesResult.error;
-      if (profileResult.error) throw profileResult.error;
-      if (clientsResult.error) throw clientsResult.error;
-      quotes = quotesResult.data || [];
-      clientsCount = clientsResult.count || 0;
-      companyName = profileResult.data?.company_name || undefined;
-
-      if (requestedRefs.customerId) {
-        const { data, error } = await supabase.from('clients').select('id').eq('workspace_id',workspaceId).eq('id',requestedRefs.customerId).is('archived_at',null).maybeSingle();
-        if (error) throw error;
-        if (!data) return res.status(404).json({ error:'O cliente de contexto não existe neste workspace.', category:'tenant_validation_error' });
-        contextCustomerIds.add(String(data.id));
-        contextSourceIds.push(`customer:${data.id}`);
-      }
-      if (requestedRefs.dealId) {
-        const { data, error } = await supabase.from('orkto_deals').select('id,customer_ref').eq('workspace_id',workspaceId).eq('id',requestedRefs.dealId).maybeSingle();
-        if (error) throw error;
-        if (!data) return res.status(404).json({ error:'O negócio de contexto não existe neste workspace.', category:'tenant_validation_error' });
-        contextDealIds.add(String(data.id));
-        contextSourceIds.push(`deal:${data.id}`);
-        if (data.customer_ref) {
-          const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(data.customer_ref));
-          let resolvedCustomer: { id:string } | null = null;
-          if (isUuid) {
-            const customerResult = await supabase.from('clients').select('id').eq('workspace_id',workspaceId).eq('id',String(data.customer_ref)).is('archived_at',null).maybeSingle();
-            if (customerResult.error) throw customerResult.error;
-            resolvedCustomer = customerResult.data;
-          } else {
-            const customerResult = await supabase.from('clients').select('id').eq('workspace_id',workspaceId).eq('phone',String(data.customer_ref)).is('archived_at',null).limit(2);
-            if (customerResult.error) throw customerResult.error;
-            resolvedCustomer = customerResult.data?.length === 1 ? customerResult.data[0] : null;
-          }
-          if (resolvedCustomer?.id) { contextCustomerIds.add(String(resolvedCustomer.id)); contextSourceIds.push(`customer:${resolvedCustomer.id}`); }
-        }
-      }
-      if (requestedRefs.conversationId) {
-        const { data, error } = await supabase.from('orkto_conversations').select('id,customer_id,deal_id').eq('workspace_id',workspaceId).eq('id',requestedRefs.conversationId).maybeSingle();
-        if (error) throw error;
-        if (!data) return res.status(404).json({ error:'A conversa de contexto não existe neste workspace.', category:'tenant_validation_error' });
-        contextSourceIds.push(`conversation:${data.id}`);
-        if (data.customer_id) contextCustomerIds.add(String(data.customer_id));
-        if (data.deal_id) contextDealIds.add(String(data.deal_id));
-      }
-      if (requestedRefs.quoteId) {
-        const { data, error } = await supabase.from('quotes').select('id,customer_id,deal_id').eq('workspace_id',workspaceId).eq('id',requestedRefs.quoteId).is('archived_at',null).maybeSingle();
-        if (error) throw error;
-        if (!data) return res.status(404).json({ error:'A proposta de contexto não existe neste workspace.', category:'tenant_validation_error' });
-        contextSourceIds.push(`quote:${data.id}`);
-        if (data.customer_id) contextCustomerIds.add(String(data.customer_id));
-        if (data.deal_id) contextDealIds.add(String(data.deal_id));
-      }
-      if (contextCustomerIds.size > 1 || contextDealIds.size > 1) return res.status(400).json({ error:'As referências de contexto apontam para registros diferentes.', category:'context_validation_error' });
-      for (const id of contextCustomerIds) contextEntities.push({ type:'customer',ref:id });
-      for (const id of contextDealIds) contextEntities.push({ type:'deal',ref:id });
-      if (requestedRefs.conversationId) contextEntities.push({ type:'conversation',ref:requestedRefs.conversationId });
-      if (requestedRefs.quoteId) contextEntities.push({ type:'quote',ref:requestedRefs.quoteId });
-    }
-
-    const relevantMemories = supabase ? await loadContextualMemories(supabase,workspaceId,contextEntities,10,parsed.data.message) : [];
-    const sourceIds = [...new Set([...quotes.slice(0,20).map(quote => `quote:${quote.id}`),...contextSourceIds,...relevantMemories.map((memory:any)=>`memory:${memory.id}`)])].slice(0,30);
-    const result = await decideWithWia({
-      message: parsed.data.message,
-      history: conversationHistory,
-      context: {
-        openQuotes: quotes.length,
-        pendingValue: quotes.reduce((sum, quote) => sum + Number(quote.total || 0), 0),
-        clients: clientsCount,
-        companyName,
-        relevantMemories: relevantMemories.map((memory:any)=>({ id:memory.id,memoryType:memory.memory_type,entityType:memory.entity_type,entityRef:memory.entity_ref,content:memory.content,confidence:memory.confidence,provenance:memory.provenance })),
-      },
-      sourceIds,
-      agent,
-      ...(wiaToolRegistry ? { toolRuntime: { registry: wiaToolRegistry, context: { tenant: tenantContext, traceId } } } : {}),
-    });
-    const verifiedFacts = quotes.map(quote => `Proposta ${quote.id}: R$ ${Number(quote.total || 0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}`);
-    const responseCheck = prepareResponseDraft({ draft:result.decision.messageDraft,surface:'wia',verifiedFacts,sourceRefs:sourceIds });
-    if (responseCheck.status === 'blocked') {
-      result.decision = { ...result.decision, action:'ask_clarification',messageDraft:'Não tenho uma fonte verificada para afirmar esse valor ou essa condição. Posso consultar a proposta ou o catálogo correto antes de responder?',sourceIds:[],confidenceSignal:'low',requiresApproval:false,reasonCode:'response_policy_blocked' };
-    } else {
-      result.decision = { ...result.decision,messageDraft:responseCheck.draft };
-    }
-
-    let chatPersistence: 'persisted' | 'partial' | 'not_requested' = 'not_requested';
-    if (supabase && parsed.data.sessionId) {
-      const { error: assistantMessageError } = await supabase.from('orkto_wia_chat_messages').upsert({ workspace_id:workspaceId, user_id:actorUserId, session_id:parsed.data.sessionId, role:'assistant', message_key:crypto.randomUUID(), content:result.decision.messageDraft.slice(0,4000) }, { onConflict:'workspace_id,session_id,message_key,role', ignoreDuplicates:true });
-      chatPersistence = assistantMessageError ? 'partial' : 'persisted';
-      if (assistantMessageError) console.error('[WIA] chat_message_persistence_failed', { traceId, code: assistantMessageError.code || 'unknown' });
-    }
-
-    if (supabase) {
-      const auditRows = [{
-          user_id: actorUserId, workspace_id: workspaceId, event_type: 'wia.decision.proposed', actor_type: 'bot', actor_id: 'wia', trace_id: traceId,
-          event_data: { run_id: result.runId, action: result.decision.action, reason_code: result.decision.reasonCode, requires_approval: result.decision.requiresApproval, mode: result.mode, path: result.path, model: result.usage },
-        }, ...result.toolExecutions.map(execution => ({
-          user_id: actorUserId, workspace_id: workspaceId, event_type: 'wia.tool.executed', actor_type: 'bot', actor_id: 'wia', trace_id: traceId,
-          event_data: { tool: execution.toolName, status: execution.status, duration_ms: execution.durationMs, source_ids: execution.sourceIds, error: execution.error },
-        }))];
-      const writes: Array<PromiseLike<unknown>> = [supabase.from('orkto_audit_log').insert(auditRows)];
-      if (result.path === 'model') writes.push(supabase.from('orkto_model_usage').insert({
-          user_id: actorUserId, workspace_id: workspaceId, trace_id: traceId, provider: result.usage.provider, model: result.usage.model,
-          prompt_tokens: result.usage.promptTokens, cached_input_tokens:result.usage.cachedInputTokens,
-          completion_tokens: result.usage.completionTokens, total_tokens: result.usage.totalTokens,
-          latency_ms: result.usage.latencyMs, mode: result.mode, task_class:result.usage.taskType,
-          feature:'wia', gateway:result.usage.gateway, billing_period_start:`${new Date().toISOString().slice(0,7)}-01`,
-        }));
-      const persisted = await Promise.all(writes);
-      for (const write of persisted as Array<{ error?: { code?: string } | null }>) {
-        if (write?.error) throw write.error;
-      }
-      try {
-        const { data: run } = await supabase.from('orkto_wia_runs').upsert({
-          workspace_id: workspaceId, user_id: actorUserId, feature: 'wia_contact', agent, task_type: result.usage.taskType, status: 'succeeded',
-          provider: result.usage.provider, model: result.usage.model, trace_id: traceId, context_refs: sourceIds,
-          summary: result.decision.messageDraft, started_at: startedAt, completed_at: new Date().toISOString(),
-        }, { onConflict: 'workspace_id,trace_id' }).select('id').maybeSingle();
-        if (!run?.id) throw new Error('WiaRun não foi persistido.');
-        const { error: eventError } = await supabase.from('orkto_wia_events').insert({ workspace_id: workspaceId, run_id: run.id, actor_user_id: actorUserId, event_type: 'wia.decision.prepared', source: 'wia', entity_type: 'wia_run', entity_ref: traceId, idempotency_key: `decision:${traceId}`, payload: { action: result.decision.action, requiresApproval: result.decision.requiresApproval, agent } });
-        if (eventError) throw eventError;
-        for (const execution of result.toolExecutions) {
-          const { error: toolError } = await supabase.from('orkto_wia_tool_calls').insert({ workspace_id: workspaceId, run_id: run.id, tool_name: execution.toolName, status: execution.status, output_summary: { sourceIds: execution.sourceIds }, error_category: execution.error?.code || null, duration_ms: execution.durationMs });
-          if (toolError) throw toolError;
-        }
-        if (result.decision.action !== 'answer' && result.decision.action !== 'ask_clarification') {
-          const { error: actionError } = await supabase.from('orkto_wia_actions').upsert({
-            workspace_id: workspaceId, run_id: run.id, action_type: result.decision.action,
-            payload: { messageDraft: result.decision.messageDraft, sourceIds: result.decision.sourceIds }, rationale: result.decision.reasonCode,
-            risk_level: result.decision.requiresApproval ? 'medium' : 'low', confidence: result.decision.confidenceSignal === 'high' ? 0.9 : result.decision.confidenceSignal === 'medium' ? 0.65 : 0.3,
-            status: result.decision.requiresApproval ? 'awaiting_approval' : 'prepared', requires_approval: result.decision.requiresApproval,
-            idempotency_key: `wia-action:${traceId}`, created_by: actorUserId,
-          }, { onConflict: 'workspace_id,idempotency_key', ignoreDuplicates: true });
-          if (actionError) throw actionError;
-        }
-      } catch (persistenceError) {
-        console.error('[WiaOS] operational_trace_unavailable', { traceId, code: (persistenceError as { code?: string })?.code || 'unknown' });
-        return res.status(503).json({ error: 'A WIA preparou a resposta, mas não foi possível registrar sua trilha operacional. Nenhuma ação foi executada.', traceId, category: 'persistence_error' });
-      }
-    }
-
-    return res.json({ success: true, traceId, agent, chatPersistence, ...result });
-  } catch (error) {
-    const errorCode = error instanceof ModelProviderError || error instanceof ProviderConfigurationError ? error.code : 'provider_error';
-    const provider = error instanceof ModelProviderError ? error.provider : undefined;
-    logStructured('error', 'wia.decision.failed', { requestId: req.requestId, traceId, workspaceId: req.tenantContext?.workspaceId, actorUserId: req.user?.id, errorCode, provider });
-    return res.status(503).json({ error: 'A WIA não conseguiu preparar uma resposta agora. Nenhuma ação foi executada.', traceId, requestId: req.requestId, category: errorCode });
-  }
+// Compatibility endpoint: execution, memory context, usage and persistence belong to Edge.
+app.post('/api/wia/decide', authenticate, async (req,res)=>{
+ const parsed=wiaRequestSchema.safeParse(req.body);
+ if(!parsed.success)return res.status(400).json({error:'Mensagem inválida.',category:'VALIDATION_FAILED'});
+ const tenant=requireTenantContext(req);
+ if(parsed.data.clientMessageId&&req.get('x-idempotency-key')!==parsed.data.clientMessageId)
+  return res.status(400).json({error:'Chave de mensagem inválida.',category:'VALIDATION_FAILED'});
+ const result=await invokeCoreMutation(req,res,{id:tenant.workspaceId},'PREPARE_WIA_REQUEST',{
+  message:parsed.data.message,...(parsed.data.sessionId?{sessionId:parsed.data.sessionId}:{}),
+  ...(parsed.data.contextRefs?{contextRefs:parsed.data.contextRefs}:{})});
+ if(result)res.json({success:true,...result});
 });
 
 app.get('/api/wia/chat-sessions', authenticate, async (req,res) => {

@@ -335,6 +335,7 @@ let failGeminiRequests = false;
 let lastGeminiRequestContents: unknown = null;
 let profileGatewayCalls = 0;
 let billingGatewayCalls = 0;
+let whatsappRuntimeReads = 0;
 const servers = new Set<ReturnType<typeof createServer>>();
 
 before(async () => {
@@ -393,11 +394,12 @@ before(async () => {
       }
       if (request.command === 'DISCONNECT_WHATSAPP') return ok({result:'DISCONNECTED'});
       if (request.command === 'READ_WHATSAPP_CONNECTION'||request.command === 'READ_WHATSAPP_HEALTH') {
+        whatsappRuntimeReads++;
         if(Object.keys(payload).length)return Response.json({code:'VALIDATION_FAILED'},{status:400});
         return ok({result:'READ',whatsapp:{state:'configuration_required',connected:false,
           runtimeConfigured:false,connection:null,controls:null}});
       }
-      if (request.command === 'PREPARE_WIA_REQUEST') {
+      if (request.command === 'PREPARE_WIA_REQUEST' && process.env.APP_ENV === 'staging') {
         if(typeof payload.message!=='string'||!payload.message.trim()
           ||Object.keys(payload).some(key=>key!=='message'))
           return Response.json({code:'VALIDATION_FAILED'},{status:400});
@@ -413,6 +415,42 @@ before(async () => {
         return ok({result:'COMPLETED',runId:run.id,serviceRunId:run.id,agent:'sales_agent',path:'t0',mode:'live',
           decision:{action:'answer',messageDraft:run.summary,sourceIds,confidenceSignal:'high',requiresApproval:false,reasonCode:'t0_get_open_quotes'},
           usage:{provider:'none',model:'t0-deterministic',taskType:'fast'},toolExecutions:[{toolName:'get_open_quotes',status:'succeeded',sourceIds}]});
+      }
+      // Development-only HTTP double. PostgreSQL transaction assertions are separate;
+      // this fixture exercises the Express response/plan/tenant contract, not hosted Edge.
+      if (request.command === 'PREPARE_WIA_REQUEST' || request.command === 'PREPARE_WIA_REPORT') {
+        const {createClient}=await import('@supabase/supabase-js');
+        const {decideWithWia}=await import('../backend/wiaos/wia-service.js');
+        const {createT0ToolRegistry,SupabaseT0DataSource}=await import('../backend/wiaos/t0-tools.js');
+        const {createWorkspaceTenantContext}=await import('../backend/tenancy/tenant-context.js');
+        const report=request.command==='PREPARE_WIA_REPORT'?denyForeign('orkto_reports',payload.reportId):null;
+        if(request.command==='PREPARE_WIA_REPORT'&&!report)return Response.json({code:'NOT_FOUND'},{status:404});
+        const traceId=randomUUID();
+        const agent=report?'reporting_agent':'sales_agent';
+        if(report)payload.message='Interprete este relatório ORKTO';
+        const transport=async(command:string,data:Row)=>globalThis.fetch(url.href,{method:'POST',headers,
+          body:JSON.stringify({command,payload:data})});
+        const started=await transport('START_WIA_RUN',{traceId,agent});
+        if(!started.ok)return started;
+        const startBody=await started.json() as Row;
+        const rows=database.rows('quotes').filter(row=>row.workspace_id===workspaceId&&['pending','sent','viewed'].includes(row.status));
+        const sourceIds=rows.map(row=>`quote:${row.id}`);
+        const client=createClient(SUPABASE_URL,'fixture-public',{global:{headers:{Authorization:headers.get('authorization')||''}},auth:{persistSession:false}});
+        try {
+          const {loadTrustedWiaContext}=await import('../supabase/functions/orkto-core-mutations/_shared/wia-context.js');
+          const scoped=await loadTrustedWiaContext(client,workspaceId!,payload.contextRefs,payload.message);
+          sourceIds.push(...scoped.sourceIds);
+          const prepared=await decideWithWia({message:payload.message,agent,
+            context:report?{reportMetrics:report.metrics,reportType:report.report_type,reportPeriod:{start:report.period_start,end:report.period_end}}:{relevantMemories:scoped.relevantMemories,openQuotes:rows.length,pendingValue:rows.reduce((sum,row)=>sum+Number(row.total||0),0),clients:database.rows('clients').filter(row=>row.workspace_id===workspaceId).length},sourceIds,
+            toolRuntime:{registry:createT0ToolRegistry(new SupabaseT0DataSource(client)),context:{tenant:createWorkspaceTenantContext(user.id,workspaceId!,membership.role),traceId}}});
+          const completed=await transport('COMPLETE_WIA_RUN',{traceId,agent,status:'succeeded',contextRefs:[...new Set([...sourceIds,...prepared.decision.sourceIds])].slice(0,30),...prepared});
+          if(!completed.ok)return completed;
+          if(report){report.interpretation=prepared.decision.messageDraft;report.wia_run_id=startBody.data.wia_run_id;}
+          return ok({result:'COMPLETED',traceId,runId:traceId,serviceRunId:startBody.data.wia_run_id,agent,...prepared,...(report?{report}:{})});
+        }catch(error){
+          await transport('COMPLETE_WIA_RUN',{traceId,agent,status:'failed',errorCategory:'execution_error'});
+          return Response.json({code:(error as any)?.code==='rate_limit'?'MODEL_RATE_LIMITED':((error as any)?.code||'MODEL_UNAVAILABLE')},{status:(error as any)?.status||503});
+        }
       }
       if (request.command === 'APPROVE_DRAFT_TASK' || request.command === 'REJECT_DRAFT_TASK') {
         if (!['owner','admin','manager'].includes(membership.role))
@@ -840,6 +878,8 @@ async function serve(handler: Express): Promise<string> {
 
 async function api(base: string, token: string, path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
+  if ((['/api/wia/route-agent','/api/wia/decide'].includes(path)||/^\/api\/reports\/[^/]+\/interpret$/.test(path)) && !headers.has('x-idempotency-key'))
+    headers.set('x-idempotency-key', randomUUID());
   headers.set('authorization', `Bearer ${token}`);
   if (!headers.has('x-forwarded-for')) {
     const port = Number(new URL(base).port) || 1;
@@ -882,6 +922,20 @@ test('integration status never claims external activation or exposes keys',async
   const payload=await response.json() as {data:{whatsapp:{connected:boolean};billing:{checkoutEnabled:boolean}}};assert.equal(payload.data.whatsapp.connected,false);assert.equal(payload.data.billing.checkoutEnabled,false);
   assert.ok(!JSON.stringify(payload).includes('apiKey'));
   assert.equal((await api(base,CLIENT_TOKEN_A,'/api/integrations/status',{headers:{'x-orkto-workspace':WORKSPACE_B}})).status,403);
+});
+
+test('WIA reads the workspace runtime independently of the WhatsApp gateway', async () => {
+  resetDatabase();
+  const base = await serve(app);
+  const previousWhatsAppReads = whatsappRuntimeReads;
+  const response = await api(base, CLIENT_TOKEN_A, '/api/wia/runtime');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(await response.json(), { data: { wia: {
+    provider: 'gemini', model: 'gemini-3.8-flash', state: 'configuration_required', testingOnly: true,
+  } } });
+  assert.equal(whatsappRuntimeReads, previousWhatsAppReads);
+  assert.equal((await api(base, CLIENT_TOKEN_A, '/api/wia/runtime', { headers: { 'x-orkto-workspace': WORKSPACE_B } })).status, 403);
 });
 
 test('WhatsApp health and local disconnect require owner/admin and reject foreign workspace',async()=>{
@@ -1244,7 +1298,6 @@ test('optional customer write features fail closed in staging until each has a t
   try {
     const cases:Array<[string,RequestInit]> = [
       ['/api/memories',json({type:'fact',entityType:'customer',content:{note:'x'},provenance:{sourceRef:'x'},explicitlyConfirmed:true})],
-      ['/api/wia/decide',json({message:'Mostre os orçamentos abertos'})],
       ['/api/purchases',json({customerRef:randomUUID(),productName:'x',quantity:1,amountCents:1,purchasedAt:new Date().toISOString(),idempotencyKey:'optional-test-1'})],
       ['/api/imports/preview',json({source:'x.csv',entityType:'customers',rows:[{name:'x'}],mapping:{name:'name'}})],
       [`/api/automations/repurchase/${randomUUID()}/schedule`,json({confirm:true})],
@@ -1266,8 +1319,8 @@ test('legacy WIA decision route fails closed when environment identity is missin
   delete process.env.APP_ENV;
   try {
     const response=await api(base,CLIENT_TOKEN_A,'/api/wia/decide',json({message:'Mostre os orçamentos abertos'}));
-    assert.equal(response.status,423);
-    assert.equal((await response.json() as Row).category,'FEATURE_DISABLED');
+    assert.equal(response.status,503);
+    assert.equal((await response.json() as Row).category,'CONFIGURATION_REQUIRED');
   } finally {
     if(previous===undefined) delete process.env.APP_ENV; else process.env.APP_ENV=previous;
   }
@@ -1533,7 +1586,8 @@ test('core HTTP flow persists client, deal, catalog-priced proposal, inbox, WIA 
   failGeminiRequests = true;
   const failedWia = await api(base, CLIENT_TOKEN_A, '/api/wia/route-agent', json({ message: 'Resuma as propostas abertas' }));
   failGeminiRequests = false;
-  assert.equal(failedWia.status, 503);
+  assert.equal(failedWia.status, 429);
+  assert.equal((await failedWia.json() as Row).category,'MODEL_RATE_LIMITED');
   const failedRun = database.rows('orkto_wia_runs').at(-1)!;
   assert.equal(failedRun.workspace_id, WORKSPACE_A);
   assert.equal(failedRun.user_id, USER_A);
@@ -1697,7 +1751,7 @@ test('versioned plan entitlements enforce seat, proposal and WIA limits on authe
   assert.equal((await wia()).status,200,'first WIA run is allowed');
   const wiaBlocked = await wia();
   assert.equal(wiaBlocked.status,429,'a second WIA run cannot bypass the atomic monthly usage limit');
-  assert.equal((await wiaBlocked.json() as Row).category,'plan_limit_reached');
+  assert.equal((await wiaBlocked.json() as Row).category,'RATE_LIMITED');
   assert.equal(database.rows('orkto_plan_usage').find(row => row.feature_key === 'monthly_wia_runs')?.quantity,1);
 });
 
@@ -2325,4 +2379,32 @@ test('Google pilot API gate uses caller JWT and precedes invitations, tenancy an
     if(previous===undefined) delete process.env.ORKTO_AUTH_MODE;
     else process.env.ORKTO_AUTH_MODE=previous;
   }
+});
+
+test('WIA web preparation refuses caller-supplied execution facts before the gateway',async()=>{
+  resetDatabase();const base=await serve(app);
+  for(const field of ['decision','usage','toolExecutions','traceId','runId','workspaceId','status']){
+    const response=await api(base,CLIENT_TOKEN_A,'/api/wia/route-agent',json({message:'Mostre os orçamentos abertos',[field]:'forged'}));
+    assert.equal(response.status,400,field);
+  }
+  assert.equal(database.rows('orkto_wia_runs').length,0);
+  assert.equal(database.rows('orkto_model_usage').length,0);
+});
+
+test('sale review is actor/workspace scoped and browser cannot forge the prepared price',async()=>{
+ resetDatabase();const base=await serve(app);const runId=randomUUID(),clientId=randomUUID();
+ database.set('orkto_wia_runs',[{id:runId,workspace_id:WORKSPACE_A,user_id:USER_A,status:'succeeded',completed_at:new Date().toISOString(),
+  runtime_response:{salesDraft:{version:1,customerName:'Joao Paulo',product:'ar-condicionado',valueCents:340000,stage:'negotiation'}}}]);
+ database.set('clients',[{id:clientId,workspace_id:WORKSPACE_A,name:'João Paulo',phone:'11999999999',archived_at:null},
+  {id:randomUUID(),workspace_id:WORKSPACE_B,name:'João Paulo',phone:'21888888888',archived_at:null},
+  {id:randomUUID(),workspace_id:WORKSPACE_A,name:'Outra pessoa',phone:'11777777777',archived_at:null}]);
+ const read=await api(base,CLIENT_TOKEN_A,`/api/wia/sales/${runId}`);assert.equal(read.status,200);
+ const preview=await read.json();assert.deepEqual(preview.clients.map((c:any)=>c.id),[clientId]);assert.equal(preview.draft.valueCents,340000);
+ assert.equal((await api(base,CLIENT_TOKEN_B,`/api/wia/sales/${runId}`)).status,404);
+ assert.equal((await api(base,CLIENT_TOKEN_A_OTHER,`/api/wia/sales/${runId}`)).status,404);
+ for(const body of [{confirm:false,customerId:clientId},{confirm:true,phone:'123'},
+  {confirm:true,customerId:clientId,valueCents:1},{confirm:true,customerId:clientId,workspaceId:WORKSPACE_B}]){
+  assert.equal((await api(base,CLIENT_TOKEN_A,`/api/wia/sales/${runId}/confirm`,json(body))).status,400);
+ }
+ assert.equal(database.rows('orkto_deals').length,0);
 });

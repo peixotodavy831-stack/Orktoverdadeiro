@@ -10,6 +10,8 @@ let handler:(request:Request)=>Response|Promise<Response>;
 const originalFetch=globalThis.fetch,originalDeno=globalThis.Deno;
 let claim='CLAIMED',ingest:unknown=[{decision:'APPLIED',conversation_id:conversation,message_id:message}];
 let recipient='5511999990000',finishFails=false,finishFalse=false,sendMissing=false;
+let wiaActionFails=false;
+let serviceMode:'manual'|'assisted'|'controlled'='manual',humanTakeover=false,messageSentAt=new Date(Date.now()-5_000).toISOString();
 const calls:Array<{path:string;body:any}>=[];
 before(async()=>{
  globalThis.Deno={env:{get:name=>({META_APP_SECRET:secret,META_WEBHOOK_VERIFY_TOKEN:'synthetic-verify',
@@ -17,21 +19,29 @@ before(async()=>{
  globalThis.fetch=async(input,init)=>{
   const url=new URL(String(input));assert.equal(url.origin,'https://fixture-supabase.invalid','No live HTTP permitted');
   const path=url.pathname,body=init?.body?JSON.parse(String(init.body)):null;calls.push({path,body});
-  if(path.endsWith('/orkto_claim_meta_webhook_event'))return Response.json([{decision:claim,workspace_id:workspace,connection_id:workspace,claim_token:workspace}]);
+  if(path.endsWith('/orkto_claim_meta_webhook_event'))return Response.json([{decision:claim,workspace_id:workspace,connection_id:workspace,service_mode:serviceMode,human_takeover:humanTakeover,claim_token:workspace}]);
   if((path.endsWith('/orkto_ingest_meta_text_message')||path.endsWith('/orkto_ingest_meta_unsupported_message')))return Response.json(ingest);
   if(path.endsWith('/orkto_finish_meta_webhook_event'))return finishFails?Response.json({message:'fixture unavailable'},{status:503}):Response.json(!finishFalse);
   if(path.endsWith('/orkto_record_meta_receipt'))return Response.json('APPLIED');
   if(path.endsWith('/orkto_channel_send_requests'))return Response.json(sendMissing?null:{id:message,conversation_id:conversation});
+  if(path.endsWith('/orkto_messages')){
+   assert.equal(url.searchParams.get('workspace_id'),`eq.${workspace}`);
+   assert.equal(url.searchParams.get('external_event_id'),'eq.wamid.synthetic');
+   return Response.json({id:message,conversation_id:conversation,sent_at:messageSentAt,direction:'incoming',message_type:'text',metadata:{}});
+  }
+  if(path.endsWith('/orkto_wia_actions')&&wiaActionFails)return Response.json({message:'fixture unavailable'},{status:503});
+  if(['/orkto_wia_runs','/orkto_wia_actions','/orkto_wia_events'].some(table=>path.endsWith(table)))return new Response(null,{status:204});
   if(path.endsWith('/orkto_conversations')){assert.equal(url.searchParams.get('workspace_id'),`eq.${workspace}`);return Response.json({contact_phone:recipient});}
   throw new Error('Unexpected fixture request');
  };
  await import('../supabase/functions/orkto-meta-webhook/index.ts');
 });
 after(()=>{globalThis.fetch=originalFetch;globalThis.Deno=originalDeno;});
-function reset(){claim='CLAIMED';ingest=[{decision:'APPLIED',conversation_id:conversation,message_id:message}];recipient='5511999990000';finishFails=false;finishFalse=false;sendMissing=false;calls.length=0;}
+function reset(){claim='CLAIMED';ingest=[{decision:'APPLIED',conversation_id:conversation,message_id:message}];recipient='5511999990000';finishFails=false;finishFalse=false;sendMissing=false;wiaActionFails=false;serviceMode='manual';humanTakeover=false;messageSentAt=new Date(Date.now()-5_000).toISOString();calls.length=0;}
 function request(kind:'message'|'status'|'image'='message',valid=true){
- const value={metadata:{phone_number_id:'123456789'},...(kind==='status'?{statuses:[{id:'wamid.synthetic',status:'delivered',timestamp:'1793000000',recipient_id:'5511999990000'}]}:
-  {messages:[{id:'wamid.synthetic',from:'5511999990000',timestamp:'1793000000',type:kind==='image'?'image':'text',text:{body:'Synthetic inbound evidence'}}]})};
+ const timestamp=String(Math.floor(Date.parse(messageSentAt)/1000));
+ const value={metadata:{phone_number_id:'123456789'},...(kind==='status'?{statuses:[{id:'wamid.synthetic',status:'delivered',timestamp,recipient_id:'5511999990000'}]}:
+  {messages:[{id:'wamid.synthetic',from:'5511999990000',timestamp,type:kind==='image'?'image':'text',text:{body:'Synthetic inbound evidence'}}]})};
  const body=JSON.stringify({object:'whatsapp_business_account',entry:[{id:'987654321',changes:[{field:'messages',value}]}]});
  return new Request('https://fixture.invalid/webhook',{method:'POST',body,headers:{'x-hub-signature-256':valid?'sha256='+createHmac('sha256',secret).update(body).digest('hex'):'invalid'}});
 }
@@ -45,7 +55,8 @@ test('official handler acknowledges only persisted ingest decisions',async()=>{
 });
 test('in-progress claims request retry rather than acknowledging unfinished work',async()=>{
  for(const kind of ['message','status'] as const){reset();claim='IN_PROGRESS';assert.equal((await handler(request(kind))).status,503);assert.equal(calls.length,1);}
- reset();claim='DUPLICATE';assert.equal((await handler(request())).status,200);assert.equal(calls.length,1);
+ reset();claim='DUPLICATE';assert.equal((await handler(request())).status,200);assert.equal(calls.length,2);
+ assert.equal(calls.some(call=>call.path.endsWith('/orkto_wia_actions')),false);
 });
 test('receipt recipient mismatch cannot update another conversation delivery',async()=>{
  reset();recipient='5511888880000';assert.equal((await handler(request('status'))).status,200);
@@ -62,6 +73,48 @@ test('unsupported content persists an explicit marker and retries on failed pers
  reset();ingest=[];assert.equal((await handler(request('image'))).status,503);
  reset();finishFalse=true;assert.equal((await handler(request('status'))).status,503);
  reset();finishFails=true;assert.equal((await handler(request('status'))).status,503);
+});
+test('assisted inbound text creates one auditable WIA review without sending externally',async()=>{
+ reset();serviceMode='assisted';assert.equal((await handler(request())).status,200);
+ const run=calls.find(call=>call.path.endsWith('/orkto_wia_runs'))?.body;
+ const action=calls.find(call=>call.path.endsWith('/orkto_wia_actions'))?.body;
+ const event=calls.find(call=>call.path.endsWith('/orkto_wia_events'))?.body;
+ assert.equal(run?.provider,'none');assert.equal(run?.status,'succeeded');assert.equal(run?.user_id,null);
+ assert.equal(action?.action_type,'request_approval');assert.equal(action?.status,'awaiting_approval');
+ assert.equal(action?.requires_approval,true);assert.equal(action?.payload?.channel,'whatsapp');
+ assert.equal(action?.approval_expires_at,action?.payload?.serviceWindowEndsAt);
+ assert.equal(action?.payload?.conversationId,conversation);assert.equal(action?.payload?.incomingMessageId,message);
+ assert.doesNotMatch(action?.payload?.messageDraft||'',/Synthetic inbound evidence/);
+ assert.equal(event?.event_type,'wia.whatsapp_reply.prepared');assert.equal(event?.source,'channel');
+ assert.equal(calls.some(call=>call.path.endsWith('/orkto_channel_send_requests')),false);
+});
+test('automatic WIA draft respects manual mode, human takeover, unsupported content, and the 24-hour window',async()=>{
+ for(const setup of [
+  ()=>{serviceMode='manual';},
+  ()=>{serviceMode='assisted';humanTakeover=true;},
+  ()=>{serviceMode='controlled';messageSentAt=new Date(Date.now()-24*60*60*1000-1_000).toISOString();},
+ ]){
+  reset();setup();assert.equal((await handler(request())).status,200);
+  assert.equal(calls.some(call=>call.path.endsWith('/orkto_wia_actions')),false);
+ }
+ reset();serviceMode='assisted';assert.equal((await handler(request('image'))).status,200);
+ assert.equal(calls.some(call=>call.path.endsWith('/orkto_wia_actions')),false);
+});
+test('duplicate inbound delivery can finish an earlier WIA persistence retry idempotently',async()=>{
+ reset();claim='DUPLICATE';serviceMode='controlled';assert.equal((await handler(request())).status,200);
+ assert.equal(calls.some(call=>call.path.endsWith('/orkto_ingest_meta_text_message')),false);
+ assert.equal(calls.some(call=>call.path.endsWith('/orkto_wia_actions')),true);
+});
+test('a failed WIA review write returns retryable status and succeeds on provider redelivery',async()=>{
+ reset();serviceMode='assisted';wiaActionFails=true;
+ assert.equal((await handler(request())).status,503);
+ const firstAction=calls.find(call=>call.path.endsWith('/orkto_wia_actions'))?.body;
+ assert.equal(calls.findIndex(call=>call.path.endsWith('/orkto_wia_runs'))<calls.findIndex(call=>call.path.endsWith('/orkto_wia_actions')),true);
+ claim='DUPLICATE';wiaActionFails=false;calls.length=0;
+ assert.equal((await handler(request())).status,200);
+ const retriedAction=calls.find(call=>call.path.endsWith('/orkto_wia_actions'))?.body;
+ assert.equal(retriedAction?.id,firstAction?.id);assert.equal(retriedAction?.idempotency_key,firstAction?.idempotency_key);
+ assert.equal(calls.some(call=>call.path.endsWith('/orkto_ingest_meta_text_message')),false);
 });
 test('receipt preceding send acknowledgement remains retryable and never loses delivery proof',async()=>{
  reset();sendMissing=true;assert.equal((await handler(request('status'))).status,503);
