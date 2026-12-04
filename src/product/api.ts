@@ -51,7 +51,8 @@ export function getProductErrorState(error: unknown) {
   if (error.status === 401 || error.status === 403) return 'permission_denied' as const;
   if (error.status === 0 || error.category === 'offline') return 'offline' as const;
   const category = error.category?.toLowerCase();
-  if (category?.includes('configuration') || category === 'channel_not_configured' || category === 'model_tariff_required') {
+  if (category?.includes('configuration') || category === 'channel_not_configured' || category === 'model_tariff_required'
+    || category === 'whatsapp_template_required') {
     return 'configuration_required' as const;
   }
   if (error.status === 404 || error.status === 501) return 'backend_pending' as const;

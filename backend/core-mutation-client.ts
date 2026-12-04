@@ -135,12 +135,14 @@ export class CoreMutationClient {
       if (!gateway.ok) {
         const allowed = new Set(['AUTH_REQUIRED', 'PERMISSION_DENIED', 'VALIDATION_FAILED', 'WORKSPACE_ACCESS_DENIED',
           'NOT_FOUND', 'CONFLICT', 'IDEMPOTENCY_CONFLICT', 'RATE_LIMITED', 'CONFIGURATION_REQUIRED', 'MODEL_UNAVAILABLE',
+          'WHATSAPP_TEMPLATE_REQUIRED',
           'PROVIDER_REJECTED','PROVIDER_UNAVAILABLE','PROVIDER_RESPONSE_INVALID','CHAT_PERSISTENCE_UNAVAILABLE',
           'PULSO_CONFIGURATION_OR_LIMIT','MODEL_TARIFF_REQUIRED',
           'MODEL_REQUEST_REJECTED','MODEL_AUTHENTICATION_REQUIRED','MODEL_ACCESS_DENIED','MODEL_NOT_FOUND','MODEL_RATE_LIMITED','MODEL_TIMEOUT','MODEL_OUTPUT_LIMIT']);
         const code = allowed.has(result.code || '') ? result.code : 'INTERNAL_ERROR';
         const category = code;
         const explanations:Record<string,string> = {
+          WHATSAPP_TEMPLATE_REQUIRED:'O WhatsApp está fora da janela de 24 h da Meta e nenhum template aprovado está configurado no servidor. Peça ao cliente que envie uma mensagem — isso reabre a janela — ou peça ao responsável pela ORKTO para configurar o template no servidor. Nada foi enviado.',
           CONFIGURATION_REQUIRED: command === 'PREPARE_WIA_REQUEST'
             ? 'Confira em Configurações se o Gemini está habilitado para esta empresa. A WIA também precisa estar disponível no plano da empresa.'
             : '',

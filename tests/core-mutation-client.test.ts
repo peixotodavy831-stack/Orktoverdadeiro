@@ -205,3 +205,23 @@ test('WIA refuses an absent idempotency key before any provider transport', asyn
   const response=await client.invoke(req,res,'11111111-1111-4111-8111-111111111111','PREPARE_WIA_REQUEST',{message:'Olá'});
   assert.equal(response,null);assert.equal(status,400);assert.equal(body.category,'IDEMPOTENCY_KEY_REQUIRED');assert.equal(calls,0);
 });
+
+test('closed Meta window without a template returns an actionable PT-BR refusal, not a generic failure',async()=>{
+  let status=0,response:{error:string;category:string}|undefined;
+  const req={get(name:string){return name==='x-idempotency-key'?'test-send-key-0001':undefined;},requestId:'test-request'} as unknown as Request;
+  const res={status(code:number){status=code;return this;},
+    json(body:{error:string;category:string}){response=body;return this;}} as unknown as Response;
+  const client=new CoreMutationClient({APP_ENV:'staging',VITE_SUPABASE_URL:staging,VITE_SUPABASE_ANON_KEY:'public-test-key'},
+    async()=>Response.json({code:'WHATSAPP_TEMPLATE_REQUIRED'},{status:423}));
+  const result=await client.invoke(req,res,'11111111-1111-4111-8111-111111111111','SEND_WHATSAPP_MESSAGE',
+    {conversationId:'22222222-2222-4222-8222-222222222222',content:'Olá, tudo bem?'});
+  assert.equal(result,null);
+  assert.equal(status,423);
+  assert.ok(response);
+  assert.equal(response.category,'WHATSAPP_TEMPLATE_REQUIRED');
+  assert.match(response.error,/janela de 24 h/);
+  assert.match(response.error,/envie uma mensagem/);
+  assert.match(response.error,/template no servidor/);
+  assert.match(response.error,/Nada foi enviado/);
+  assert.equal(getProductErrorState(new ProductApiError(response.error,status,response.category)),'configuration_required');
+});

@@ -13,7 +13,7 @@ import { prepareTrustedRequest, WiaRequestError } from './_shared/wia-request.ts
 import { geminiTestRuntime, inspectGeminiProvider } from './_shared/wia-gemini.ts';
 import { completeMetaEmbeddedSignup, inspectMetaPhoneBinding, MetaConnectionError, metaRuntimeConfig } from './_shared/meta-connection.ts';
 import {metaConnectionStatus} from './_shared/meta-status.ts';
-import { MetaSendError, sendMetaText, metaServiceWindowOpen } from './_shared/meta-send.ts';
+import { MetaSendError, sendMetaText, sendMetaTemplate, metaSendPlan } from './_shared/meta-send.ts';
 import { COMMERCIAL_PLANS } from './_shared/commercial-catalog.ts';
 import { asaasSandbox } from './_shared/asaas-sandbox.ts';
 import {changeSandboxSubscription} from './_shared/billing-lifecycle.ts';
@@ -728,8 +728,9 @@ Deno.serve(async (req: Request) => {
       const connection=connectionResult.data,controls=controlsResult.data;
       if(!connection||connection.status!=='connected'||!controls)
         return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
-      if(!metaServiceWindowOpen(lastInboundResult.data?.sent_at,now.getTime()))
-        return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
+      const sendPlan=metaSendPlan(lastInboundResult.data?.sent_at,Deno.env,now.getTime());
+      if(sendPlan.mode==='blocked')
+        return response(423,'WHATSAPP_TEMPLATE_REQUIRED',requestId,{reason:'service_window_closed'},origin);
       if(typeof controls.pricing_market!=='string'||!/^[A-Z]{2}$/.test(controls.pricing_market))
         return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
       const {data:cards,error:cardError}=await admin.from('orkto_whatsapp_rate_cards')
@@ -775,8 +776,13 @@ Deno.serve(async (req: Request) => {
       }
       let accepted:{externalMessageId:string;acceptedAt:string};
       try{
-        accepted=await sendMetaText({phoneNumberId:connection.phone_number_id,recipient,
-          content:String(canonical.content),accessToken,graphVersion:config.graphVersion});
+        accepted=sendPlan.mode==='text'
+          ? await sendMetaText({phoneNumberId:connection.phone_number_id,recipient,
+              content:String(canonical.content),accessToken,graphVersion:config.graphVersion})
+          : await sendMetaTemplate({phoneNumberId:connection.phone_number_id,recipient,
+              template:{name:sendPlan.template.name,language:sendPlan.template.language,
+                parameters:sendPlan.template.paramMode==='content'?[String(canonical.content)]:[]},
+              accessToken,graphVersion:config.graphVersion});
       }catch(error){
         const category=error instanceof MetaSendError?error.category:'outcome_unknown';
         await admin.rpc('orkto_mark_channel_send',{p_workspace_id:membership.workspace_id,
