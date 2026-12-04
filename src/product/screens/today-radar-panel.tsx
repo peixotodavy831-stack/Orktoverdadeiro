@@ -42,7 +42,7 @@ interface Props {
 export function radarEvidenceDetails(signal: RadarSignalView): Array<[string, string]> {
   const evidence = signal.evidence;
   const date = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
-    ? `${new Date(value).toLocaleString('pt-BR', { timeZone: 'UTC' })} UTC` : 'Não registrado';
+    ? new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Não registrado';
   if (signal.kind === 'unanswered_proposal') return [
     ['Envio registrado', date(evidence.sent_at)], ['Visualização registrada', date(evidence.viewed_at)],
     ['Espera desde envio', typeof evidence.waiting_hours === 'number' ? `${evidence.waiting_hours} h` : 'Não registrada'],
@@ -80,16 +80,16 @@ export function RadarResults({ snapshot, onOpen, onOpenWia }: { snapshot: RadarS
             </details>
           </div>
           <div className="flex shrink-0 flex-col items-start gap-1 sm:max-w-48">
-            {destination && <button type="button" onClick={() => onOpen(signal)} className="today-text-action min-h-11">{destination.label}<ArrowRight size={14} aria-hidden="true" /></button>}
+            {destination && <button type="button" onClick={() => onOpen(signal)} className="orkto-text-action min-h-11">{destination.label}<ArrowRight size={14} aria-hidden="true" /></button>}
             {recoveryDraft && onOpenWia && <>
-              <button type="button" onClick={() => onOpenWia(recoveryDraft)} className="today-text-action min-h-11 text-left">Preparar com a WIA<ArrowRight size={14} aria-hidden="true" /></button>
+              <button type="button" onClick={() => onOpenWia(recoveryDraft)} className="orkto-text-action min-h-11 text-left">Preparar com a WIA<ArrowRight size={14} aria-hidden="true" /></button>
               <p className="text-xs leading-5 orkto-product-subtle">Abre um rascunho. Você revisa e envia o pedido; nenhum contato é disparado.</p>
             </>}
           </div>
         </li>;
       })}
     </ul>
-    {snapshot.signals.length > 6 && <button type="button" className="today-text-action min-h-11" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Mostrar menos' : `Ver mais · ${snapshot.signals.length - 6} sinais retornados`}</button>}
+    {snapshot.signals.length > 6 && <button type="button" className="orkto-text-action min-h-11" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Mostrar menos' : `Ver mais · ${snapshot.signals.length - 6} sinais retornados`}</button>}
   </>;
 }
 
@@ -116,7 +116,7 @@ export default function TodayRadarPanel({ accessToken, refreshKey, onSelectQuote
     else onOpenDeal(target.id);
   };
   return <section aria-labelledby="today-radar-title" className="today-glass-panel my-5 space-y-3 p-5">
-    <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="today-radar-title" className="today-section-title flex items-center gap-2"><Radar size={18} aria-hidden="true" />Radar comercial</h2><button type="button" className="today-text-action min-h-11" onClick={() => setRetry(value => value + 1)}>Atualizar Radar</button></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="today-radar-title" className="today-section-title flex items-center gap-2"><Radar size={18} aria-hidden="true" />Radar comercial</h2><button type="button" className="orkto-text-action min-h-11 disabled:cursor-not-allowed disabled:opacity-50" disabled={status==='loading'} onClick={() => setRetry(value => value + 1)}>Atualizar Radar</button></div>
     {status === 'loading' && <LoadingState rows={2} label="Consultando sinais do Radar" />}
     {(status === 'error' || status === 'offline') && <ErrorState title="O Radar não carregou" message={feed.message || 'Tente consultar novamente.'} onRetry={() => setRetry(value => value + 1)} />}
     {status === 'permission_denied' && <PermissionState message="O Radar exige sessão e membership ativa neste workspace." />}

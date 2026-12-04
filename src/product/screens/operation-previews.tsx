@@ -43,7 +43,7 @@ export function WiaPlanPreview({ message, accessToken, disabled }: { message: st
     <p className="mt-1 text-xs leading-5 orkto-product-muted">Somente planejamento. Não consulta seus registros, não usa IA e não consome Pulsos.</p>
     {tooLong && <p className="mt-2 text-xs orkto-product-muted">A prévia aceita até 2.000 caracteres. Você pode reduzir o texto para planejá-lo.</p>}
     <div role="status" aria-live="polite">
-      {state === 'error' && <p className="mt-3 text-sm">Prévia indisponível. Confira sua sessão e tente novamente. Nenhuma ação foi executada.</p>}
+      {state === 'error' && <p className="mt-3 text-sm" role="alert" style={{ color: 'var(--orkto-critical)' }}>Prévia indisponível. Confira sua sessão e tente novamente. Nenhuma ação foi executada.</p>}
       {state === 'ready' && plan && <div className="mt-3 space-y-2 text-sm">
         <p className="font-semibold">{plan.tier === 1 ? 'Consulta determinística prevista' : 'Este pedido pode precisar de um modelo de IA'}</p>
         <p className="text-xs leading-5 orkto-product-muted">{plan.tier === 1 ? 'O planejador reconheceu uma consulta de leitura. Os dados só serão consultados quando você enviar o pedido.' : 'A execução ainda verificará modelo, tarifa, saldo e autorizações. Esta prévia não autoriza gasto nem garante execução.'}</p>

@@ -12,7 +12,7 @@ export function ProposalRecoveryRequest({onDraft}:{onDraft:(message:string)=>voi
     <label htmlFor={id} className="block text-sm font-semibold">ID da proposta</label>
     <input id={id} value={quoteId} onChange={event=>{setQuoteId(event.target.value);setInvalid(false);}} aria-invalid={invalid} aria-describedby={invalid?`${id}-error`:undefined} className="orkto-product-control mt-2 min-h-11 w-full rounded-lg border px-3 text-sm" autoComplete="off" spellCheck={false}/>
     {invalid&&<p id={`${id}-error`} role="alert" className="mt-2 text-sm" style={{ color: 'var(--orkto-critical)' }}>Use o ID completo da proposta, no formato UUID.</p>}
-    <button type="button" className="today-text-action mt-2 min-h-11" onClick={()=>{
+    <button type="button" className="orkto-text-action mt-2 min-h-11" onClick={()=>{
       const value=quoteId.trim();if(!UUID.test(value)){setInvalid(true);return;}
       onDraft(`Preparar recuperação da proposta ${value.toLowerCase()}`);
     }}>Colocar pedido no campo da WIA</button>

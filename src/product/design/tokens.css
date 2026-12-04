@@ -121,6 +121,24 @@
   background: var(--orkto-brand-hover);
 }
 
+/* Ação de texto da marca: classe única e neutra (P2-10), para telas fora da família "Hoje". */
+.orkto-text-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--orkto-brand-text);
+}
+
+.orkto-text-action:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 .orkto-product-nav-active {
   color: var(--orkto-brand-text);
   background: color-mix(in srgb, var(--orkto-brand) 10%, var(--orkto-surface-1));

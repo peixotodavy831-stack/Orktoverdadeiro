@@ -36,6 +36,7 @@ import OrktoLogo from './components/OrktoLogo';
 import BrandLoading from './components/BrandLoading';
 import ProfessionField from './components/ProfessionField';
 import { DesktopSidebar } from './product/navigation/desktop-sidebar';
+import { getActiveNavigationId, primaryNavigation, secondaryNavigation } from './product/navigation/navigation-config';
 import { MobileNavigation } from './product/navigation/mobile-navigation';
 
 // Client proposal view (public, no auth)
@@ -177,6 +178,13 @@ export default function App() {
     localStorage.setItem('orkto_dark_mode', String(darkMode));
   }, [darkMode]);
 
+  // T5: a aba do navegador acompanha a tela atual em vez de dizer "Protótipo".
+  useEffect(() => {
+    const items = [...primaryNavigation.flatMap(section => section.items), ...secondaryNavigation];
+    const label = items.find(item => item.id === getActiveNavigationId(currentView))?.label;
+    document.title = label ? `ORKTO · ${label}` : 'ORKTO — Operação comercial com inteligência';
+  }, [currentView]);
+
   // Auth & Profile state
   const [user, setUser] = useState<any>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -263,7 +271,17 @@ export default function App() {
   }, []);
 
   const loadUserProfile = async (uid: string, authUser?: any) => {
-    const { data } = await supabase.from('profiles').select('id, display_name, email, photo_url, created_at, onboarding_completed, company_name, tax_id, company_logo, whatsapp_number, whatsapp_template, payment_info, quote_color, address, profession, brand_name, brand_tone, active_plan, plan_period, is_founder').eq('id', uid).maybeSingle();
+    setProfileLoadError(false);
+    let data: any = null;
+    let queryFailed = false;
+    try {
+      const result = await supabase.from('profiles').select('id, display_name, email, photo_url, created_at, onboarding_completed, company_name, tax_id, company_logo, whatsapp_number, whatsapp_template, payment_info, quote_color, address, profession, brand_name, brand_tone, active_plan, plan_period, is_founder').eq('id', uid).maybeSingle();
+      if (result.error) queryFailed = true; else data = result.data;
+    } catch { queryFailed = true; }
+    if (queryFailed) {
+      if (activeUserIdRef.current === uid) { setProfileLoadError(true); setUserDataLoading(false); }
+      return;
+    }
     if (activeUserIdRef.current !== uid) return;
     if (data) {
       const profile: UserProfile = {
@@ -393,6 +411,7 @@ export default function App() {
         };
 
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [profileLoadError, setProfileLoadError] = useState(false);
   const [userDataLoading, setUserDataLoading] = useState(false);
   const [userDataError, setUserDataError] = useState<string | null>(null);
 
@@ -1297,7 +1316,9 @@ export default function App() {
             {currentView === 'profile' && (
               <motion.div key="profilePage" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}>
                 <Suspense fallback={<PageFallback />}>
-                  <ProfilePage profile={userProfile} account={user} onOpenSettings={() => setCurrentView('settings')}
+                  <ProfilePage profile={userProfile} error={profileLoadError}
+                    onRetry={() => { if (user) void loadUserProfile(user.id, user); }}
+                    account={user} onOpenSettings={() => setCurrentView('settings')}
                     onSignOut={() => { void handleSignOut(); }}
                     onSave={async (displayName, idempotencyKey) => {
                       const result = await requestWorkspaceApi('/api/account/profile', { method: 'PATCH', headers: { 'x-idempotency-key': idempotencyKey }, body: JSON.stringify({ displayName }) });

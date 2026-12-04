@@ -5,6 +5,12 @@ export function TeamInvitations({role, request, onRefresh}: {role: string; reque
   const [open,setOpen]=useState(false),[email,setEmail]=useState(''),[inviteRole,setInviteRole]=useState('member');
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[code,setCode]=useState(''),[received,setReceived]=useState(''),[notice,setNotice]=useState('');
   const canInvite=role==='owner'||role==='admin';
+  const toOperatorMessage=(cause:unknown,fallback:string)=>{
+    const raw=cause instanceof Error?cause.message:'';
+    if(raw&&!/^[\x20-\x7E]+$/.test(raw))return raw;
+    console.error('[convites] causa técnica oculta do operador:',cause);
+    return fallback;
+  };
   const create=async(event:FormEvent)=>{
     event.preventDefault();if(busy)return;setBusy(true);setError('');setNotice('');setCode('');
     try {
@@ -13,16 +19,17 @@ export function TeamInvitations({role, request, onRefresh}: {role: string; reque
       const link=new URL(result.invitePath,window.location.origin),token=link.searchParams.get('token');
       if(link.origin!==window.location.origin||link.pathname!=='/join-workspace'||!token||!/^[-_A-Za-z0-9]{32,200}$/.test(token))throw new Error('O convite retornado não pôde ser confirmado. Confira a lista antes de repetir.');
       setCode(token);setNotice('Convite registrado. Nenhum e-mail foi enviado. Compartilhe o código por um canal de sua escolha.');
-    } catch(cause) {setError(cause instanceof Error?cause.message:'Não foi possível confirmar o convite. Confira a lista antes de repetir.');}
+    } catch(cause) {setError(toOperatorMessage(cause,'Não foi possível confirmar o convite. Confira a lista antes de repetir.'));}
     finally {setBusy(false);}
   };
   const accept=async(event:FormEvent)=>{
     event.preventDefault();if(busy)return;setBusy(true);setError('');setNotice('');
     try {const result=await request('/api/team/invites/accept',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:received.trim()})});if(result?.success!==true)throw new Error('O servidor não confirmou a aceitação.');setReceived('');setNotice('Convite aceito pelo servidor. Lista da equipe atualizada.');onRefresh();}
-    catch(cause){setError(cause instanceof Error?cause.message:'Não foi possível aceitar o convite.');}finally{setBusy(false);}
+    catch(cause){setError(toOperatorMessage(cause,'Não foi possível aceitar o convite. Verifique o código e tente novamente.'));}finally{setBusy(false);}
   };
   const control='min-h-11 w-full rounded-xl border px-3 py-2 orkto-product-control orkto-product-border';
   return <div className="mt-4 space-y-4">
+    {!canInvite&&<h2 className="text-base font-semibold">Convites e acesso</h2>}
     <p className="text-sm leading-6 orkto-product-muted">O convite é para um e-mail e papel específicos. A pessoa entra com a conta Google autorizada e aceita o código em Equipe. Convites não liberam acesso ao piloto nem substituem os limites do plano.</p>
     {canInvite&&<button type="button" disabled={busy} onClick={()=>{setOpen(value=>!value);setCode('');setError('');setNotice('');}} aria-expanded={open} className="min-h-11 rounded-full px-5 text-sm font-semibold orkto-product-control">{open?'Fechar convite':'Convidar pessoa'}</button>}
     {canInvite&&open&&!code&&<form onSubmit={event=>void create(event)} className="max-w-lg space-y-3" aria-label="Convidar pessoa">

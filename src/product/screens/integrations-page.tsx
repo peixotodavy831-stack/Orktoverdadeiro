@@ -28,6 +28,15 @@ async function loadMetaSdk(config:StartConfig):Promise<MetaSdk>{
  host.FB.init({appId:config.appId,cookie:true,xfbml:false,version:config.graphVersion});return host.FB;
 }
 
+function connectFailureMessage(cause:unknown):string{
+ const code=cause instanceof Error?cause.message:'';
+ if(code==='META_SIGNUP_CANCELLED')return 'O login na Meta foi cancelado antes de concluir. Nada foi conectado; clique em Conectar para recomeçar.';
+ if(code==='META_SIGNUP_TIMEOUT')return 'O login na Meta não respondeu dentro do limite e foi interrompido. Clique em Conectar para tentar novamente.';
+ if(code==='META_SDK_UNAVAILABLE')return 'O carregamento do login da Meta falhou. Confira sua conexão com a internet e clique em Conectar para tentar novamente.';
+ if(code==='META_SESSION_INCOMPLETE')return 'A Meta concluiu o cadastro, mas ainda não devolveu a conta para a ORKTO. Clique em Atualizar para conferir o estado antes de tentar de novo.';
+ return 'Não foi possível confirmar a conexão. Atualize o estado antes de tentar novamente; a Meta pode ter concluído parte do processo.';
+}
+
 async function embeddedSignup(config:StartConfig,preparedSdk?:MetaSdk){
  const sdk=preparedSdk||await loadMetaSdk(config);let session:{businessId:string|null;wabaId:string;phoneNumberId:string}|null=null;
  const receive=(event:MessageEvent)=>{
@@ -57,7 +66,7 @@ export default function IntegrationsPage({request,onNavigate}:{request:ApiReques
  const[data,setData]=useState<Status|null>(null);const[loading,setLoading]=useState(true);const[error,setError]=useState(false);const[revision,setRevision]=useState(0);
  const[working,setWorking]=useState(false);const[actionError,setActionError]=useState('');
  const[prepared,setPrepared]=useState<{config:StartConfig;sdk:MetaSdk}|null>(null);
- useEffect(()=>{let alive=true;setLoading(true);setError(false);request('/api/integrations/status').then(value=>{const result=value as {data:Status};if(!result.data?.wia||!result.data.whatsapp||!result.data.billing)throw new Error('INVALID_RESPONSE');if(alive)setData(result.data);}).catch(()=>{if(alive)setError(true);}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;};},[request,revision]);
+ useEffect(()=>{let alive=true;setLoading(true);setError(false);setActionError('');request('/api/integrations/status').then(value=>{const result=value as {data:Status};if(!result.data?.wia||!result.data.whatsapp||!result.data.billing)throw new Error('INVALID_RESPONSE');if(alive)setData(result.data);}).catch(()=>{if(alive)setError(true);}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;};},[request,revision]);
  const connect=async()=>{setWorking(true);setActionError('');try{
   if(!prepared){
    const start=await request('/api/integrations/whatsapp/start',{method:'POST',headers:{'x-idempotency-key':crypto.randomUUID()},body:'{}'}) as {data:StartConfig};
@@ -67,7 +76,7 @@ export default function IntegrationsPage({request,onNavigate}:{request:ApiReques
   await request('/api/integrations/whatsapp/complete',{method:'POST',headers:{'content-type':'application/json','x-idempotency-key':crypto.randomUUID()},body:JSON.stringify(completed)});
   setRevision(value=>value+1);
   setPrepared(null);
- }catch{setActionError('Não foi possível confirmar a conexão. Atualize o estado antes de tentar novamente; a Meta pode ter concluído parte do processo.')}finally{setWorking(false)}};
+ }catch(cause){setActionError(connectFailureMessage(cause))}finally{setWorking(false)}};
  const disconnect=async()=>{setWorking(true);setActionError('');try{
   await request('/api/integrations/whatsapp/disconnect',{method:'POST',headers:{'content-type':'application/json','x-idempotency-key':crypto.randomUUID()},body:JSON.stringify({confirm:true})});
   setPrepared(null);setRevision(value=>value+1);
@@ -81,11 +90,11 @@ export default function IntegrationsPage({request,onNavigate}:{request:ApiReques
   await request('/api/integrations/whatsapp/mode',{method:'PATCH',headers:{'content-type':'application/json','x-idempotency-key':crypto.randomUUID()},body:JSON.stringify({mode,humanTakeover})});setRevision(value=>value+1);
  }catch{setActionError('Não foi possível confirmar o modo de atendimento.')}finally{setWorking(false)}};
  const action='mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold';const whatsapp=data?.whatsapp;
- return <div className="orkto-product mx-auto max-w-[1100px] space-y-6 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:py-8"><PageHeader title="Integrações" description="Conecte serviços oficiais e mantenha o controle humano da operação." actions={<button type="button" disabled={loading||working} onClick={()=>setRevision(value=>value+1)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm orkto-product-control"><RefreshCw size={16} aria-hidden="true" />Atualizar</button>} />
+ return <div className="orkto-product mx-auto max-w-[1100px] space-y-6 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:py-8"><PageHeader title="Integrações" description="Conecte serviços oficiais e mantenha o controle humano da operação." actions={<button type="button" disabled={loading||working} onClick={()=>setRevision(value=>value+1)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm orkto-product-control disabled:cursor-not-allowed disabled:opacity-50"><RefreshCw size={16} aria-hidden="true" />Atualizar</button>} />
  {loading?<LoadingState rows={3} label="Consultando integrações" />:error?<ErrorState message="Não foi possível consultar os serviços. Confira sua sessão e tente novamente." onRetry={()=>setRevision(value=>value+1)} />:data&&<div className="grid gap-5 lg:grid-cols-2">
  <WhatsAppConnectionPanel snapshot={data.whatsapp} canManage={data.canManage} busy={working} error={actionError} continueInMeta={prepared!==null} onDisconnect={()=>void disconnect()} onConnect={()=>void connect()} onVerify={()=>void verify()} onMode={(mode,takeover)=>void setMode(mode,takeover)} />
- <section className="rounded-2xl border p-6 orkto-product-border orkto-product-surface"><BrainCircuit size={24} className="mb-5" aria-hidden="true" /><h2 className="mb-3 text-lg font-semibold">Inteligência da WIA</h2><StatusBadge tone={data.wia.state==='configuration_required'?'attention':'info'}>{data.wia.state==='configuration_required'?'IA conversacional não configurada':'Configurada · validação pendente'}</StatusBadge><p className="mt-4 text-sm leading-7 orkto-product-muted">Consultas determinísticas seguem as ferramentas autorizadas. Gemini é provisório para testes conversacionais; cada rascunho exige revisão humana antes de qualquer ação externa.</p><p className="mt-3 text-xs orkto-product-muted">Provedor selecionado: {data.wia.provider} · {data.wia.model}</p><button type="button" onClick={()=>onNavigate('wia')} className={action} style={{color:'var(--orkto-brand-text)'}}>Abrir WIA <ArrowRight size={16} aria-hidden="true" /></button></section>
- <section className="rounded-2xl border p-6 orkto-product-border orkto-product-surface lg:col-span-2"><CreditCard size={24} className="mb-5" aria-hidden="true" /><h2 className="mb-3 text-lg font-semibold">Planos e pagamentos</h2><StatusBadge tone="attention">Checkout indisponível</StatusBadge><p className="mt-4 max-w-2xl text-sm leading-7 orkto-product-muted">Você pode consultar o plano e o uso da empresa. A contratação exige condições comerciais aprovadas e um provedor de pagamento configurado e validado. Nenhuma cobrança é criada nesta tela.</p><div className="mt-4 flex items-center gap-2 text-xs orkto-product-muted"><ShieldCheck size={15}/>Nenhuma cobrança ou mensagem real é criada durante a configuração.</div><button type="button" onClick={()=>onNavigate('billing')} className={action} style={{color:'var(--orkto-brand-text)'}}>Consultar meu plano <ArrowRight size={16} aria-hidden="true" /></button></section>
+ <section className="rounded-2xl border p-6 orkto-product-border orkto-product-surface"><BrainCircuit size={24} className="mb-5" aria-hidden="true" /><h2 className="mb-3 text-lg font-semibold">Inteligência da WIA</h2><StatusBadge tone={data.wia.state==='configuration_required'?'attention':'info'}>{data.wia.state==='configuration_required'?'IA conversacional não configurada':'Configurada · validação pendente'}</StatusBadge><p className="mt-4 text-sm leading-7 orkto-product-muted">Consultas determinísticas seguem as ferramentas autorizadas. Gemini é provisório para testes conversacionais; cada rascunho exige revisão humana antes de qualquer ação externa.</p><p className="mt-3 text-xs orkto-product-muted">Provedor selecionado: {data.wia.provider} · {data.wia.model}</p><button type="button" onClick={()=>onNavigate('wia')} className={`${action} orkto-text-action`}>Abrir WIA <ArrowRight size={16} aria-hidden="true" /></button></section>
+ <section className="rounded-2xl border p-6 orkto-product-border orkto-product-surface lg:col-span-2"><CreditCard size={24} className="mb-5" aria-hidden="true" /><h2 className="mb-3 text-lg font-semibold">Planos e pagamentos</h2><StatusBadge tone="attention">Checkout indisponível</StatusBadge><p className="mt-4 max-w-2xl text-sm leading-7 orkto-product-muted">Você pode consultar o plano e o uso da empresa. A contratação exige condições comerciais aprovadas e um provedor de pagamento configurado e validado. Nenhuma cobrança é criada nesta tela.</p><div className="mt-4 flex items-center gap-2 text-xs orkto-product-muted"><ShieldCheck size={15} aria-hidden="true"/>Nenhuma cobrança ou mensagem real é criada durante a configuração.</div><button type="button" onClick={()=>onNavigate('billing')} className={`${action} orkto-text-action`}>Consultar meu plano <ArrowRight size={16} aria-hidden="true" /></button></section>
  </div>}
  </div>;
 }
