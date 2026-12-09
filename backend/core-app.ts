@@ -16,7 +16,7 @@ import { safeEqualSecret } from './lib/secrets.js';
 import { PLAN_PRICES, billingReference, isUuid, parseBillingReference, planFromSubscriptionValue } from './lib/billing.js';
 import { maskEmail, maskPhone } from './lib/mask.js';
 import { buildSentryOptions, scrubSentryEvent } from './lib/sentry-config.js';
-import { decideWithWia } from './wiaos/wia-service.js';
+import { decideWithWia, WiaUnavailableError } from './wiaos/wia-service.js';
 import { createT0ToolRegistry, SupabaseT0DataSource } from './wiaos/t0-tools.js';
 import {
   createOwnerTenantContext,
@@ -258,23 +258,39 @@ app.post('/api/wia/decide', authenticate, async (req, res) => {
     if (supabase) {
       const auditRows = [{
           user_id: userId, event_type: 'wia.decision.proposed', actor_type: 'bot', actor_id: 'wia', trace_id: traceId,
-          event_data: { action: result.decision.action, reason_code: result.decision.reasonCode, requires_approval: result.decision.requiresApproval, mode: result.mode, path: result.path },
+          event_data: { action: result.decision.action, reason_code: result.decision.reasonCode, requires_approval: result.decision.requiresApproval, mode: result.mode, path: result.path, fallback_reason: result.fallbackReason ?? null },
         }, ...result.toolExecutions.map(execution => ({
           user_id: userId, event_type: 'wia.tool.executed', actor_type: 'bot', actor_id: 'wia', trace_id: traceId,
           event_data: { tool: execution.toolName, status: execution.status, duration_ms: execution.durationMs, source_ids: execution.sourceIds, error: execution.error },
         }))];
-      const writes: Array<PromiseLike<unknown>> = [supabase.from('orkto_audit_log').insert(auditRows)];
-      if (result.path === 'model') writes.push(supabase.from('orkto_model_usage').insert({
+      const writes: Array<{ label: string; run: PromiseLike<{ error?: { message?: string } | null }> }> = [
+        { label: 'orkto_audit_log', run: supabase.from('orkto_audit_log').insert(auditRows) },
+      ];
+      if (result.path === 'model') writes.push({ label: 'orkto_model_usage', run: supabase.from('orkto_model_usage').insert({
           user_id: userId, trace_id: traceId, provider: result.usage.provider, model: result.usage.model,
           prompt_tokens: result.usage.promptTokens, completion_tokens: result.usage.completionTokens,
           total_tokens: result.usage.totalTokens, latency_ms: result.usage.latencyMs, mode: result.mode,
-        }));
-      await Promise.allSettled(writes);
+        }) });
+      // W-05: supabase-js returns failures in `error` instead of throwing, so inspect every result.
+      const settled = await Promise.allSettled(writes.map(write => write.run));
+      settled.forEach((outcome, index) => {
+        const failure = outcome.status === 'rejected' ? outcome.reason : outcome.value?.error;
+        if (!failure) return;
+        const detail = failure instanceof Error ? failure.message : failure?.message || String(failure);
+        console.error(`[WiaOS] falha ao gravar ${writes[index].label} (trace ${traceId}):`, detail);
+        Sentry.captureException(new Error(`WIA write failed: ${writes[index].label}: ${detail}`));
+      });
     }
 
     return res.json({ success: true, traceId, ...result });
   } catch (error) {
     console.error('[WiaOS] falha ao decidir:', error instanceof Error ? error.message : 'erro desconhecido');
+    if (error instanceof WiaUnavailableError) {
+      return res.status(503).json({
+        error: 'A WIA está indisponível: o provedor de IA não está configurado ou não respondeu. Nenhuma ação foi executada.',
+        code: error.code, reason: error.reason, traceId,
+      });
+    }
     return res.status(503).json({ error: 'A WIA não conseguiu preparar uma resposta agora. Nenhuma ação foi executada.', traceId });
   }
 });

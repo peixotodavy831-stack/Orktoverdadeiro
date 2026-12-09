@@ -157,7 +157,18 @@ export class GeminiModelProvider implements ModelProvider {
   }
 }
 
-export function getModelProvider(env: NodeJS.ProcessEnv = process.env): ModelProvider {
+export type ModelProviderResolution = {
+  provider: ModelProvider;
+  /** Provider the configuration asked for ("auto" resolves to gemini, deepseek or mock). */
+  requested: string;
+  /**
+   * Present when the mock is used only because the requested provider cannot be built
+   * (no key). An explicit WIA_MODEL_PROVIDER=mock is deliberate and carries no reason.
+   */
+  fallbackReason?: string;
+};
+
+export function resolveModelProvider(env: NodeJS.ProcessEnv = process.env): ModelProviderResolution {
   const requested = env.WIA_MODEL_PROVIDER?.trim().toLowerCase();
   const geminiKey = env.GEMINI_API_KEY?.trim();
   const deepSeekKey = env.DEEPSEEK_API_KEY?.trim();
@@ -166,12 +177,21 @@ export function getModelProvider(env: NodeJS.ProcessEnv = process.env): ModelPro
     : geminiKey ? 'gemini' : deepSeekKey ? 'deepseek' : 'mock';
 
   if (selected === 'gemini' && geminiKey) {
-    return new GeminiModelProvider(geminiKey, env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash');
+    return { provider: new GeminiModelProvider(geminiKey, env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash'), requested: selected };
   }
   if (selected === 'deepseek' && deepSeekKey) {
-    return new DeepSeekModelProvider(deepSeekKey, env.DEEPSEEK_MODEL?.trim() || 'deepseek-flash');
+    return { provider: new DeepSeekModelProvider(deepSeekKey, env.DEEPSEEK_MODEL?.trim() || 'deepseek-flash'), requested: selected };
   }
-  return new MockModelProvider();
+  if (requested === 'mock') return { provider: new MockModelProvider(), requested: 'mock' };
+  return {
+    provider: new MockModelProvider(),
+    requested: selected,
+    fallbackReason: requested && requested !== 'auto' ? `provider_not_configured:${selected}` : 'no_provider_configured',
+  };
+}
+
+export function getModelProvider(env: NodeJS.ProcessEnv = process.env): ModelProvider {
+  return resolveModelProvider(env).provider;
 }
 
 export function enforceServerGuardrails(message: string, result: ModelDecisionResult, allowedSourceIds: string[]): ModelDecisionResult {
