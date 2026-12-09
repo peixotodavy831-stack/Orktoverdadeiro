@@ -339,6 +339,43 @@ export default function App() {
     setTimeout(() => setToast(null), 4000);
   };
 
+  // F-04: exclusão/atualização de orçamento só mexem no estado depois de response.ok.
+  // Em erro, o estado não é alterado (nada a reverter) e o usuário recebe aviso.
+  const authedJsonHeaders = async (): Promise<Record<string, string>> => {
+    const token = (await supabase.auth.getSession()).data.session?.access_token;
+    return { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  };
+
+  const deleteQuoteRemote = async (quoteId: string): Promise<boolean> => {
+    try {
+      const response = await fetch('/api/quotes/' + encodeURIComponent(quoteId), { method: 'DELETE', headers: await authedJsonHeaders() });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      setQuotes(prev => prev.filter(q => q.id !== quoteId));
+      return true;
+    } catch (err) {
+      console.error('[ORKTO] delete quote failed:', err);
+      showToast('Não foi possível excluir o orçamento. Nada foi alterado; tente novamente.', 'error');
+      return false;
+    }
+  };
+
+  const updateQuoteRemote = async (updatedQuote: Quote): Promise<boolean> => {
+    try {
+      const response = await fetch('/api/quotes/' + encodeURIComponent(updatedQuote.id), {
+        method: 'PUT',
+        headers: await authedJsonHeaders(),
+        body: JSON.stringify(updatedQuote),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      setQuotes(prev => prev.map(item => item.id === updatedQuote.id ? updatedQuote : item));
+      return true;
+    } catch (err) {
+      console.error('[ORKTO] update quote failed:', err);
+      showToast('Não foi possível salvar a alteração do orçamento. Tente novamente.', 'error');
+      return false;
+    }
+  };
+
   // Sidebar controls
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -1638,11 +1675,7 @@ export default function App() {
                     setEditQuoteSource(quote);
                     setCurrentView('create_quote');
                   }}
-                   onDeleteQuote={async (quoteId) => {
-                     setQuotes(quotes.filter(q => q.id !== quoteId));
-                     const token = (await supabase.auth.getSession()).data.session?.access_token;
-                     await fetch('/api/quotes/' + quoteId, { method: 'DELETE', headers: { ...(token ? { 'Authorization': `Bearer ${token}` } : {}) } });
-                   }}
+                   onDeleteQuote={async (quoteId) => { await deleteQuoteRemote(quoteId); }}
                 />
                 </Suspense>
               </motion.div>
@@ -1728,17 +1761,13 @@ export default function App() {
                         setEditQuoteSource(null);
                         setCurrentView('create_quote');
                       }}
-                       onQuoteUpdated={async (updatedQuote) => {
-                         setQuotes(quotes.map(item => item.id === updatedQuote.id ? updatedQuote : item));
-                         const token = (await supabase.auth.getSession()).data.session?.access_token;
-                         await fetch('/api/quotes/' + updatedQuote.id, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) }, body: JSON.stringify(updatedQuote) });
-                       }}
+                       onQuoteUpdated={async (updatedQuote) => { await updateQuoteRemote(updatedQuote); }}
                        onQuoteDeleted={async (deletedId) => {
-                         setQuotes(quotes.filter(item => item.id !== deletedId));
-                         setSelectedQuoteId(null);
-                         setCurrentView('dashboard');
-                         const token = (await supabase.auth.getSession()).data.session?.access_token;
-                         await fetch('/api/quotes/' + deletedId, { method: 'DELETE', headers: { ...(token ? { 'Authorization': `Bearer ${token}` } : {}) } });
+                         const deleted = await deleteQuoteRemote(deletedId);
+                         if (deleted) {
+                           setSelectedQuoteId(null);
+                           setCurrentView('dashboard');
+                         }
                        }}
                     />
                   );

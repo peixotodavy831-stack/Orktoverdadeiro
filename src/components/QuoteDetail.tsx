@@ -29,8 +29,8 @@ interface QuoteDetailProps {
   onBack: () => void;
   onEdit: (quote: Quote) => void;
   onDuplicate: (quote: Quote) => void;
-  onQuoteUpdated: (updatedQuote: Quote) => void;
-  onQuoteDeleted: (quoteId: string) => void;
+  onQuoteUpdated: (updatedQuote: Quote) => void | Promise<void>;
+  onQuoteDeleted: (quoteId: string) => void | Promise<void>;
 }
 
 export default function QuoteDetail({
@@ -121,7 +121,7 @@ export default function QuoteDetail({
       if (newStatus === 'approved') updates.approvedAt = Timestamp.now();
       if (newStatus === 'rejected') updates.rejectedAt = Timestamp.now();
       
-      onQuoteUpdated({ ...quote, ...updates });
+      await onQuoteUpdated({ ...quote, ...updates });
     } catch (err) {
       console.error("Error updating quote status:", err);
     } finally {
@@ -133,7 +133,7 @@ export default function QuoteDetail({
     if (!window.confirm('Tem certeza que quer remover este orçamento permanentemente? Esta ação não pode ser desfeita.')) return;
     setIsDeleting(true);
     try {
-      onQuoteDeleted(quote.id);
+      await onQuoteDeleted(quote.id);
     } catch (err) {
       console.error("Error deleting quote:", err);
     } finally {
