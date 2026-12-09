@@ -26,3 +26,28 @@ test('production serves app assets but never server source/maps, including encod
     await rm(directory, { recursive: true });
   }
 });
+
+test('production static responses carry security headers and private links are noindex (S-13)', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'orkto-static-headers-'));
+  await writeFile(path.join(directory, 'index.html'), 'index');
+  const app = express();
+  mountProductionAssets(app, directory);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>(resolve => server.once('listening', resolve));
+  const { port } = server.address() as { port: number };
+  try {
+    const home = await fetch(`http://127.0.0.1:${port}/`);
+    assert.equal(home.headers.get('x-frame-options'), 'DENY');
+    assert.equal(home.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(home.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
+    assert.equal(home.headers.get('x-robots-tag'), null);
+    for (const url of ['/p/abcd1234', '/proposta-viva/' + 'a'.repeat(32), '/orkto-wrapped/' + 'b'.repeat(32)]) {
+      const response = await fetch(`http://127.0.0.1:${port}${url}`);
+      assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow, noarchive', url);
+      assert.equal(response.headers.get('referrer-policy'), 'no-referrer', url);
+    }
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    await rm(directory, { recursive: true });
+  }
+});
