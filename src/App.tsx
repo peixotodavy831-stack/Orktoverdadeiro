@@ -1,4 +1,5 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import { Timestamp } from './types';
 import {
   Zap,
@@ -137,34 +138,42 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [accessToken, setAccessToken] = useState<string | null>(null);
 
-  // Listen for Supabase auth state changes on mount
+  // Listen for Supabase auth state changes on mount.
+  // F-03: os dados do usuário só são carregados quando o user.id muda. Eventos como
+  // TOKEN_REFRESHED, retorno de foco da aba e o INITIAL_SESSION duplicado do boot
+  // apenas atualizam o token, sem refazer todo o loadUserData.
+  const loadedUserIdRef = useRef<string | null>(null);
   useEffect(() => {
-    supabase.auth.getSession()
-      .then(({ data: { session } }) => {
-        if (session?.user) {
-          const u = session.user;
-          setUser({ uid: u.id, displayName: u.user_metadata?.full_name || u.email?.split('@')[0] || 'Usuário', email: u.email, photoURL: u.user_metadata?.avatar_url || null });
-          setAccessToken(session.access_token);
-          setCurrentView(current => current === 'landing' || current === 'auth' ? 'dashboard' : current);
-          loadUserProfile(u.id, u);
-        }
-      })
-      .catch(err => console.error('[ORKTO] getSession error:', err))
-      .finally(() => setAuthLoading(false));
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const applySession = (session: Session | null) => {
       if (session?.user) {
         const u = session.user;
-        setUser({ uid: u.id, displayName: u.user_metadata?.full_name || u.email?.split('@')[0] || 'Usuário', email: u.email, photoURL: u.user_metadata?.avatar_url || null });
         setAccessToken(session.access_token);
+        setUser((prev: any) => prev?.uid === u.id
+          ? prev
+          : { uid: u.id, displayName: u.user_metadata?.full_name || u.email?.split('@')[0] || 'Usuário', email: u.email, photoURL: u.user_metadata?.avatar_url || null });
         setCurrentView(current => current === 'landing' || current === 'auth' ? 'dashboard' : current);
-        loadUserProfile(u.id, u);
+        if (loadedUserIdRef.current !== u.id) {
+          loadedUserIdRef.current = u.id;
+          loadUserProfile(u.id, u);
+        }
       } else {
+        loadedUserIdRef.current = null;
         setUser(null);
         setUserProfile(null);
         setAccessToken(null);
+        setQuotes([]);
+        setClients([]);
+        setServices([]);
+        setSelectedConversationId(null);
       }
-    });
+    };
+
+    supabase.auth.getSession()
+      .then(({ data: { session } }) => { if (session?.user) applySession(session); })
+      .catch(err => console.error('[ORKTO] getSession error:', err))
+      .finally(() => setAuthLoading(false));
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => applySession(session));
 
     return () => subscription.unsubscribe();
   }, []);
@@ -194,8 +203,6 @@ export default function App() {
         planPeriod: data.plan_period || 'monthly',
       };
       setUserProfile(profile);
-      const safeProfile = { ...profile };
-      localStorage.setItem('orkto_profile', JSON.stringify(safeProfile));
       loadUserData(uid);
     } else {
       const defaultProfile: UserProfile = {
@@ -310,17 +317,11 @@ export default function App() {
   const [clients, setClients] = useState<SavedClient[]>([]);
   const [services, setServices] = useState<SavedService[]>([]);
 
+  // F-05: o perfil (CNPJ/CPF, telefone, endereço, PIX) não é mais persistido em localStorage.
+  // Remove cópias legadas deixadas por versões anteriores.
   useEffect(() => {
-    if (userProfile) {
-      const safeProfile = { ...userProfile };
-      // Remove dados legados caso uma versão anterior os tenha deixado em memória.
-      delete (safeProfile as Record<string, unknown>).asaasCustomerId;
-      delete (safeProfile as Record<string, unknown>).asaasApiKey;
-      localStorage.setItem('orkto_profile', JSON.stringify(safeProfile));
-    } else {
-      localStorage.removeItem('orkto_profile');
-    }
-  }, [userProfile]);
+    try { localStorage.removeItem('orkto_profile'); } catch { /* storage indisponível */ }
+  }, []);
 
   // Conversation/Inbox tracking state
   const [conversations, setConversations] = useState<import('./types').Conversation[]>([]);
