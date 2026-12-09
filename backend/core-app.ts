@@ -8,7 +8,8 @@ import cors from "cors";
 import helmet from "helmet";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import crypto from "crypto";
-import { resolveDemoLogin } from './lib/runtime-env.js';
+import { isProductionLike, resolveDemoLogin } from './lib/runtime-env.js';
+import { normalizePhone, phoneLookupVariants } from './lib/phone.js';
 import { createDailyQuota } from './lib/daily-quota.js';
 import { buildAllowedOrigins, isOriginAllowed } from './lib/cors.js';
 import { safeEqualSecret } from './lib/secrets.js';
@@ -49,7 +50,10 @@ function getResend(): Resend | null {
 const app = express();
 
 app.get("/api/health", (_req, res) => {
-  res.status(200).json({ status: "ok", service: "orkto" });
+  // `status` stays "ok" (smoke tests and uptime probes depend on it); `checks`/`degraded` expose
+  // missing configuration instead of hiding it (C-10).
+  const checks = { database: Boolean(supabase), auth: Boolean(supabaseClient), email: Boolean(process.env.RESEND_API_KEY?.trim()) };
+  res.status(200).json({ status: "ok", service: "orkto", degraded: !checks.database || !checks.auth, checks });
 });
 
 app.get("/api/hermes/health", (_req, res) => {
@@ -1430,8 +1434,40 @@ function suggestResponse(content: string): string {
   return 'Recebi sua mensagem! 👍 Vou analisar e retorno o mais rápido possível.';
 }
 
+// C-10: the in-memory stores above exist for local development only. In a production-like runtime a
+// missing database is a 503 (never a 200 that silently keeps data in a process that will not survive).
+function conversationStoreAvailable(res: express.Response): boolean {
+  if (supabase || !isProductionLike(process.env)) return true;
+  res.status(503).json({ error: 'Serviço de dados indisponível. Tente novamente em instantes.', code: 'service_unavailable' });
+  return false;
+}
+
+// C-09: every state transition of the conversational cycle leaves a row in orkto_audit_log.
+// The result is checked: a failed audit write is logged loudly (and reported to Sentry) but does
+// not undo a transition that already happened.
+async function writeAudit(row: {
+  user_id: string; conversation_id?: string | null; approval_task_id?: string | null; event_type: string;
+  actor_type: 'human' | 'bot' | 'system'; actor_id?: string | null; trace_id?: string | null; event_data?: Record<string, unknown>;
+}): Promise<boolean> {
+  if (!supabase) return false;
+  try {
+    const { error } = await supabase.from('orkto_audit_log').insert({ event_data: {}, ...row });
+    if (!error) return true;
+    console.error(`[AUDIT] falha ao gravar ${row.event_type}:`, error.message);
+    Sentry.captureException(new Error(`audit write failed: ${row.event_type}: ${error.message}`));
+  } catch (error) {
+    console.error(`[AUDIT] falha ao gravar ${row.event_type}:`, error);
+    Sentry.captureException(error);
+  }
+  return false;
+}
+
+const decisionBodySchema = z.object({ reason: z.string().trim().max(500).optional() }).passthrough();
+const sendMessageSchema = z.object({ content: z.string().trim().min(1).max(4000) });
+
 // GET /api/conversations
 app.get("/api/conversations", authenticate, async (req, res) => {
+  if (!conversationStoreAvailable(res)) return;
   try {
     const userId = requireTenantContext(req).tenantId;
     let conversations: any[] = [];
@@ -1453,11 +1489,12 @@ app.get("/api/conversations", authenticate, async (req, res) => {
     const enriched = await Promise.all(conversations.map(async (conv) => {
       let messages: any[] = [];
       if (supabase) {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('orkto_messages')
           .select('*')
           .eq('conversation_id', conv.id)
           .order('sent_at', { ascending: true });
+        if (error) throw error;
         messages = data || [];
       } else {
         messages = messagesMem
@@ -1493,9 +1530,11 @@ app.get("/api/conversations", authenticate, async (req, res) => {
 
 // GET /api/conversations/:id
 app.get("/api/conversations/:conversationId", authenticate, async (req, res) => {
+  if (!conversationStoreAvailable(res)) return;
   try {
     const userId = requireTenantContext(req).tenantId;
     const { conversationId } = req.params;
+    if (!isUuid(conversationId)) return res.status(404).json({ error: 'Conversa não encontrada' });
 
     let conversation: any = null;
     if (supabase) {
@@ -1517,11 +1556,12 @@ app.get("/api/conversations/:conversationId", authenticate, async (req, res) => 
 
     let messages: any[] = [];
     if (supabase) {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('orkto_messages')
         .select('*')
         .eq('conversation_id', conversationId)
         .order('sent_at', { ascending: true });
+      if (error) throw error;
       messages = data || [];
     } else {
       messages = messagesMem
@@ -1531,11 +1571,12 @@ app.get("/api/conversations/:conversationId", authenticate, async (req, res) => 
 
     let approvalTasks: any[] = [];
     if (supabase) {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('orkto_approval_tasks')
         .select('*')
         .eq('conversation_id', conversationId)
         .order('created_at', { ascending: true });
+      if (error) throw error;
       approvalTasks = data || [];
     } else {
       approvalTasks = approvalTasksMem.filter(t => t.conversation_id === conversationId);
@@ -1550,6 +1591,7 @@ app.get("/api/conversations/:conversationId", authenticate, async (req, res) => 
 
 // GET /api/approval-tasks
 app.get("/api/approval-tasks", authenticate, async (req, res) => {
+  if (!conversationStoreAvailable(res)) return;
   try {
     const userId = requireTenantContext(req).tenantId;
     let tasks: any[] = [];
@@ -1576,6 +1618,20 @@ app.get("/api/approval-tasks", authenticate, async (req, res) => {
   }
 });
 
+// C-03: strict body schema for the WhatsApp webhook. The phone must be a string (a JSON number is
+// rejected), and the provider's event id (event_id | id | message_id) is used for deduplication.
+const webhookBodySchema = z.object({
+  sender_number: z.string().max(40).optional(),
+  from: z.string().max(40).optional(),
+  content: z.string().optional(),
+  text: z.string().optional(),
+  message: z.string().optional(),
+  contact_name: z.string().nullish(),
+  event_id: z.union([z.string(), z.number()]).optional(),
+  id: z.union([z.string(), z.number()]).optional(),
+  message_id: z.union([z.string(), z.number()]).optional(),
+}).passthrough();
+
 // POST /api/whatsapp/webhook - Simulated WhatsApp webhook
 app.post("/api/whatsapp/webhook", async (req, res) => {
   try {
@@ -1591,34 +1647,48 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
     if (!tenantContext) {
       return res.status(503).json({ error: 'Webhook sem tenant configurado. Defina WHATSAPP_TENANT_ID.' });
     }
+    if (!conversationStoreAvailable(res)) return;
 
-    const body = req.body;
+    const parsedBody = webhookBodySchema.safeParse(req.body);
+    if (!parsedBody.success) return res.status(400).json({ error: 'Corpo do webhook inválido.' });
+    const body = parsedBody.data;
     const userId = tenantContext.tenantId;
-    const senderNumber = body.sender_number || body.from || '';
-    const content = body.content || body.text || body.message || '';
 
+    const senderNumber = normalizePhone(body.sender_number?.trim() || body.from?.trim() || '');
     if (!senderNumber) {
       return res.status(400).json({ error: "Número de remetente inválido" });
     }
+    const content = [body.content, body.text, body.message].find(value => typeof value === 'string' && value.trim())?.trim() || '';
+    if (!content || content.length > 4000) {
+      return res.status(400).json({ error: 'Conteúdo da mensagem inválido (1 a 4000 caracteres).' });
+    }
+    // C-12: never cut characters off the number; prefer the provider's name, else the full number.
+    const contactName = (typeof body.contact_name === 'string' ? body.contact_name.trim().slice(0, 120) : '') || senderNumber;
+    const rawEventId = body.event_id ?? body.id ?? body.message_id;
+    const externalEventId = rawEventId === undefined || rawEventId === null ? '' : String(rawEventId).trim().slice(0, 200);
 
     // Find or create conversation
     let conversation: any = null;
     if (supabase) {
-      const { data, error } = await supabase
-        .from('orkto_conversations')
-        .select('*')
-        .eq('contact_phone', senderNumber)
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (error) throw error;
-      conversation = data;
+      const findConversation = async () => {
+        const { data, error } = await supabase
+          .from('orkto_conversations')
+          .select('*')
+          .eq('user_id', userId)
+          .in('contact_phone', phoneLookupVariants(senderNumber))
+          .order('created_at', { ascending: true })
+          .limit(1);
+        if (error) throw error;
+        return data?.[0] || null;
+      };
+      conversation = await findConversation();
 
       if (!conversation) {
         const { data: newConv, error: newErr } = await supabase
           .from('orkto_conversations')
           .insert({
             user_id: userId,
-            contact_name: body.contact_name || senderNumber.slice(1) || 'Contato',
+            contact_name: contactName,
             contact_phone: senderNumber,
             status: 'active',
             source_channel: 'whatsapp',
@@ -1626,16 +1696,21 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
           })
           .select()
           .single();
-        if (newErr) throw newErr;
-        conversation = newConv;
+        if (newErr?.code === '23505') {
+          conversation = await findConversation(); // lost a creation race: use the winner's row
+        } else {
+          if (newErr) throw newErr;
+          conversation = newConv;
+        }
+        if (!conversation) throw new Error('Conversa não pôde ser criada.');
       }
     } else {
-      conversation = conversationsMem.find(c => c.contact_phone === senderNumber && (!userId || c.user_id === userId));
+      conversation = conversationsMem.find(c => phoneLookupVariants(senderNumber).includes(c.contact_phone) && (!userId || c.user_id === userId));
       if (!conversation) {
         conversation = {
           id: crypto.randomUUID(),
           user_id: userId,
-          contact_name: body.contact_name || senderNumber.slice(1) || 'Contato',
+          contact_name: contactName,
           contact_phone: senderNumber,
           status: 'active',
           source_channel: 'whatsapp',
@@ -1653,19 +1728,29 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
 
     // Create incoming message
     const messageId = crypto.randomUUID();
+    const receivedAt = new Date().toISOString();
     const message: any = {
       id: messageId,
       conversation_id: conversation.id,
       sender_role: 'contact',
       content: content,
       message_type: 'text',
-      sent_at: new Date().toISOString(),
+      sent_at: receivedAt,
       direction: 'incoming',
+      ...(externalEventId ? { external_event_id: externalEventId } : {}),
     };
 
     if (supabase) {
-      await supabase.from('orkto_messages').insert(message).select().single();
+      const { error: messageError } = await supabase.from('orkto_messages').insert(message);
+      if (messageError?.code === '23505') {
+        // Same provider event delivered again: acknowledge without creating another message or task.
+        return res.json({ received: true, duplicate: true, conversation_id: conversation.id });
+      }
+      if (messageError) throw messageError; // 5xx: the provider retries and no task is created
     } else {
+      if (externalEventId && messagesMem.some(m => (m as any).external_event_id === externalEventId)) {
+        return res.json({ received: true, duplicate: true, conversation_id: conversation.id });
+      }
       messagesMem.push(message);
     }
 
@@ -1686,7 +1771,28 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
     };
 
     if (supabase) {
-      await supabase.from('orkto_approval_tasks').insert(task).select().single();
+      const { error: taskError } = await supabase.from('orkto_approval_tasks').insert(task);
+      if (taskError) {
+        // Roll the message back so the provider's retry is processed instead of being treated as a duplicate.
+        const { error: rollbackError } = await supabase.from('orkto_messages').delete().eq('id', messageId);
+        if (rollbackError) console.error('[ERRO] webhook: não foi possível desfazer a mensagem após falha da tarefa:', rollbackError.message);
+        throw taskError;
+      }
+
+      // C-04: the conversation moves to the top of the list / unread count changes.
+      const { error: touchError } = await supabase.from('orkto_conversations')
+        .update({ last_message_at: receivedAt, updated_at: receivedAt })
+        .eq('id', conversation.id).eq('user_id', userId);
+      if (touchError) console.error('[ERRO] webhook: não foi possível atualizar a conversa:', touchError.message);
+
+      await writeAudit({
+        user_id: userId, conversation_id: conversation.id, event_type: 'message.received', actor_type: 'system',
+        actor_id: 'whatsapp_webhook', event_data: { message_id: messageId, external_event_id: externalEventId || null },
+      });
+      await writeAudit({
+        user_id: userId, conversation_id: conversation.id, approval_task_id: task.id, event_type: 'approval.requested',
+        actor_type: 'bot', actor_id: botName.toLowerCase(), event_data: { task_type: task.task_type, policy_applied: task.policy_applied },
+      });
     } else {
       approvalTasksMem.push(task);
     }
@@ -1708,11 +1814,15 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
 
 // POST /api/approval-tasks/:id/approve
 app.post("/api/approval-tasks/:taskId/approve", authenticate, async (req, res) => {
+  if (!conversationStoreAvailable(res)) return;
   try {
     const tenantContext = requireTenantContext(req);
     const userId = tenantContext.tenantId;
     const { taskId } = req.params;
-    const { reason } = req.body;
+    if (!isUuid(taskId)) return res.status(404).json({ error: 'Tarefa ou conversa não encontrada' });
+    const parsedBody = decisionBodySchema.safeParse(req.body || {});
+    if (!parsedBody.success) return res.status(400).json({ error: 'Motivo inválido.' });
+    const { reason } = parsedBody.data;
 
     let task: any = null;
     let conversation: any = null;
@@ -1722,7 +1832,6 @@ app.post("/api/approval-tasks/:taskId/approve", authenticate, async (req, res) =
         .from('orkto_approval_tasks')
         .select('*, orkto_conversations!inner(*)')
         .eq('id', taskId)
-        .eq('status', 'pending')
         .eq('orkto_conversations.user_id', userId)
         .maybeSingle();
       if (tErr) throw tErr;
@@ -1732,27 +1841,53 @@ app.post("/api/approval-tasks/:taskId/approve", authenticate, async (req, res) =
       if (!task || !conversation || conversation.user_id !== userId) {
         return res.status(404).json({ error: 'Tarefa ou conversa não encontrada' });
       }
+      if (task.status !== 'pending') {
+        return res.status(409).json({ error: 'Esta tarefa já foi decidida.', code: 'already_decided' });
+      }
 
-      await supabase.from('orkto_approval_tasks').update({
+      // C-02: atomic compare-and-set. Only one concurrent decision can move the task out of
+      // "pending"; the loser gets 0 rows back and a 409, and no message is created for it.
+      const decidedAt = new Date().toISOString();
+      const { data: updatedRows, error: updateError } = await supabase.from('orkto_approval_tasks').update({
         status: 'approved',
-        decided_at: new Date().toISOString(),
+        decided_at: decidedAt,
         decided_by: tenantContext.userId,
         decision_reason: reason || '',
-      }).eq('id', taskId).eq('conversation_id', conversation.id);
+        updated_at: decidedAt,
+      }).eq('id', taskId).eq('conversation_id', conversation.id).eq('status', 'pending').select();
+      if (updateError) throw updateError;
+      if (!updatedRows?.length) {
+        return res.status(409).json({ error: 'Esta tarefa já foi decidida.', code: 'already_decided' });
+      }
 
-      await supabase.from('orkto_messages').insert({
+      const { error: messageError } = await supabase.from('orkto_messages').insert({
         conversation_id: task.conversation_id,
         sender_role: 'operator',
         content: task.proposed_content,
         message_type: 'text',
-        sent_at: new Date().toISOString(),
+        sent_at: decidedAt,
         direction: 'outgoing',
       });
+      if (messageError) {
+        // Nothing was recorded for the contact: put the task back so the operator can try again.
+        const { error: revertError } = await supabase.from('orkto_approval_tasks').update({
+          status: 'pending', decided_at: null, decided_by: null, decision_reason: null, updated_at: new Date().toISOString(),
+        }).eq('id', taskId).eq('conversation_id', conversation.id).eq('status', 'approved');
+        if (revertError) console.error(`[ERRO] approve: não foi possível reverter a tarefa ${taskId}:`, revertError.message);
+        throw messageError;
+      }
 
-      await supabase.from('orkto_conversations').update({
-        updated_at: new Date().toISOString(),
-        last_message_at: new Date().toISOString(),
+      const { error: conversationError } = await supabase.from('orkto_conversations').update({
+        updated_at: decidedAt,
+        last_message_at: decidedAt,
       }).eq('id', task.conversation_id).eq('user_id', userId);
+      if (conversationError) console.error('[ERRO] approve: não foi possível atualizar a conversa:', conversationError.message);
+
+      await writeAudit({
+        user_id: userId, conversation_id: task.conversation_id, approval_task_id: taskId, event_type: 'approval.approved',
+        actor_type: 'human', actor_id: tenantContext.userId, event_data: { reason: reason || '', task_type: task.task_type },
+      });
+      task = { ...task, ...updatedRows[0] };
     } else {
       const idx = approvalTasksMem.findIndex(t => t.id === taskId && t.status === 'pending');
       if (idx === -1) return res.status(404).json({ error: 'Tarefa não encontrada' });
@@ -1795,11 +1930,15 @@ app.post("/api/approval-tasks/:taskId/approve", authenticate, async (req, res) =
 
 // POST /api/approval-tasks/:id/reject
 app.post("/api/approval-tasks/:taskId/reject", authenticate, async (req, res) => {
+  if (!conversationStoreAvailable(res)) return;
   try {
     const tenantContext = requireTenantContext(req);
     const userId = tenantContext.tenantId;
     const { taskId } = req.params;
-    const { reason } = req.body;
+    if (!isUuid(taskId)) return res.status(404).json({ error: 'Tarefa ou conversa não encontrada' });
+    const parsedBody = decisionBodySchema.safeParse(req.body || {});
+    if (!parsedBody.success) return res.status(400).json({ error: 'Motivo inválido.' });
+    const { reason } = parsedBody.data;
 
     let task: any = null;
     let conversation: any = null;
@@ -1809,7 +1948,6 @@ app.post("/api/approval-tasks/:taskId/reject", authenticate, async (req, res) =>
         .from('orkto_approval_tasks')
         .select('*, orkto_conversations!inner(*)')
         .eq('id', taskId)
-        .eq('status', 'pending')
         .eq('orkto_conversations.user_id', userId)
         .maybeSingle();
       if (tErr) throw tErr;
@@ -1819,13 +1957,28 @@ app.post("/api/approval-tasks/:taskId/reject", authenticate, async (req, res) =>
       if (!task || !conversation || conversation.user_id !== userId) {
         return res.status(404).json({ error: 'Tarefa ou conversa não encontrada' });
       }
+      if (task.status !== 'pending') {
+        return res.status(409).json({ error: 'Esta tarefa já foi decidida.', code: 'already_decided' });
+      }
 
-      await supabase.from('orkto_approval_tasks').update({
+      const decidedAt = new Date().toISOString();
+      const { data: updatedRows, error: updateError } = await supabase.from('orkto_approval_tasks').update({
         status: 'rejected',
-        decided_at: new Date().toISOString(),
+        decided_at: decidedAt,
         decided_by: tenantContext.userId,
         decision_reason: reason || 'Rejeitado pelo operador',
-      }).eq('id', taskId).eq('conversation_id', conversation.id);
+        updated_at: decidedAt,
+      }).eq('id', taskId).eq('conversation_id', conversation.id).eq('status', 'pending').select();
+      if (updateError) throw updateError;
+      if (!updatedRows?.length) {
+        return res.status(409).json({ error: 'Esta tarefa já foi decidida.', code: 'already_decided' });
+      }
+
+      await writeAudit({
+        user_id: userId, conversation_id: task.conversation_id, approval_task_id: taskId, event_type: 'approval.rejected',
+        actor_type: 'human', actor_id: tenantContext.userId, event_data: { reason: reason || 'Rejeitado pelo operador', task_type: task.task_type },
+      });
+      task = { ...task, ...updatedRows[0] };
     } else {
       const idx = approvalTasksMem.findIndex(t => t.id === taskId && t.status === 'pending');
       if (idx === -1) return res.status(404).json({ error: 'Tarefa não encontrada' });
@@ -1855,14 +2008,17 @@ app.post("/api/approval-tasks/:taskId/reject", authenticate, async (req, res) =>
 
 // POST /api/conversations/:id/send
 app.post("/api/conversations/:conversationId/send", authenticate, async (req, res) => {
+  if (!conversationStoreAvailable(res)) return;
   try {
     const userId = requireTenantContext(req).tenantId;
     const { conversationId } = req.params;
-    const { content } = req.body;
+    if (!isUuid(conversationId)) return res.status(404).json({ error: 'Conversa não encontrada' });
 
-    if (!content || typeof content !== 'string') {
-      return res.status(400).json({ error: 'Conteúdo da mensagem é obrigatório' });
+    const parsedBody = sendMessageSchema.safeParse(req.body || {});
+    if (!parsedBody.success) {
+      return res.status(400).json({ error: 'Conteúdo da mensagem é obrigatório (1 a 4000 caracteres).' });
     }
+    const content = parsedBody.data.content;
 
     let conversation: any = null;
 
@@ -1879,33 +2035,47 @@ app.post("/api/conversations/:conversationId/send", authenticate, async (req, re
       if (!conversation) {
         return res.status(404).json({ error: 'Conversa não encontrada' });
       }
+      if (['closed', 'archived'].includes(conversation.status)) {
+        return res.status(409).json({ error: 'Esta conversa está encerrada. Reabra-a antes de enviar mensagens.', code: 'conversation_closed' });
+      }
 
+      const sentAt = new Date().toISOString();
       const message = {
         conversation_id: conversationId,
         sender_role: 'operator',
-        content: content.trim(),
+        content,
         message_type: 'text',
-        sent_at: new Date().toISOString(),
+        sent_at: sentAt,
         direction: 'outgoing',
       };
 
-      await supabase.from('orkto_messages').insert(message);
-      await supabase.from('orkto_conversations').update({
-        updated_at: new Date().toISOString(),
-        last_message_at: new Date().toISOString(),
+      const { error: messageError } = await supabase.from('orkto_messages').insert(message);
+      if (messageError) throw messageError;
+      const { error: touchError } = await supabase.from('orkto_conversations').update({
+        updated_at: sentAt,
+        last_message_at: sentAt,
       }).eq('id', conversationId).eq('user_id', userId);
+      if (touchError) console.error('[ERRO] send: não foi possível atualizar a conversa:', touchError.message);
+
+      await writeAudit({
+        user_id: userId, conversation_id: conversationId, event_type: 'message.sent', actor_type: 'human',
+        actor_id: userId, event_data: { length: content.length },
+      });
     } else {
       conversation = conversationsMem.find(c => c.id === conversationId && c.user_id === userId);
 
       if (!conversation) {
         return res.status(404).json({ error: 'Conversa não encontrada' });
       }
+      if (['closed', 'archived'].includes(conversation.status)) {
+        return res.status(409).json({ error: 'Esta conversa está encerrada. Reabra-a antes de enviar mensagens.', code: 'conversation_closed' });
+      }
 
       messagesMem.push({
         id: crypto.randomUUID(),
         conversation_id: conversationId,
         sender_role: 'operator',
-        content: content.trim(),
+        content,
         message_type: 'text',
         sent_at: new Date().toISOString(),
         direction: 'outgoing',
