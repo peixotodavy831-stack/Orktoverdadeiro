@@ -6,12 +6,14 @@ import dotenv from "dotenv";
 import { z } from "zod";
 import cors from "cors";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import crypto from "crypto";
 import { resolveDemoLogin } from './lib/runtime-env.js';
 import { createDailyQuota } from './lib/daily-quota.js';
 import { buildAllowedOrigins, isOriginAllowed } from './lib/cors.js';
 import { safeEqualSecret } from './lib/secrets.js';
+import { PLAN_PRICES, billingReference, isUuid, parseBillingReference, planFromSubscriptionValue } from './lib/billing.js';
+import { maskEmail, maskPhone } from './lib/mask.js';
 import { buildSentryOptions, scrubSentryEvent } from './lib/sentry-config.js';
 import { decideWithWia } from './wiaos/wia-service.js';
 import { createT0ToolRegistry, SupabaseT0DataSource } from './wiaos/t0-tools.js';
@@ -112,6 +114,23 @@ const webhookLimiter = rateLimit({
   validate: { forwardedHeader: false },
 });
 app.use([...WEBHOOK_PATHS], webhookLimiter);
+
+// Limiters keyed by IP + slug so one noisy visitor cannot burn the quota of a proposal link
+// and one link cannot be used to spam Asaas charges (B-07 / P-04).
+const slugKey = (req: express.Request) => `${ipKeyGenerator(req.ip || '')}:${String(req.params.slug || '')}`;
+const proposalSlugLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: positiveInt(process.env.PROPOSAL_RATE_LIMIT_MAX, 120),
+  keyGenerator: slugKey, message: { error: 'Muitas requisições para esta proposta. Tente novamente em alguns minutos.' },
+  standardHeaders: 'draft-7', legacyHeaders: false, validate: { forwardedHeader: false },
+});
+const pixSlugLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: positiveInt(process.env.PIX_RATE_LIMIT_MAX, 10),
+  keyGenerator: slugKey, message: { error: 'Muitas tentativas de gerar PIX. Tente novamente em alguns minutos.' },
+  standardHeaders: 'draft-7', legacyHeaders: false, validate: { forwardedHeader: false },
+});
+
+// Public proposal payloads carry the client's data: never let a proxy/browser cache them.
+app.use('/api/proposal', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
 // Body size tiers: 100kb for public (unauthenticated) endpoints, 10mb only for the
 // profile (logo/photo as data URLs), 1mb for the remaining authenticated routes.
@@ -542,13 +561,27 @@ async function validateQuoteStatusTransition(id, newStatus, allowedFrom) {
   return null;
 }
 
-app.post("/api/proposal/:slug/approve", async (req, res) => {
+const approveBodySchema = z.object({ clientName: z.string().trim().max(120).optional() }).passthrough();
+
+// Resend reports most failures in the returned `error` instead of throwing: log both.
+async function deliverEmail(resend: Resend, label: string, payload: Parameters<Resend['emails']['send']>[0]) {
+  try {
+    const { error } = await resend.emails.send(payload);
+    if (error) console.error(`[ERRO] Resend ${label}:`, error.message || error);
+  } catch (error) {
+    console.error(`[ERRO] Resend ${label}:`, error);
+  }
+}
+
+app.post("/api/proposal/:slug/approve", proposalSlugLimiter, async (req, res) => {
   if (!supabase) return res.status(500).json({ error: "Supabase not configured" });
   try {
     const proposal = await getActiveProposal(req.params.slug);
     if (!proposal) return res.status(410).json({ error: 'Proposta inválida ou expirada.' });
     const id = proposal.quote_id;
-    const { clientName } = req.body || {};
+    const parsedBody = approveBodySchema.safeParse(req.body || {});
+    if (!parsedBody.success) return res.status(400).json({ error: 'Nome informado inválido.' });
+    const { clientName } = parsedBody.data;
     const validationError = await validateQuoteStatusTransition(id, 'approved', ['sent', 'viewed', 'pending', 'draft']);
     if (validationError) return res.status(400).json({ error: validationError });
 
@@ -563,42 +596,46 @@ app.post("/api/proposal/:slug/approve", async (req, res) => {
     if (!transitioned?.length) return res.status(409).json({ error: 'A proposta já foi atualizada.' });
     await supabase.from('proposals').update({ approved_at: approvedAt }).eq('id', proposal.id);
 
-    // Email de confirmação ao CLIENTE
+    // Both notifications are awaited (serverless may freeze the function right after the
+    // response) and every interpolated value is HTML-escaped. A delivery failure is logged
+    // but never undoes the approval.
     const quoteProfile = Array.isArray(quote?.profiles) ? quote.profiles[0] : quote?.profiles;
     const resend = getResend();
+    const from = process.env.RESEND_FROM || 'ORKTO <onboarding@resend.dev>';
+    const deliveries: Array<Promise<void>> = [];
     if (resend && quote?.client_email) {
-      const companyName = quoteProfile?.company_name || 'o profissional';
-      resend.emails.send({
-        from: process.env.RESEND_FROM || 'ORKTO <onboarding@resend.dev>',
+      const companyName = escapeHtml(quoteProfile?.company_name || 'o profissional');
+      deliveries.push(deliverEmail(resend, 'cliente', {
+        from,
         to: [quote.client_email],
-        subject: `Proposta #${quote.quote_number} aprovada com sucesso!`,
+        subject: `Proposta #${sanitizeSubject(String(quote.quote_number ?? ''))} aprovada com sucesso!`,
         html: `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#111;color:#fff;border-radius:16px">
           <h2 style="color:#25D366;margin:0 0 12px">Proposta Aprovada!</h2>
-          <p style="color:#aaa;font-size:14px;margin:0 0 8px">Sua proposta <strong style="color:#fff">#${quote.quote_number}</strong> foi aprovada com sucesso.</p>
+          <p style="color:#aaa;font-size:14px;margin:0 0 8px">Sua proposta <strong style="color:#fff">#${escapeHtml(quote.quote_number)}</strong> foi aprovada com sucesso.</p>
           <p style="color:#aaa;font-size:14px;margin:0 0 16px">Profissional: <strong style="color:#fff">${companyName}</strong></p>
           <div style="background:#1a1a1a;border-radius:12px;padding:16px;margin:0 0 16px">
             <p style="color:#888;font-size:12px;margin:0 0 4px">Valor total</p>
-            <p style="color:#FF9F1C;font-size:24px;font-weight:bold;margin:0">R$ ${Number(quote.total).toFixed(2).replace('.', ',')}</p>
+            <p style="color:#FF9F1C;font-size:24px;font-weight:bold;margin:0">R$ ${escapeHtml(Number(quote.total).toFixed(2).replace('.', ','))}</p>
           </div>
           <p style="color:#666;font-size:12px;margin:0">O profissional entrará em contato para prosseguir com o pagamento.</p>
           <p style="color:#555;font-size:11px;margin-top:20px">ORKTO — Sistema operacional de vendas</p>
         </div>`,
-      }).catch(e => console.error('[ERRO] Resend cliente:', e));
+      }));
     }
-
-    // Notificar o DONO da proposta
     if (resend && quoteProfile?.email) {
-      resend.emails.send({
-        from: process.env.RESEND_FROM || 'ORKTO <onboarding@resend.dev>',
+      const who = clientName || quote?.client_name || 'cliente';
+      deliveries.push(deliverEmail(resend, 'dono', {
+        from,
         to: [quoteProfile.email],
-        subject: `Orçamento aprovado por ${escapeHtml(clientName || quote?.client_name || 'cliente')}!`,
+        subject: `Orçamento aprovado por ${sanitizeSubject(String(who))}!`,
         html: `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#111;color:#fff;border-radius:16px">
           <h2 style="color:#FF9F1C;margin:0 0 8px">Orçamento Aprovado!</h2>
           <p style="color:#aaa;font-size:14px;margin:0 0 16px"><strong style="color:#fff">${escapeHtml(clientName || quote?.client_name || 'Cliente')}</strong> acabou de aprovar o orçamento <strong style="color:#fff">#${escapeHtml(quote?.quote_number)}</strong>.</p>
           <p style="color:#555;font-size:11px;margin-top:20px">ORKTO — Sistema operacional de vendas</p>
         </div>`,
-      }).catch(e => console.error('[ERRO] Resend dono:', e));
+      }));
     }
+    await Promise.all(deliveries);
 
     res.json({ success: true });
   } catch (error) {
@@ -607,7 +644,7 @@ app.post("/api/proposal/:slug/approve", async (req, res) => {
   }
 });
 
-app.post("/api/proposal/:slug/reject", async (req, res) => {
+app.post("/api/proposal/:slug/reject", proposalSlugLimiter, async (req, res) => {
   if (!supabase) return res.status(500).json({ error: "Supabase not configured" });
   try {
     const proposal = await getActiveProposal(req.params.slug);
@@ -775,17 +812,6 @@ async function requestAsaas(method, path, body = null, apiKey) {
   return data;
 }
 
-function billingReference(userId: string, plan: string) {
-  return `orkto-plan:${userId}:${plan}`;
-}
-
-function parseBillingReference(value: unknown) {
-  if (typeof value !== 'string') return { userId: '', plan: '' };
-  const match = /^orkto-plan:([^:]+):(pro|business)$/.exec(value);
-  if (match) return { userId: match[1], plan: match[2] };
-  return { userId: value, plan: '' };
-}
-
 function publicAppUrl(req) {
   const candidate = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
   try {
@@ -803,7 +829,7 @@ app.post("/api/asaas/checkout", authenticate, async (req, res) => {
     const { plan } = req.body;
     if (!['pro', 'business'].includes(plan)) return res.status(400).json({ error: "Plano inválido" });
     const apiKey = getAsaasApiKey();
-    const prices = { pro: 79, business: 299 };
+    const prices = PLAN_PRICES;
     const names = { pro: 'ORKTO Pro', business: 'ORKTO Business' };
     const appUrl = publicAppUrl(req);
     const nextDueDate = `${new Date().toISOString().split('T')[0]} 12:00:00`;
@@ -834,6 +860,110 @@ app.post("/api/asaas/checkout", authenticate, async (req, res) => {
   }
 });
 
+// Records a confirmed payment whose quote no longer exists (purged by the retention job) or is
+// expired. Money was received, so it is kept as a payment_records row with quote_id = null plus a
+// log line, and the webhook is acknowledged (200) instead of failing forever (B-01).
+async function recordOrphanPayment(payment: any, reason: string, ownerId: string | null, confirmedAt: string) {
+  let userId = ownerId;
+  if (!userId) {
+    const { data: existing, error: existingError } = await supabase.from('payment_records').select('user_id').eq('payment_id', payment.id).maybeSingle();
+    if (existingError) throw existingError;
+    userId = existing?.user_id || null;
+  }
+  console.warn(`[ASAAS][PAGAMENTO_ORFAO] payment=${payment.id} motivo=${reason} valor=${Number(payment.value || 0)} dono=${userId || 'desconhecido'}`);
+  if (!userId) {
+    // payment_records.user_id is NOT NULL: without an owner the payment can only be logged.
+    console.error(`[ASAAS][PAGAMENTO_ORFAO] payment=${payment.id} sem dono identificável; requer conciliação manual.`);
+    return;
+  }
+  const { error } = await supabase.from('payment_records').upsert({
+    payment_id: payment.id, user_id: userId, quote_id: null,
+    amount: Number(payment.value || 0), status: 'confirmed', confirmed_at: confirmedAt,
+  }, { onConflict: 'payment_id' });
+  if (error) throw error;
+}
+
+async function processAsaasEvent({ event, payment, checkout, subscription }: any) {
+  const confirmedAt = new Date().toISOString();
+  if (event === 'CHECKOUT_PAID' && checkout) {
+    const { userId, plan } = parseBillingReference(checkout.externalReference);
+    if (userId && ['pro', 'business'].includes(plan)) {
+      const { data: profile, error: profileError } = await supabase.from('profiles').update({ active_plan: plan }).eq('id', userId).select('id').maybeSingle();
+      if (profileError) throw profileError;
+      if (!profile) throw new Error('Perfil da assinatura não encontrado.');
+      const amount = Array.isArray(checkout.items)
+        ? checkout.items.reduce((sum, item) => sum + Number(item?.value || 0) * Number(item?.quantity || 1), 0)
+        : Number(checkout.value || 0);
+      const { error: recordError } = await supabase.from('payment_records').upsert({
+        payment_id: `checkout:${checkout.id}`, user_id: userId, quote_id: null,
+        amount, status: 'confirmed', confirmed_at: confirmedAt,
+      }, { onConflict: 'payment_id' });
+      if (recordError) throw recordError;
+    }
+  }
+  if ((event === 'PAYMENT_RECEIVED' || event === 'PAYMENT_CONFIRMED') && payment) {
+    const ref = payment.externalReference;
+    if (ref && !payment.subscription) {
+      if (!isUuid(ref)) {
+        console.warn(`[ASAAS] payment=${payment.id} com externalReference que não é um orçamento; ignorado.`);
+      } else {
+        const { data: quote, error: quoteLookupError } = await supabase.from('quotes').select('id,user_id,total,retention_expires_at').eq('id', ref).maybeSingle();
+        if (quoteLookupError) throw quoteLookupError;
+        const expired = Boolean(quote?.retention_expires_at) && new Date(quote.retention_expires_at).getTime() <= Date.now();
+        if (!quote || expired) {
+          await recordOrphanPayment(payment, quote ? 'orcamento_expirado' : 'orcamento_inexistente', quote?.user_id || null, confirmedAt);
+        } else {
+          const { error: quoteError } = await supabase.from('quotes').update({ status: 'approved', approved_at: confirmedAt, updated_at: confirmedAt }).eq('id', quote.id);
+          if (quoteError && /expirado/i.test(String(quoteError.message))) {
+            // The retention trigger rejected the update: the quote expired between the lookup and now.
+            await recordOrphanPayment(payment, 'orcamento_expirado', quote.user_id, confirmedAt);
+          } else {
+            if (quoteError) throw quoteError;
+            const { error: recordError } = await supabase.from('payment_records').upsert({
+              payment_id: payment.id, user_id: quote.user_id, quote_id: quote.id,
+              amount: Number(payment.value || quote.total), status: 'confirmed', confirmed_at: confirmedAt,
+            }, { onConflict: 'payment_id' });
+            if (recordError) throw recordError;
+          }
+        }
+      }
+    }
+    const parsedReference = parseBillingReference(ref);
+    const userId = parsedReference.userId;
+    if (userId && payment.subscription) {
+      // B-02: the plan comes from the reference. Only legacy references (user id alone) fall back to
+      // the Asaas subscription value; that lookup is NOT swallowed: a failure fails the event so Asaas retries.
+      let plan: string = parsedReference.plan;
+      if (!plan) {
+        const sub = await requestAsaas('GET', `/subscriptions/${payment.subscription}`, null, process.env.ASAAS_API_KEY);
+        plan = planFromSubscriptionValue(sub?.value) || '';
+        if (!plan) console.warn(`[ASAAS] assinatura ${payment.subscription} com valor ${sub?.value} desconhecido; plano não alterado.`);
+      }
+      if (plan) {
+        const { error: profileError } = await supabase.from('profiles').update({ active_plan: plan }).eq('id', userId);
+        if (profileError) throw profileError;
+      }
+      const { error: recordError } = await supabase.from('payment_records').upsert({
+        payment_id: payment.id, user_id: userId, quote_id: null,
+        amount: Number(payment.value || 0), status: 'confirmed', confirmed_at: confirmedAt,
+      }, { onConflict: 'payment_id' });
+      if (recordError) throw recordError;
+    }
+  }
+  if ((event === 'PAYMENT_OVERDUE' || event === 'PAYMENT_DELETED') && payment?.id) {
+    const status = event === 'PAYMENT_OVERDUE' ? 'overdue' : 'deleted';
+    const { error: recordError } = await supabase.from('payment_records').update({ status }).eq('payment_id', payment.id);
+    if (recordError) throw recordError;
+  }
+  if (event === 'SUBSCRIPTION_CANCELED' && subscription) {
+    const { userId } = parseBillingReference(subscription.externalReference);
+    if (userId) {
+      const { error: profileError } = await supabase.from('profiles').update({ active_plan: 'free' }).eq('id', userId);
+      if (profileError) throw profileError;
+    }
+  }
+}
+
 app.post("/api/asaas/webhook", async (req, res) => {
   try {
     if (!supabase) return res.status(503).json({ error: 'Banco indisponível.' });
@@ -844,80 +974,25 @@ app.post("/api/asaas/webhook", async (req, res) => {
     if (!isMatchingWebhookToken(req.headers['asaas-access-token'], asaasSecret)) {
       return res.status(401).json({ error: 'Token de webhook inválido.' });
     }
-    const { event, payment, checkout, subscription } = req.body;
+    const { event, payment, checkout, subscription } = req.body || {};
     if (!event || (!payment && !checkout && !subscription)) return res.status(400).json({ error: "Invalid webhook" });
     const eventId = String(req.body?.id || '');
     if (!eventId) return res.status(400).json({ error: 'Webhook sem identificador de evento.' });
-    const { data: processed, error: processedError } = await supabase.from('asaas_webhook_events').select('event_id').eq('event_id', eventId).maybeSingle();
-    if (processedError) throw processedError;
-    if (processed) return res.json({ received: true, duplicate: true });
 
-    const confirmedAt = new Date().toISOString();
-    if (event === 'CHECKOUT_PAID' && checkout) {
-      const { userId, plan } = parseBillingReference(checkout.externalReference);
-      if (userId && ['pro', 'business'].includes(plan)) {
-        const { data: profile, error: profileError } = await supabase.from('profiles').update({ active_plan: plan }).eq('id', userId).select('id').maybeSingle();
-        if (profileError) throw profileError;
-        if (!profile) throw new Error('Perfil da assinatura não encontrado.');
-        const amount = Array.isArray(checkout.items)
-          ? checkout.items.reduce((sum, item) => sum + Number(item?.value || 0) * Number(item?.quantity || 1), 0)
-          : Number(checkout.value || 0);
-        const { error: recordError } = await supabase.from('payment_records').upsert({
-          payment_id: `checkout:${checkout.id}`, user_id: userId, quote_id: null,
-          amount, status: 'confirmed', confirmed_at: confirmedAt,
-        }, { onConflict: 'payment_id' });
-        if (recordError) throw recordError;
-      }
-    }
-    if ((event === 'PAYMENT_RECEIVED' || event === 'PAYMENT_CONFIRMED') && payment) {
-      const ref = payment.externalReference;
-      if (ref && !payment.subscription) {
-        const { data: quote, error: quoteLookupError } = await supabase.from('quotes').select('id,user_id,total').eq('id', ref).maybeSingle();
-        if (quoteLookupError) throw quoteLookupError;
-        if (!quote) throw new Error('Orçamento do pagamento não encontrado.');
-        const { error: quoteError } = await supabase.from('quotes').update({ status: 'approved', approved_at: confirmedAt, updated_at: confirmedAt }).eq('id', quote.id);
-        if (quoteError) throw quoteError;
-        const { error: recordError } = await supabase.from('payment_records').upsert({
-          payment_id: payment.id, user_id: quote.user_id, quote_id: quote.id,
-          amount: Number(payment.value || quote.total), status: 'confirmed', confirmed_at: confirmedAt,
-        }, { onConflict: 'payment_id' });
-        if (recordError) throw recordError;
-      }
-      const parsedReference = parseBillingReference(ref);
-      const userId = parsedReference.userId;
-      if (userId && payment.subscription) {
-        let plan = parsedReference.plan || 'pro';
-        try {
-          const sub = await requestAsaas('GET', `/subscriptions/${payment.subscription}`, null, process.env.ASAAS_API_KEY);
-          if (sub && Number(sub.value) >= 299) plan = 'business';
-        } catch {}
-        const { error: profileError } = await supabase.from('profiles').update({ active_plan: plan }).eq('id', userId);
-        if (profileError) throw profileError;
-        const { error: recordError } = await supabase.from('payment_records').upsert({
-          payment_id: payment.id, user_id: userId, quote_id: null,
-          amount: Number(payment.value || 0), status: 'confirmed', confirmed_at: confirmedAt,
-        }, { onConflict: 'payment_id' });
-        if (recordError) throw recordError;
-      }
-    }
-    if ((event === 'PAYMENT_OVERDUE' || event === 'PAYMENT_DELETED') && payment?.id) {
-      const status = event === 'PAYMENT_OVERDUE' ? 'overdue' : 'deleted';
-      const { error: recordError } = await supabase.from('payment_records').update({ status }).eq('payment_id', payment.id);
-      if (recordError) throw recordError;
-    }
-    if (event === 'SUBSCRIPTION_CANCELED' && subscription) {
-      const { userId } = parseBillingReference(subscription.externalReference);
-      if (userId) {
-        const { error: profileError } = await supabase.from('profiles').update({ active_plan: 'free' }).eq('id', userId);
-        if (profileError) throw profileError;
-      }
-    }
+    // B-05: claim the event with INSERT ... ON CONFLICT semantics (primary key) before doing any work.
+    // Concurrent duplicates lose the race (23505) and are acknowledged without reprocessing.
+    const { error: claimError } = await supabase.from('asaas_webhook_events').insert({ event_id: eventId, event_type: String(event) });
+    if (claimError?.code === '23505') return res.json({ received: true, duplicate: true });
+    if (claimError) throw claimError;
 
-    // The event is acknowledged only after every side effect succeeds. If anything
-    // fails Asaas can retry without leaving a partially processed event behind.
-    const { error: eventError } = await supabase.from('asaas_webhook_events').insert({ event_id: eventId, event_type: String(event) });
-    if (eventError?.code === '23505') return res.json({ received: true, duplicate: true });
-    if (eventError) throw eventError;
+    try {
+      await processAsaasEvent({ event, payment, checkout, subscription });
+    } catch (processingError) {
+      // Release the claim so Asaas' retry can process the event again.
+      const { error: releaseError } = await supabase.from('asaas_webhook_events').delete().eq('event_id', eventId);
+      if (releaseError) console.error(`[ASAAS] não foi possível liberar o evento ${eventId} após falha:`, releaseError.message);
+      throw processingError;
+    }
     res.json({ received: true });
   } catch (error) {
     console.error(`[ERRO] ${req.method} ${req.path}:`, error);
@@ -926,7 +1001,16 @@ app.post("/api/asaas/webhook", async (req, res) => {
 });
 
 // ===== PIX para orçamentos =====
-app.post("/api/proposal/:slug/pix", async (req, res) => {
+async function fetchPixData(paymentId: string, apiKey: string) {
+  try {
+    return await requestAsaas('GET', `/payments/${paymentId}/pixQrCode`, null, apiKey);
+  } catch {
+    const paymentDetails = await requestAsaas('GET', `/payments/${paymentId}`, null, apiKey);
+    return paymentDetails?.pixQrCode ? { encodedImage: paymentDetails.pixQrCode.encodedImage, payload: paymentDetails.pixQrCode.payload } : null;
+  }
+}
+
+app.post("/api/proposal/:slug/pix", pixSlugLimiter, async (req, res) => {
   try {
     if (!supabase) return res.status(500).json({ error: "Supabase not configured" });
     const proposal = await getActiveProposal(req.params.slug);
@@ -937,6 +1021,31 @@ app.post("/api/proposal/:slug/pix", async (req, res) => {
     if (quote.status !== 'approved' && quote.status !== 'pending') return res.status(400).json({ error: "Orçamento precisa estar aprovado para gerar PIX" });
     const apiKey = process.env.ASAAS_API_KEY;
     if (!apiKey) return res.status(503).json({ error: 'PIX indisponível: Asaas não configurado.' });
+
+    // B-07: an already paid quote never gets a new charge, and a pending charge for the same
+    // amount is reused instead of creating another QR code on every click/reload.
+    const { data: paidRows, error: paidError } = await supabase.from('payment_records').select('payment_id').eq('quote_id', quote.id).in('status', ['confirmed', 'received', 'CONFIRMED', 'RECEIVED']).limit(1);
+    if (paidError) throw paidError;
+    if (paidRows?.length) return res.status(409).json({ error: 'Este orçamento já foi pago.', code: 'ALREADY_PAID' });
+
+    const { data: pendingRows, error: pendingError } = await supabase.from('payment_records').select('payment_id, amount, status').eq('quote_id', quote.id).in('status', ['pending', 'PENDING']).order('created_at', { ascending: false }).limit(1);
+    if (pendingError) throw pendingError;
+    const pending = pendingRows?.[0];
+    if (pending && Math.abs(Number(pending.amount) - Number(quote.total)) < 0.005) {
+      try {
+        const reusedPix = await fetchPixData(pending.payment_id, apiKey);
+        if (reusedPix) {
+          return res.json({
+            success: true, paymentId: pending.payment_id, reused: true,
+            pix: { qrCode: reusedPix.encodedImage || null, key: reusedPix.payload || null },
+            value: Number(quote.total), status: pending.status,
+          });
+        }
+      } catch (reuseError) {
+        console.warn(`[ASAAS] cobrança pendente ${pending.payment_id} não pôde ser reutilizada; criando outra.`, reuseError instanceof Error ? reuseError.message : '');
+      }
+    }
+
     let customerId = process.env.ASAAS_GLOBAL_CUSTOMER_ID;
     if (!customerId) {
       try {
@@ -956,13 +1065,7 @@ app.post("/api/proposal/:slug/pix", async (req, res) => {
     if (!payment || !payment.id) return res.status(500).json({ error: "Falha ao gerar cobrança PIX" });
     const { error: recordError } = await supabase.from('payment_records').upsert({ payment_id: payment.id, user_id: quote.user_id, quote_id: quote.id, amount: Number(quote.total), status: payment.status || 'pending' }, { onConflict: 'payment_id' });
     if (recordError) throw recordError;
-    let pixData = null;
-    try {
-      pixData = await requestAsaas('GET', `/payments/${payment.id}/pixQrCode`, null, apiKey);
-    } catch (e) {
-      const paymentDetails = await requestAsaas('GET', `/payments/${payment.id}`, null, apiKey);
-      pixData = paymentDetails?.pixQrCode ? { encodedImage: paymentDetails.pixQrCode.encodedImage, payload: paymentDetails.pixQrCode.payload } : null;
-    }
+    const pixData = await fetchPixData(payment.id, apiKey);
     res.json({
       success: true, paymentId: payment.id,
       pix: pixData ? { qrCode: pixData.encodedImage || null, key: pixData.payload || null } : null,
@@ -991,45 +1094,73 @@ app.post('/api/quotes/:quoteId/extend', authenticate, async (req, res) => {
   res.json({ expiresAt: data });
 });
 
+function proposalLinkBase(req: express.Request) {
+  const requestOrigin = `${req.protocol}://${req.get('host')}`;
+  return process.env.VERCEL_ENV === 'production' ? (process.env.APP_URL || requestOrigin) : requestOrigin;
+}
+
+async function createUniqueSlug(): Promise<string> {
+  let slug = generateSlug();
+  for (let attempts = 0; attempts < 10; attempts += 1) {
+    const { data: existing } = await supabase.from('proposals').select('id').eq('slug', slug).maybeSingle();
+    if (!existing) break;
+    slug = generateSlug();
+  }
+  return slug;
+}
+
+// P-01: the proposal that is already active (and not expired) is reused, so a resend never
+// invalidates the link the client already holds.
+async function findActiveProposal(quoteId: string, userId: string) {
+  const { data, error } = await supabase.from('proposals')
+    .select('id, slug, expires_at')
+    .eq('quote_id', quoteId).eq('user_id', userId).eq('is_active', true)
+    .gt('expires_at', new Date().toISOString())
+    .order('created_at', { ascending: false }).limit(1);
+  if (error) throw error;
+  return data?.[0] || null;
+}
+
+// P-01: sending only moves draft/pending quotes to "sent"; approved/rejected/viewed/... never regress.
+async function markQuoteSent(quoteId: string, userId: string) {
+  const now = new Date().toISOString();
+  const { error } = await supabase.from('quotes')
+    .update({ status: 'sent', sent_at: now, updated_at: now })
+    .eq('id', quoteId).eq('user_id', userId).in('status', ['draft', 'pending']);
+  if (error) throw error;
+}
+
 app.post("/api/proposal/generate", authenticate, async (req, res) => {
   try {
     const tenantContext = requireTenantContext(req);
     const userId = tenantContext.tenantId;
-    const { quoteId } = req.body;
+    const { quoteId } = req.body || {};
     if (!quoteId) return res.status(400).json({ error: "quoteId required" });
     if (!supabase) return res.status(500).json({ error: "Supabase not configured" });
+    if (!isUuid(quoteId)) return res.status(404).json({ error: "Orçamento não encontrado" });
 
-    const { data: quote, error: qErr } = await supabase.from('quotes').select('id, user_id').eq('id', quoteId).eq('user_id', tenantContext.tenantId).maybeSingle();
+    const { data: quote, error: qErr } = await supabase.from('quotes').select('id, user_id, retention_expires_at').eq('id', quoteId).eq('user_id', tenantContext.tenantId).maybeSingle();
     if (qErr || !quote) return res.status(404).json({ error: "Orçamento não encontrado" });
-
-    await supabase.from('proposals').update({ is_active: false }).eq('quote_id', quoteId).eq('user_id', userId);
-
-    let slug = generateSlug();
-    let attempts = 0;
-    while (attempts < 10) {
-      const { data: existing } = await supabase.from('proposals').select('id').eq('slug', slug).maybeSingle();
-      if (!existing) break;
-      slug = generateSlug();
-      attempts++;
+    if (quote.retention_expires_at && new Date(quote.retention_expires_at).getTime() <= Date.now()) {
+      return res.status(410).json({ error: 'Orçamento expirado e indisponível.' });
     }
 
-    const { data: proposal, error: pErr } = await supabase.from('proposals').insert([{
-      slug, quote_id: quoteId, user_id: userId,
-      expires_at: new Date(Date.now() + 14 * 86400000).toISOString(),
-      is_active: true,
-    }]).select().single();
+    let proposal = await findActiveProposal(quoteId, userId);
+    if (!proposal) {
+      const slug = await createUniqueSlug();
+      const { data: created, error: pErr } = await supabase.from('proposals').insert([{
+        slug, quote_id: quoteId, user_id: userId,
+        expires_at: new Date(Date.now() + 14 * 86400000).toISOString(),
+        is_active: true,
+      }]).select().single();
+      if (pErr) throw pErr;
+      proposal = created;
+    }
 
-    if (pErr) throw pErr;
+    await markQuoteSent(quoteId, userId);
 
-    await supabase.from('quotes').update({ status: 'sent', sent_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', quoteId).eq('user_id', userId);
-
-    const requestOrigin = `${req.protocol}://${req.get('host')}`;
-    const baseUrl = process.env.VERCEL_ENV === 'production'
-      ? (process.env.APP_URL || requestOrigin)
-      : requestOrigin;
-    const link = `${baseUrl}/p/${slug}`;
-
-    res.json({ success: true, slug, link, expiresAt: proposal.expires_at, proposalId: proposal.id });
+    const link = `${proposalLinkBase(req)}/p/${proposal.slug}`;
+    res.json({ success: true, slug: proposal.slug, link, expiresAt: proposal.expires_at, proposalId: proposal.id });
   } catch (error) {
     console.error(`[ERRO] ${req.method} ${req.path}:`, error);
     res.status(500).json({ error: 'Erro ao gerar proposta. Tente novamente.' });
@@ -1081,33 +1212,22 @@ app.post("/api/quotes/:quoteId/email", authenticate, async (req, res) => {
       return res.status(403).json({ error: 'O destinatário deve ser o e-mail do cliente cadastrado neste orçamento.', code: 'recipient_not_allowed' });
     }
 
+    if (quote.retention_expires_at && new Date(quote.retention_expires_at).getTime() <= Date.now()) {
+      return res.status(410).json({ error: 'Orçamento expirado e indisponível.' });
+    }
+
     const quota = quoteEmailQuota.tryConsume(tenantContext.tenantId);
     if (!quota.allowed) {
       return res.status(429).json({ error: `Limite diário de ${quota.limit} e-mails de propostas atingido. Tente novamente amanhã.`, code: 'daily_email_limit' });
     }
     quotaKey = tenantContext.tenantId;
 
-    await supabase.from('proposals').update({ is_active: false }).eq('quote_id', quoteId).eq('user_id', tenantContext.tenantId);
-    const slug = generateSlug();
-    const expiresAt = quote.retention_expires_at || new Date(Date.now() + 14 * 86400000).toISOString();
-    const { error: proposalError } = await supabase.from('proposals').insert([{
-      slug,
-      quote_id: quoteId,
-      user_id: tenantContext.tenantId,
-      expires_at: expiresAt,
-      is_active: true,
-    }]);
-    if (proposalError) throw proposalError;
-
-    await supabase.from('quotes').update({
-      status: 'sent',
-      sent_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }).eq('id', quoteId).eq('user_id', tenantContext.tenantId);
-
-    const requestOrigin = `${req.protocol}://${req.get('host')}`;
-    const baseUrl = process.env.VERCEL_ENV === 'production' ? (process.env.APP_URL || requestOrigin) : requestOrigin;
-    const proposalLink = `${baseUrl}/p/${slug}`;
+    // P-01: reuse the active link; a brand-new slug is only persisted AFTER the e-mail was
+    // accepted, so a Resend failure never invalidates the link the client already has.
+    const activeProposal = await findActiveProposal(quoteId, tenantContext.tenantId);
+    const slug = activeProposal?.slug ?? await createUniqueSlug();
+    const expiresAt = activeProposal?.expires_at ?? (quote.retention_expires_at || new Date(Date.now() + 14 * 86400000).toISOString());
+    const proposalLink = `${proposalLinkBase(req)}/p/${slug}`;
     const profile = Array.isArray(quote.profiles) ? quote.profiles[0] : quote.profiles;
     const color = /^#[0-9A-Fa-f]{6}$/.test(profile?.quote_color || '') ? profile.quote_color : '#FF9F1C';
     const items = Array.isArray(quote.items) ? quote.items : [];
@@ -1128,9 +1248,22 @@ app.post("/api/quotes/:quoteId/email", authenticate, async (req, res) => {
     });
     if (error) throw new Error(error.message);
     quotaKey = null; // the e-mail was accepted: the quota stays consumed
-    if (!registeredEmail) {
-      const { error: bindError } = await supabase.from('quotes').update({ client_email: to }).eq('id', quoteId).eq('user_id', tenantContext.tenantId);
-      if (bindError) console.error('[ERRO] Não foi possível registrar o e-mail do cliente no orçamento:', bindError.message);
+
+    try {
+      if (!activeProposal) {
+        const { error: proposalError } = await supabase.from('proposals').insert([{
+          slug, quote_id: quoteId, user_id: tenantContext.tenantId, expires_at: expiresAt, is_active: true,
+        }]);
+        if (proposalError) throw proposalError;
+      }
+      await markQuoteSent(quoteId, tenantContext.tenantId);
+      if (!registeredEmail) {
+        const { error: bindError } = await supabase.from('quotes').update({ client_email: to }).eq('id', quoteId).eq('user_id', tenantContext.tenantId);
+        if (bindError) console.error('[ERRO] Não foi possível registrar o e-mail do cliente no orçamento:', bindError.message);
+      }
+    } catch (postSendError) {
+      console.error(`[ERRO] ${req.method} ${req.path} (após o envio):`, postSendError);
+      return res.status(500).json({ error: 'O e-mail foi enviado, mas o link da proposta não pôde ser registrado. Gere um novo link e reenvie.', code: 'proposal_link_not_saved' });
     }
     res.json({ success: true, id: data?.id, proposalLink, expiresAt });
   } catch (error) {
@@ -1140,42 +1273,48 @@ app.post("/api/quotes/:quoteId/email", authenticate, async (req, res) => {
   }
 });
 
-app.get("/api/proposal/:slug", async (req, res) => {
+// P-04: unknown, malformed, inactive and expired slugs all get the exact same response so the
+// endpoint cannot be used to probe which links exist.
+const PROPOSAL_UNAVAILABLE = { error: 'Proposta expirada', expired: true };
+const isProposalAvailable = (proposal: { is_active?: boolean; expires_at?: string } | null) =>
+  Boolean(proposal && proposal.is_active && new Date(String(proposal.expires_at)).getTime() > Date.now());
+
+app.get("/api/proposal/:slug", proposalSlugLimiter, async (req, res) => {
   try {
     const { slug } = req.params;
     if (!supabase) return res.status(500).json({ error: "Supabase not configured" });
+    if (!/^[A-Za-z0-9]{8}$/.test(String(slug || ''))) return res.status(410).json(PROPOSAL_UNAVAILABLE);
 
     const { data: proposal, error: pErr } = await supabase.from('proposals')
       .select('id, slug, quote_id, is_active, expires_at, viewed_at, approved_at, created_at')
       .eq('slug', slug).maybeSingle();
 
-    if (pErr || !proposal) return res.status(404).json({ error: "Proposta não encontrada" });
-    if (!proposal.is_active || new Date(proposal.expires_at) < new Date()) {
-      return res.status(410).json({ error: "Proposta expirada", expired: true });
-    }
+    if (pErr) throw pErr;
+    if (!isProposalAvailable(proposal)) return res.status(410).json(PROPOSAL_UNAVAILABLE);
 
     // Buscar dados do orçamento + perfil do profissional
     const { data: quote, error: qErr } = await supabase.from('quotes')
       .select('id, quote_number, client_name, client_phone, client_email, client_vehicle_or_service, notes, items, subtotal, discount_total, taxes, total, valid_value_days, payment_instructions, status, profiles!inner(company_name, company_logo, address, whatsapp_number, quote_color, brand_name)')
       .eq('id', proposal.quote_id).single();
 
-    if (qErr || !quote) return res.status(404).json({ error: "Orçamento não encontrado" });
+    if (qErr || !quote) return res.status(410).json(PROPOSAL_UNAVAILABLE);
 
-    res.json({ proposal, quote });
+    // The link holder is not necessarily the client: contact data is masked in the public payload.
+    res.json({ proposal, quote: { ...quote, client_phone: maskPhone(quote.client_phone), client_email: maskEmail(quote.client_email) } });
   } catch (error) {
     console.error(`[ERRO] ${req.method} ${req.path}:`, error);
     res.status(500).json({ error: 'Erro ao buscar proposta.' });
   }
 });
 
-app.post("/api/proposal/:slug/viewed", async (req, res) => {
+app.post("/api/proposal/:slug/viewed", proposalSlugLimiter, async (req, res) => {
   try {
     const { slug } = req.params;
     if (!supabase) return res.status(500).json({ error: "Supabase not configured" });
+    if (!/^[A-Za-z0-9]{8}$/.test(String(slug || ''))) return res.status(410).json(PROPOSAL_UNAVAILABLE);
 
     const { data: proposal } = await supabase.from('proposals').select('id, quote_id, viewed_at, is_active, expires_at').eq('slug', slug).maybeSingle();
-    if (!proposal) return res.status(404).json({ error: "Proposta não encontrada" });
-    if (!proposal.is_active || new Date(proposal.expires_at).getTime() <= Date.now()) return res.status(410).json({ error: 'Proposta expirada' });
+    if (!isProposalAvailable(proposal)) return res.status(410).json(PROPOSAL_UNAVAILABLE);
 
     if (!proposal.viewed_at) {
       const viewedAt = new Date().toISOString();
