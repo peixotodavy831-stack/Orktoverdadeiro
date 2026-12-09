@@ -2,9 +2,26 @@ import type { WiaOperationalContext, WiaServiceResult } from './contracts.js';
 import { wiaDecisionSchema } from './contracts.js';
 import type { ToolExecutionContext } from './core-contracts.js';
 import type { ToolRegistry } from './tool-registry.js';
-import { enforceServerGuardrails, getModelProvider, MockModelProvider } from './model-provider.js';
+import { enforceServerGuardrails, MockModelProvider, resolveModelProvider } from './model-provider.js';
+import { envFlag, isProductionLike } from '../lib/runtime-env.js';
 
 type T0Route = { name: string; input: Record<string, unknown> };
+
+export const WIA_ALLOW_MOCK_FALLBACK = 'WIA_ALLOW_MOCK_FALLBACK';
+
+/** Raised when the real model is unavailable and the mock fallback is not allowed (W-01). */
+export class WiaUnavailableError extends Error {
+  readonly code = 'wia_provider_unavailable';
+  constructor(readonly reason: string) {
+    super(`WIA provider unavailable: ${reason}`);
+    this.name = 'WiaUnavailableError';
+  }
+}
+
+/** Mock fallback policy: explicit env flag; defaults to allowed in development and denied in production. */
+export function isMockFallbackAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
+  return envFlag(env[WIA_ALLOW_MOCK_FALLBACK], !isProductionLike(env));
+}
 
 export function routeT0Request(message: string): T0Route | null {
   const text = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -37,7 +54,9 @@ export async function decideWithWia(input: {
   context: WiaOperationalContext;
   sourceIds: string[];
   toolRuntime?: { registry: ToolRegistry; context: ToolExecutionContext };
+  env?: NodeJS.ProcessEnv;
 }): Promise<WiaServiceResult> {
+  const env = input.env ?? process.env;
   const route = routeT0Request(input.message);
   if (route && !input.toolRuntime) {
     return {
@@ -66,14 +85,25 @@ export async function decideWithWia(input: {
     };
   }
 
-  const provider = getModelProvider();
+  const resolution = resolveModelProvider(env);
+  const allowMock = isMockFallbackAllowed(env);
+  const fallbackWithMock = async (reason: string): Promise<WiaServiceResult> => {
+    if (!allowMock) throw new WiaUnavailableError(reason);
+    console.error(`[WiaOS] usando o provedor simulado (motivo: ${reason}).`);
+    const fallback = await new MockModelProvider().decide(input);
+    return { ...enforceServerGuardrails(input.message, fallback, input.sourceIds), path: 'model', toolExecutions: [], fallbackReason: reason };
+  };
+
+  // The requested real provider cannot even be built (missing key): never silent.
+  if (resolution.fallbackReason) return fallbackWithMock(resolution.fallbackReason);
+
+  const { provider } = resolution;
   try {
     const result = await provider.decide(input);
     return { ...enforceServerGuardrails(input.message, result, input.sourceIds), path: 'model', toolExecutions: [] };
   } catch (error) {
     if (provider.name === 'mock') throw error;
-    console.error('[WiaOS] provider indisponível; fallback seguro ativado:', error instanceof Error ? error.message : 'erro desconhecido');
-    const fallback = await new MockModelProvider().decide(input);
-    return { ...enforceServerGuardrails(input.message, fallback, input.sourceIds), path: 'model', toolExecutions: [] };
+    console.error('[WiaOS] provider indisponível:', error instanceof Error ? error.message : 'erro desconhecido');
+    return fallbackWithMock(`provider_error:${provider.name}`);
   }
 }

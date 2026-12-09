@@ -46,6 +46,8 @@ export interface ModelDecisionResult {
 export interface WiaServiceResult extends ModelDecisionResult {
   path: 't0' | 'model';
   toolExecutions: ToolExecution[];
+  /** Set only when the answer came from the mock because the real provider was missing or failed (W-01). */
+  fallbackReason?: string;
 }
 
 export interface ModelProvider {
