@@ -421,7 +421,11 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
     try {
       const res = await fetch('/api/auth/demo-login', { method: 'POST' });
       if (!res.ok) {
-        setAuthError('Erro ao acessar conta demo');
+        setAuthError(
+          res.status === 403 || res.status === 503
+            ? 'A conta demo está desativada neste ambiente. Crie sua conta para continuar.'
+            : 'Erro ao acessar conta demo',
+        );
         return;
       }
       const data = await res.json();

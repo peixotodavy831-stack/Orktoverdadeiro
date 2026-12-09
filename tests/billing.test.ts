@@ -156,10 +156,12 @@ test('a payment for an expired quote is recorded as orphan without touching the 
   assert.deepEqual([fake.rows('payment_records')[0].quote_id, fake.rows('payment_records')[0].user_id], [null, USER_ID]);
 });
 
-test('an orphan payment with no identifiable owner is only logged and still acknowledged', async () => {
+test('an orphan payment with no identifiable owner is kept in orphan_payments and still acknowledged', async () => {
   const response = await webhook(paymentEvent({ externalReference: QUOTE_ID, id: 'pay_unknown' }));
   assert.equal(response.status, 200);
   assert.equal(fake.rows('payment_records').length, 0);
+  assert.equal(fake.rows('orphan_payments').length, 1);
+  assert.equal(fake.rows('orphan_payments')[0].payment_id, 'pay_unknown');
 });
 
 test('a non-UUID payment reference never reaches the database as a quote id', async () => {

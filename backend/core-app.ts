@@ -892,8 +892,14 @@ async function recordOrphanPayment(payment: any, reason: string, ownerId: string
   }
   console.warn(`[ASAAS][PAGAMENTO_ORFAO] payment=${payment.id} motivo=${reason} valor=${Number(payment.value || 0)} dono=${userId || 'desconhecido'}`);
   if (!userId) {
-    // payment_records.user_id is NOT NULL: without an owner the payment can only be logged.
+    // payment_records.user_id is NOT NULL: without an owner the payment goes to orphan_payments
+    // (migration 202612090007) so the money stays traceable for manual reconciliation.
     console.error(`[ASAAS][PAGAMENTO_ORFAO] payment=${payment.id} sem dono identificável; requer conciliação manual.`);
+    const { error: orphanError } = await supabase.from('orphan_payments').upsert({
+      payment_id: payment.id, provider: 'asaas', amount: Number(payment.value || 0), reason,
+      raw_reference: payment.externalReference ? String(payment.externalReference).slice(0, 200) : null,
+    }, { onConflict: 'payment_id' });
+    if (orphanError) throw orphanError;
     return;
   }
   const { error } = await supabase.from('payment_records').upsert({
