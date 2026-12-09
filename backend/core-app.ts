@@ -136,17 +136,20 @@ const allowedOrigins = process.env.APP_ENV === 'staging'
 
 app.use((req, res, next) => {
   const origin = req.get('origin');
-  if (origin && !allowedOrigins.includes(origin)) {
+  // Same-origin requests (e.g. Vite modules served by this server on
+  // 127.0.0.1 or a non-default PORT) are always allowed.
+  const sameOrigin = Boolean(origin) && origin === `${req.protocol}://${req.get('host')}`;
+  if (origin && !sameOrigin && !allowedOrigins.includes(origin)) {
     logStructured('warn', 'security.origin_denied', { requestId: req.requestId });
     return res.status(403).json({ error: 'Origem não permitida.', category: 'origin_not_allowed', requestId: req.requestId });
   }
   next();
 });
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) callback(null, true);
-    else callback(new Error('Não permitido por CORS'));
-  }, credentials: true,
+app.use(cors((req, callback) => {
+  const origin = req.headers.origin;
+  const sameOrigin = Boolean(origin) && origin === `${(req as express.Request).protocol}://${req.headers.host}`;
+  if (!origin || sameOrigin || allowedOrigins.includes(origin)) callback(null, { origin: true, credentials: true });
+  else callback(new Error('Não permitido por CORS'));
 }));
 
 const globalLimiter = rateLimit({
