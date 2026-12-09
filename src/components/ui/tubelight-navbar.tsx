@@ -4,7 +4,7 @@ import { Dock, DockIcon, DockItem, DockLabel } from './dock';
 import WiaMark from '../wia/WiaMark';
 
 interface TubelightNavbarProps {
-  currentView: 'landing' | 'auth' | 'dashboard' | 'quotes' | 'create_quote' | 'quote_detail' | 'clients' | 'services' | 'settings' | 'analytics' | 'billing' | 'conversations' | 'conversation';
+  currentView: 'landing' | 'auth' | 'dashboard' | 'quotes' | 'create_quote' | 'quote_detail' | 'clients' | 'services' | 'settings' | 'analytics' | 'billing' | 'conversations' | 'inbox';
   setCurrentView: (view: any) => void;
   setSelectedQuoteId: (id: any) => void;
 }

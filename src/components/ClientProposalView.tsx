@@ -1,6 +1,7 @@
 ﻿import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { Clock, CheckCircle, XCircle, Loader2, Shield, DollarSign, AlertTriangle } from 'lucide-react';
+import { formatRemaining, isUrgent, remainingMs, shouldShowExpired } from '../lib/proposal-time';
 
 interface ProposalQuote {
   id: string;
@@ -30,15 +31,6 @@ function formatBRL(value: number): string {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 }
 
-function getTimeRemaining(expiresAt: string): string {
-  const diff = new Date(expiresAt).getTime() - Date.now();
-  if (diff <= 0) return '00:00';
-  if (diff >= 86400000) return `${Math.floor(diff / 86400000)} dias e ${Math.floor(diff % 86400000 / 3600000)} horas`;
-  const mins = Math.floor(diff / 60000);
-  const secs = Math.floor((diff % 60000) / 1000);
-  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-}
-
 interface ClientProposalViewProps {
   slug: string;
 }
@@ -47,8 +39,8 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
   const [data, setData] = useState<ProposalData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [expired, setExpired] = useState(false);
-  const [timeLeft, setTimeLeft] = useState('00:00');
+  const [loadExpired, setLoadExpired] = useState(false);
+  const [timeLeftMs, setTimeLeftMs] = useState<number | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [approved, setApproved] = useState(false);
   const [rejected, setRejected] = useState(false);
@@ -56,21 +48,46 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
   const [showPix, setShowPix] = useState(false);
   const [pixData, setPixData] = useState<{ qrCode: string | null; key: string | null } | null>(null);
   const [pixLoading, setPixLoading] = useState(false);
+  const [pixError, setPixError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  // S-13: páginas de proposta (/p/:slug) nunca devem ser indexadas (o servidor também envia X-Robots-Tag).
+  useEffect(() => {
+    const created: HTMLMetaElement[] = [];
+    for (const name of ['robots', 'googlebot']) {
+      let meta = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
+      const previous = meta?.content ?? null;
+      if (!meta) {
+        meta = document.createElement('meta');
+        meta.name = name;
+        document.head.appendChild(meta);
+        created.push(meta);
+      }
+      meta.content = 'noindex, nofollow, noarchive';
+      meta.dataset.previous = previous ?? '';
+    }
+    return () => {
+      for (const name of ['robots', 'googlebot']) {
+        const meta = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
+        if (!meta) continue;
+        if (created.includes(meta)) meta.remove();
+        else meta.content = meta.dataset.previous ?? '';
+      }
+    };
+  }, []);
 
   useEffect(() => { loadProposal(); }, [slug]);
 
   useEffect(() => {
     if (!data) return;
-    const updateTimeLeft = () => {
-      const remaining = getTimeRemaining(data.proposal.expires_at);
-      setTimeLeft(remaining);
-      if (remaining === '00:00') setExpired(true);
-      return remaining;
+    const tick = () => {
+      const ms = remainingMs(data.proposal.expires_at);
+      setTimeLeftMs(ms);
+      return ms;
     };
-    updateTimeLeft();
+    if (tick() <= 0) return;
     const timer = setInterval(() => {
-      if (updateTimeLeft() === '00:00') clearInterval(timer);
+      if (tick() <= 0) clearInterval(timer);
     }, 1000);
     return () => clearInterval(timer);
   }, [data]);
@@ -85,7 +102,7 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
       setLoading(true);
       const res = await fetch(`/api/proposal/${slug}`);
       const json = await res.json();
-      if (!res.ok) { if (json.expired) setExpired(true); setError(json.error || 'Proposta nao encontrada'); return; }
+      if (!res.ok) { if (json.expired) setLoadExpired(true); setError(json.error || 'Proposta nao encontrada'); return; }
       setData(json);
       fetch(`/api/proposal/${slug}/viewed`, { method: 'POST' });
     } catch { setError('Erro ao carregar proposta'); } finally { setLoading(false); }
@@ -115,12 +132,27 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
   };
 
   const handlePix = async () => {
+    if (pixLoading) return;
+    setPixError(null);
     try {
       setPixLoading(true);
       const res = await fetch(`/api/proposal/${slug}/pix`, { method: 'POST' });
-      const json = await res.json();
-      if (json.success) { setPixData(json.pix); setShowPix(true); }
-    } catch { alert('Erro ao gerar PIX'); } finally { setPixLoading(false); }
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !json.pix) {
+        setPixError(
+          res.status === 410
+            ? 'O prazo desta proposta terminou antes de gerar o PIX. Peça um novo link ao profissional.'
+            : (json && typeof json.error === 'string' && json.error) || 'Não foi possível gerar o PIX agora. Tente novamente em instantes.',
+        );
+        return;
+      }
+      setPixData(json.pix);
+      setShowPix(true);
+    } catch {
+      setPixError('Sem conexão para gerar o PIX. Verifique sua internet e tente novamente.');
+    } finally {
+      setPixLoading(false);
+    }
   };
 
   const copyPixKey = () => {
@@ -128,6 +160,10 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
   };
 
   if (loading) return (<div className="min-h-screen bg-zinc-950 flex items-center justify-center"><Loader2 className="w-8 h-8 text-orange-500 animate-spin" /></div>);
+
+  const accepted = approved || data?.quote.status === 'approved';
+  const timeExpired = timeLeftMs !== null && timeLeftMs <= 0;
+  const expired = loadExpired || shouldShowExpired({ timeExpired, accepted, paymentInProgress: showPix || pixLoading });
 
   if (error || expired) return (
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-4">
@@ -162,13 +198,15 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
       </div>
 
       <div className="max-w-2xl mx-auto px-4 py-6 space-y-4">
-        <div className="flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-2xl px-4 py-3">
-          <div className="flex items-center gap-2">
-            <Clock className="w-4 h-4 text-orange-500" />
-            <span className="text-xs text-zinc-400">Proposta valida por</span>
+        {!accepted && timeLeftMs !== null && (
+          <div className="flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-2xl px-4 py-3">
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 text-orange-500" />
+              <span className="text-xs text-zinc-400">Proposta valida por</span>
+            </div>
+            <span className={`font-mono text-sm font-bold ${isUrgent(timeLeftMs) ? 'text-red-500' : 'text-orange-500'}`}>{formatRemaining(timeLeftMs)}</span>
           </div>
-          <span className={`font-mono text-sm font-bold ${parseInt(timeLeft.split(':')[0]) < 5 ? 'text-red-500' : 'text-orange-500'}`}>{timeLeft}</span>
-        </div>
+        )}
 
         <div className="bg-zinc-900 border border-zinc-800 rounded-3xl overflow-hidden">
           <div className="h-2" style={{ backgroundColor: brand.quote_color || '#f97316' }} />
@@ -266,6 +304,9 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
               <DollarSign className="w-4 h-4" />
               {pixLoading ? 'Gerando...' : 'Pagar com PIX'}
             </button>
+            {pixError && (
+              <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-300">{pixError}</p>
+            )}
           </div>
         )}
 

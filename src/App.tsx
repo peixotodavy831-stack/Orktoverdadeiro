@@ -1,4 +1,5 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import { Timestamp } from './types';
 import {
   Zap,
@@ -12,26 +13,23 @@ import {
   Moon,
   LogOut as LogOutIcon,
   CheckCircle,
-  Clock,
   Sparkles,
   Phone,
-  DollarSign,
   Briefcase,
   AlertCircle,
-  XCircle,
   FileText,
   BarChart3,
-  HeartHandshake,
   Plus,
   CreditCard,
   Coins,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  MessageSquare
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Quote, SavedClient, SavedService, UserProfile } from './types';
-import { formatBRL, formatPhone } from './utils/format';
 import { supabase } from './lib/supabase';
+import { useInbox } from './hooks/useInbox';
 
 // Core UI Modules (kept as static — always needed)
 import LandingPage from './components/LandingPage';
@@ -56,7 +54,7 @@ const BillingPage = lazy(() => import('./components/BillingPage'));
 const AnalyticsPage = lazy(() => import('./components/AnalyticsPage'));
 const QuotesPage = lazy(() => import('./components/QuotesPage'));
 const WiaContactPage = lazy(() => import('./components/wia/WiaContactPage'));
-const ConversationView = lazy(() => import('./components/inbox/ConversationView'));
+const InboxPage = lazy(() => import('./components/inbox/InboxPage'));
 
 function PageFallback() {
   return (
@@ -111,7 +109,7 @@ export default function App() {
   });
 
   // Navigation & Viewing states
-    const [currentView, setCurrentView] = useState<'landing' | 'auth' | 'dashboard' | 'quotes' | 'create_quote' | 'quote_detail' | 'clients' | 'services' | 'settings' | 'analytics' | 'billing' | 'conversations' | 'conversation'>('landing');
+    const [currentView, setCurrentView] = useState<'landing' | 'auth' | 'dashboard' | 'quotes' | 'create_quote' | 'quote_detail' | 'clients' | 'services' | 'settings' | 'analytics' | 'billing' | 'conversations' | 'inbox'>('landing');
   const [selectedQuoteId, setSelectedQuoteId] = useState<string | null>(null);
   const [duplicateQuoteSource, setDuplicateQuoteSource] = useState<Quote | null>(null);
   const [editQuoteSource, setEditQuoteSource] = useState<Quote | null>(null);
@@ -137,34 +135,42 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [accessToken, setAccessToken] = useState<string | null>(null);
 
-  // Listen for Supabase auth state changes on mount
+  // Listen for Supabase auth state changes on mount.
+  // F-03: os dados do usuário só são carregados quando o user.id muda. Eventos como
+  // TOKEN_REFRESHED, retorno de foco da aba e o INITIAL_SESSION duplicado do boot
+  // apenas atualizam o token, sem refazer todo o loadUserData.
+  const loadedUserIdRef = useRef<string | null>(null);
   useEffect(() => {
-    supabase.auth.getSession()
-      .then(({ data: { session } }) => {
-        if (session?.user) {
-          const u = session.user;
-          setUser({ uid: u.id, displayName: u.user_metadata?.full_name || u.email?.split('@')[0] || 'Usuário', email: u.email, photoURL: u.user_metadata?.avatar_url || null });
-          setAccessToken(session.access_token);
-          setCurrentView(current => current === 'landing' || current === 'auth' ? 'dashboard' : current);
-          loadUserProfile(u.id, u);
-        }
-      })
-      .catch(err => console.error('[ORKTO] getSession error:', err))
-      .finally(() => setAuthLoading(false));
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const applySession = (session: Session | null) => {
       if (session?.user) {
         const u = session.user;
-        setUser({ uid: u.id, displayName: u.user_metadata?.full_name || u.email?.split('@')[0] || 'Usuário', email: u.email, photoURL: u.user_metadata?.avatar_url || null });
         setAccessToken(session.access_token);
+        setUser((prev: any) => prev?.uid === u.id
+          ? prev
+          : { uid: u.id, displayName: u.user_metadata?.full_name || u.email?.split('@')[0] || 'Usuário', email: u.email, photoURL: u.user_metadata?.avatar_url || null });
         setCurrentView(current => current === 'landing' || current === 'auth' ? 'dashboard' : current);
-        loadUserProfile(u.id, u);
+        if (loadedUserIdRef.current !== u.id) {
+          loadedUserIdRef.current = u.id;
+          loadUserProfile(u.id, u);
+        }
       } else {
+        loadedUserIdRef.current = null;
         setUser(null);
         setUserProfile(null);
         setAccessToken(null);
+        setQuotes([]);
+        setClients([]);
+        setServices([]);
+        setSelectedConversationId(null);
       }
-    });
+    };
+
+    supabase.auth.getSession()
+      .then(({ data: { session } }) => { if (session?.user) applySession(session); })
+      .catch(err => console.error('[ORKTO] getSession error:', err))
+      .finally(() => setAuthLoading(false));
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => applySession(session));
 
     return () => subscription.unsubscribe();
   }, []);
@@ -194,8 +200,6 @@ export default function App() {
         planPeriod: data.plan_period || 'monthly',
       };
       setUserProfile(profile);
-      const safeProfile = { ...profile };
-      localStorage.setItem('orkto_profile', JSON.stringify(safeProfile));
       loadUserData(uid);
     } else {
       const defaultProfile: UserProfile = {
@@ -269,37 +273,11 @@ export default function App() {
                 updatedAt: s.updated_at ? Timestamp.fromDate(new Date(s.updated_at)) : Timestamp.now(),
               }));
             setServices(mappedServices);
-
-            // Load conversations for swarm features
-            await loadConversations(uid);
           } catch (err) {
             console.error('Error loading user data:', err);
           }
         };
 
-        // Load conversations and approval tasks for swarm features
-        const loadConversations = async (uid: string) => {
-          try {
-            const token = (await supabase.auth.getSession()).data.session?.access_token;
-            const authHeaders: Record<string, string> = token ? { 'Authorization': `Bearer ${token}` } : {};
-
-            // Fetch conversations
-            const convRes = await fetch('/api/conversations', { headers: authHeaders });
-            if (convRes.ok) {
-              const data = await convRes.json();
-              setConversations(data);
-            }
-
-            // Fetch approval tasks
-            const aptRes = await fetch('/api/approval-tasks', { headers: authHeaders });
-            if (aptRes.ok) {
-              const data = await aptRes.json();
-              setApprovalTasks(data);
-            }
-          } catch (err) {
-            console.error('Error loading conversations:', err);
-          }
-        };
 
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
 
@@ -310,22 +288,21 @@ export default function App() {
   const [clients, setClients] = useState<SavedClient[]>([]);
   const [services, setServices] = useState<SavedService[]>([]);
 
+  // F-05: o perfil (CNPJ/CPF, telefone, endereço, PIX) não é mais persistido em localStorage.
+  // Remove cópias legadas deixadas por versões anteriores.
   useEffect(() => {
-    if (userProfile) {
-      const safeProfile = { ...userProfile };
-      // Remove dados legados caso uma versão anterior os tenha deixado em memória.
-      delete (safeProfile as Record<string, unknown>).asaasCustomerId;
-      delete (safeProfile as Record<string, unknown>).asaasApiKey;
-      localStorage.setItem('orkto_profile', JSON.stringify(safeProfile));
-    } else {
-      localStorage.removeItem('orkto_profile');
-    }
-  }, [userProfile]);
+    try { localStorage.removeItem('orkto_profile'); } catch { /* storage indisponível */ }
+  }, []);
 
   // Conversation/Inbox tracking state
-  const [conversations, setConversations] = useState<import('./types').Conversation[]>([]);
+  // Fonte única de dados da Inbox (conversas/aprovações): useInbox. Aprovações pendentes
+  // alimentam o badge de "Conversas"; a lista de conversas só carrega com a tela aberta.
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
-  const [approvalTasks, setApprovalTasks] = useState<import('./types').ApprovalTask[]>([]);
+  const inbox = useInbox({
+    enabled: !!user,
+    conversationsEnabled: currentView === 'inbox',
+    selectedConversationId,
+  });
   const [proposalSlug, setProposalSlug] = useState<string | null>(null);
 
   useEffect(() => {
@@ -334,27 +311,49 @@ export default function App() {
     if (match) setProposalSlug(match[1]);
   }, []);
 
-  // Public checkout state (?quoteId=XYZ)
-  const [publicQuoteId, setPublicQuoteId] = useState<string | null>(null);
-  const [publicQuote, setPublicQuote] = useState<Quote | null>(null);
-  const [publicQuoteUser, setPublicQuoteUser] = useState<UserProfile | null>(null);
-  const [publicQuoteLoading, setPublicQuoteLoading] = useState(false);
-  const [publicClientFeedback, setPublicClientFeedback] = useState<'approved' | 'rejected' | null>(null);
-  const [acceptModalOpen, setAcceptModalOpen] = useState(false);
-  const [approverName, setApproverName] = useState('');
-  const [acceptTermsCheckbox, setAcceptTermsCheckbox] = useState(false);
-  const [showPixDetails, setShowPixDetails] = useState(false);
-  const [isPixPaid, setIsPixPaid] = useState(false);
-  const [pixData, setPixData] = useState<{qrCode: string | null; key: string | null; paymentId: string} | null>(null);
-  const [pixLoading, setPixLoading] = useState(false);
-  const [pixError, setPixError] = useState('');
-
   // Toast state
   const [toast, setToast] = useState<{message: string; type: 'success' | 'error' | 'info'} | null>(null);
 
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
+  };
+
+  // F-04: exclusão/atualização de orçamento só mexem no estado depois de response.ok.
+  // Em erro, o estado não é alterado (nada a reverter) e o usuário recebe aviso.
+  const authedJsonHeaders = async (): Promise<Record<string, string>> => {
+    const token = (await supabase.auth.getSession()).data.session?.access_token;
+    return { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  };
+
+  const deleteQuoteRemote = async (quoteId: string): Promise<boolean> => {
+    try {
+      const response = await fetch('/api/quotes/' + encodeURIComponent(quoteId), { method: 'DELETE', headers: await authedJsonHeaders() });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      setQuotes(prev => prev.filter(q => q.id !== quoteId));
+      return true;
+    } catch (err) {
+      console.error('[ORKTO] delete quote failed:', err);
+      showToast('Não foi possível excluir o orçamento. Nada foi alterado; tente novamente.', 'error');
+      return false;
+    }
+  };
+
+  const updateQuoteRemote = async (updatedQuote: Quote): Promise<boolean> => {
+    try {
+      const response = await fetch('/api/quotes/' + encodeURIComponent(updatedQuote.id), {
+        method: 'PUT',
+        headers: await authedJsonHeaders(),
+        body: JSON.stringify(updatedQuote),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      setQuotes(prev => prev.map(item => item.id === updatedQuote.id ? updatedQuote : item));
+      return true;
+    } catch (err) {
+      console.error('[ORKTO] update quote failed:', err);
+      showToast('Não foi possível salvar a alteração do orçamento. Tente novamente.', 'error');
+      return false;
+    }
   };
 
   // Sidebar controls
@@ -396,72 +395,6 @@ export default function App() {
       setOnboardQuoteColor(userProfile.quoteColor || '#ff9f1c');
     }
   }, [userProfile]);
-
-  // Check URL query parameters for public quote approval view
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const quoteId = params.get('quoteId');
-    if (quoteId) {
-      setPublicQuoteId(quoteId);
-      loadPublicQuote(quoteId);
-    }
-  }, []);
-
-  const loadPublicQuote = async (quoteId: string) => {
-    setPublicQuoteLoading(true);
-    try {
-      const res = await fetch(`/api/quote/public/${quoteId}`);
-      if (!res.ok) {
-        setPublicQuote(null);
-        return;
-      }
-      const data = await res.json();
-
-      const mappedQuote: Quote = {
-        id: data.id,
-        userId: '',
-        quoteNumber: data.quote_number,
-        clientName: data.client_name,
-        clientPhone: data.client_phone,
-        clientEmail: data.client_email || '',
-        clientCompany: data.client_company || '',
-        clientVehicleOrService: data.client_vehicle_or_service || '',
-        notes: data.notes || '',
-        items: Array.isArray(data.items) ? data.items : (() => { try { return JSON.parse(data.items || '[]'); } catch { return []; } })(),
-        subtotal: Number(data.subtotal) || 0,
-        discountTotal: Number(data.discount_total) || 0,
-        taxes: Number(data.taxes) || 0,
-        total: Number(data.total) || 0,
-        validValueDays: data.valid_value_days || 15,
-        paymentInstructions: data.payment_instructions || '',
-        status: data.status || 'sent',
-        createdAt: data.created_at ? Timestamp.fromDate(new Date(data.created_at)) : Timestamp.now(),
-        updatedAt: data.updated_at ? Timestamp.fromDate(new Date(data.updated_at)) : Timestamp.now(),
-      };
-
-      const profiles = data.profiles;
-      const mappedUser: UserProfile = {
-        uid: '',
-        displayName: '',
-        email: '',
-        photoURL: profiles?.company_logo || null,
-        createdAt: Timestamp.now(),
-        companyName: profiles?.company_name || '',
-        quoteColor: profiles?.quote_color || '#FF9F1C',
-        address: profiles?.address || '',
-        whatsappNumber: profiles?.whatsapp_number || '',
-        brandName: profiles?.brand_name || '',
-      };
-
-      setPublicQuote(mappedQuote);
-      setPublicQuoteUser(mappedUser);
-    } catch (err) {
-      console.error("Error loading public quote:", err);
-      setPublicQuote(null);
-    } finally {
-      setPublicQuoteLoading(false);
-    }
-  };
 
   const handleOnboardSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -539,24 +472,6 @@ export default function App() {
     }
   };
 
-  // Public billing action feedback handler
-  const handlePublicStatusChange = async (newStatus: 'approved' | 'rejected') => {
-    if (!publicQuote) return;
-    try {
-      const endpoint = newStatus === 'approved' ? 'approve' : 'reject';
-      const res = await fetch(`/api/quote/${publicQuote.id}/${endpoint}`, { method: 'POST' });
-      if (res.ok) {
-        setPublicClientFeedback(newStatus);
-        setPublicQuote({ ...publicQuote, status: newStatus });
-      } else {
-        const err = await res.json();
-        console.error("Status change error:", err.error);
-      }
-    } catch (error) {
-      console.error(error);
-    }
-  };
-
   // Demo login — calls server-side endpoint (credentials not in bundle)
   const handleDemoSignInSuccess = async () => {
     setDemoView('dashboard');
@@ -621,417 +536,6 @@ export default function App() {
   // PROPOSAL VIEW (/p/{slug})
   if (proposalSlug) {
     return <ClientProposalView slug={proposalSlug} />;
-  }
-
-  // PUBLIC CUSTOMER APPROVAL VIEW (?quoteId=XYZ)
-  if (publicQuoteId) {
-    if (publicQuoteLoading) {
-      return (
-        <div className="flex items-center justify-center min-h-screen bg-zinc-950 text-white font-sans">
-          <div className="text-center space-y-3">
-            <Clock className="w-8 h-8 text-orange-500 animate-spin mx-auto" />
-            <p className="text-xs text-zinc-500 font-bold uppercase tracking-widest">Carregando Orcamento Digital...</p>
-          </div>
-        </div>
-      );
-    }
-
-    if (!publicQuote) {
-      return (
-        <div className="flex flex-col items-center justify-center min-h-screen bg-zinc-950 text-white p-6 font-sans text-center">
-          <AlertCircle className="w-16 h-16 text-orange-500 mb-4" style={{ color: '#FF9F1C' }} />
-          <h2 className="text-2xl font-display font-extrabold">Orçamento Não Encontrado</h2>
-          <p className="text-zinc-400 text-xs mt-1.5 max-w-sm leading-relaxed">Este link pode estar quebrado ou o orçamento foi deletado pelo estabelecimento.</p>
-          <a href="/" className="px-5 py-2.5 text-white font-bold rounded-xl mt-6 text-xs transition-colors cursor-pointer" style={{ backgroundColor: '#FF9F1C' }}>Acessar ORKTO</a>
-        </div>
-      );
-    }
-
-    return (
-      <>
-      <div className="min-h-screen bg-zinc-950 text-zinc-50 flex flex-col justify-between py-10 px-4 sm:px-6 relative overflow-x-hidden font-sans">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(249,115,22,0.06),transparent_45%)] pointer-events-none" />
-
-        {/* Banner with estimated reading time */}
-        <div className="max-w-2xl w-full mx-auto mb-6 flex items-center justify-between px-4 py-2.5 bg-zinc-900/50 border border-zinc-900 rounded-2xl text-xs text-zinc-400">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>⏱️ Leitura: 2 min • Visualizado em tempo real</span>
-          </div>
-          <span className="text-[9px] uppercase tracking-wider font-extrabold text-orange-400 bg-orange-950/20 px-2 py-0.5 rounded border border-orange-500/20">Proposta Segura</span>
-        </div>
-
-        <div className="max-w-2xl w-full mx-auto bg-white text-zinc-950 border border-zinc-200/80 rounded-[32px] p-6 sm:p-8 shadow-2xl relative border-t-8" style={{ borderColor: publicQuoteUser?.quoteColor || '#FF9F1C' }}>
-
-          <header className="flex flex-col sm:flex-row justify-between items-start gap-4 mb-8 pb-3 border-b border-zinc-100">
-            <div className="space-y-3">
-              {publicQuoteUser?.companyLogo && (
-                <div className="h-10 max-w-[180px] flex items-center justify-start overflow-hidden">
-                  <img src={publicQuoteUser.companyLogo} alt={publicQuoteUser.companyName} className="max-h-full object-contain animate-fadeIn" referrerPolicy="no-referrer" />
-                </div>
-              )}
-              <div>
-                <h1 className="text-2xl font-display font-extrabold tracking-tight uppercase text-zinc-900">{publicQuoteUser?.companyName || 'Estabelecimento Autorizado'}</h1>
-                <p className="text-xs text-zinc-500 mt-1">{publicQuoteUser?.address}</p>
-                <p className="text-xs text-zinc-500 font-mono font-bold mt-1">Nº da Proposta: #{publicQuote.quoteNumber}</p>
-              </div>
-            </div>
-
-            <div className="text-left sm:text-right">
-              {publicQuote.status === 'approved' ? (
-                <span className="px-3.5 py-1.5 bg-emerald-100 text-emerald-800 rounded-lg text-xs font-bold uppercase tracking-wider border border-emerald-250">Aprovado & Assinado</span>
-              ) : publicQuote.status === 'rejected' ? (
-                <span className="px-3.5 py-1.5 bg-red-100 text-red-800 rounded-lg text-xs font-bold uppercase tracking-wider border border-red-250">Recusado</span>
-              ) : (
-                <span className="px-3.5 py-1.5 bg-orange-100 text-orange-850 rounded-lg text-xs font-bold uppercase tracking-wider border border-orange-250">Aguardando Avaliação</span>
-              )}
-              <p className="text-[10px] text-zinc-400 font-mono mt-2">Validade: {publicQuote.validValueDays} dias</p>
-            </div>
-          </header>
-
-          {/* Client summary info */}
-          <div className="p-4 bg-zinc-50 rounded-2xl text-xs sm:text-sm space-y-1 mb-6 border border-zinc-150">
-            <span className="text-[9px] font-bold text-zinc-400 tracking-widest uppercase block">PROPOSTA COMERCIAL DESTINADA A:</span>
-            <p className="font-extrabold text-zinc-900 text-base">{publicQuote.clientName}</p>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-zinc-500 text-xs font-medium pt-1">
-              {publicQuote.clientEmail && <span>E-mail: {publicQuote.clientEmail}</span>}
-              <span>WhatsApp: {formatPhone(publicQuote.clientPhone)}</span>
-              {publicQuote.clientVehicleOrService && <span className="font-bold text-zinc-700 bg-zinc-200 px-1.5 rounded">{publicQuote.clientVehicleOrService}</span>}
-            </div>
-          </div>
-
-          {/* Timeline of events (Public tracking) */}
-          <div className="mb-6 bg-zinc-50/50 p-4 rounded-xl border border-zinc-100">
-            <span className="text-[9px] font-bold text-zinc-400 tracking-widest uppercase block mb-3">HISTÓRICO DE INTERAÇÕES</span>
-            <div className="space-y-2.5">
-              <div className="flex items-center gap-2.5 text-xs">
-                <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                <span className="text-zinc-500 font-medium">Proposta emitida por {publicQuoteUser?.companyName || 'Orkto Partner'}</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-xs">
-                <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                <span className="text-zinc-500 font-medium">Visualizada em ambiente seguro pelo cliente ({publicQuote.clientName})</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-xs">
-                <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                <span className="text-zinc-500 font-medium">Leitura e avaliação ativa do escopo técnico</span>
-              </div>
-              {publicQuote.status === 'approved' && (
-                <div className="flex items-center gap-2.5 text-xs">
-                  <div className="w-2 h-2 rounded-full bg-[#FF9F1C] animate-pulse shrink-0" />
-                  <span className="text-orange-600 font-extrabold uppercase">Aceite comercial digital assinado por: {approverName || publicQuote.clientName}</span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Table List of items */}
-          <div className="space-y-4 mb-8">
-            <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-widest border-b pb-1">Descritivo de Serviços & Itens</h3>
-            <div className="divide-y divide-zinc-100">
-              {publicQuote.items.map((item, index) => {
-                const itemSub = item.quantity * item.unitPrice;
-                const itemDisc = itemSub * (item.discount / 100);
-                const itemTotal = itemSub - itemDisc;
-
-                return (
-                  <div key={item.id || index} className="py-3 flex justify-between gap-4 text-xs sm:text-sm leading-tight">
-                    <div>
-                      <p className="font-bold text-zinc-900">{item.name}</p>
-                      {item.description && <p className="text-xs text-zinc-500 mt-1 leading-relaxed whitespace-pre-line">{item.description}</p>}
-                      <div className="flex items-center gap-2 mt-1.5 text-[10px] text-zinc-400 font-semibold font-mono">
-                        <span>{item.quantity}un x {formatBRL(item.unitPrice)}</span>
-                        {item.discount > 0 && <span className="font-bold text-emerald-600">-{item.discount}% desc.</span>}
-                      </div>
-                    </div>
-                    <span className="font-mono text-zinc-900 font-bold whitespace-nowrap align-bottom text-sm">{formatBRL(itemTotal)}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Interactive Observations and terms */}
-          {publicQuote.notes && (
-            <div className="p-4 bg-orange-50 rounded-2xl border border-orange-100/50 text-xs text-zinc-650 leading-relaxed mb-6">
-              <p className="font-bold text-zinc-700 mb-1 leading-none">Observações Estratégicas:</p>
-              {publicQuote.notes}
-            </div>
-          )}
-
-          {/* Payment Terms */}
-          {publicQuote.paymentInstructions && (
-            <div className="p-4 bg-zinc-50 rounded-2xl border border-zinc-150 text-xs text-zinc-500 mb-6 leading-relaxed">
-              <p className="font-bold text-zinc-700 mb-1 flex items-center gap-1.5 text-zinc-800">
-                <DollarSign className="w-4 h-4 text-[#FF9F1C]" />
-                Instruções e Política Comercial de Parceria:
-              </p>
-              <p className="whitespace-pre-line font-medium mt-1">{publicQuote.paymentInstructions}</p>
-            </div>
-          )}
-
-          {/* Quote Bill Sum totals */}
-          <div className="border-t border-zinc-200 pt-4 space-y-1.5 text-xs mb-8">
-            <div className="flex justify-between text-zinc-400 text-xs">
-              <span>Soma dos Entregáveis</span>
-              <span className="font-mono">{formatBRL(publicQuote.subtotal)}</span>
-            </div>
-
-            {publicQuote.discountTotal > 0 && (
-              <div className="flex justify-between text-emerald-650 font-bold text-xs">
-                <span>Desconto Exclusivo Concedido</span>
-                <span className="font-mono">-{formatBRL(publicQuote.discountTotal)}</span>
-              </div>
-            )}
-
-            {publicQuote.taxes > 0 && (
-              <div className="flex justify-between text-zinc-450 text-xs">
-                <span>Adicionais Técnicos / Encargos</span>
-                <span className="font-mono">+{formatBRL(publicQuote.taxes)}</span>
-              </div>
-            )}
-
-            <div className="flex justify-between items-center font-display font-extrabold text-lg border-t border-zinc-200 pt-3" style={{ color: publicQuoteUser?.quoteColor || '#FF9F1C' }}>
-              <span>Total Estimado</span>
-              <span className="font-display font-bold font-mono text-xl bg-zinc-50 border rounded-xl py-1 px-4 text-zinc-900 border-zinc-200">{formatBRL(publicQuote.total)}</span>
-            </div>
-          </div>
-
-          {/* FOLLOW-UP: Friendly nudge if proposal is pending */}
-          {publicQuote.status === 'pending' && (
-            <div className="p-3.5 bg-orange-50/60 border border-orange-100 rounded-2xl text-xs text-orange-900 mb-6 flex items-start gap-2">
-              <Sparkles className="w-4 h-4 shrink-0 text-[#FF9F1C] mt-0.5" />
-              <div>
-                <p className="font-bold leading-tight">Dúvidas sobre o escopo ou condições?</p>
-                <p className="text-[11px] opacity-90 mt-0.5">Negoceie ou fale com nosso especialista em tempo real pelo WhatsApp com toda velocidade.</p>
-                <a
-                  href={`https://wa.me/${publicQuoteUser?.whatsappNumber}?text=Olá! Estou vendo a proposta de número ${publicQuote.quoteNumber} e gostaria de tirar algumas dúvidas.`}
-                  target="_blank"
-                  referrerPolicy="no-referrer"
-                  className="inline-block mt-2 font-extrabold underline text-[11px] hover:text-[#FF9F1C]"
-                >
-                  Falar no WhatsApp →
-                </a>
-              </div>
-            </div>
-          )}
-
-          {/* Client actionable approval forms */}
-          {publicQuote.status === 'pending' && !acceptModalOpen && (
-            <div className="mt-8 pt-6 border-t border-zinc-200 flex flex-col sm:flex-row gap-3">
-              <button
-                onClick={() => setAcceptModalOpen(true)}
-                className="flex-1 py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm rounded-2xl transition-all shadow-lg flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
-              >
-                <CheckCircle className="w-5 h-5 animate-pulse" />
-                Aprovar & Assinar Proposta
-              </button>
-
-              <button
-                onClick={() => handlePublicStatusChange('rejected')}
-                className="py-4 px-6 bg-zinc-105 hover:bg-zinc-200 text-zinc-700 font-bold text-xs rounded-2xl transition-colors active:scale-95"
-              >
-                Recusar Proposta
-              </button>
-            </div>
-          )}
-
-          {/* Interactive Aceite Digital Inline Form Panel */}
-          {acceptModalOpen && publicQuote.status === 'pending' && (
-            <div className="p-5 bg-zinc-50 border border-zinc-200 rounded-2xl mb-6 space-y-4 mt-6 animate-fadeIn">
-              <div className="flex items-center justify-between border-b pb-2.5">
-                <h4 className="text-sm font-extrabold text-zinc-900 flex items-center gap-1.5 leading-none">
-                  <CheckCircle className="w-4 h-4 text-emerald-600" />
-                  Formulário de Aceite Digital Seguro
-                </h4>
-                <button type="button" onClick={() => setAcceptModalOpen(false)} className="text-zinc-400 hover:text-zinc-650 text-xs font-bold">Voltar</button>
-              </div>
-
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-[10px] uppercase tracking-wider font-extrabold text-zinc-400 mb-1">Nome Completo do Aprovador *</label>
-                  <input
-                    type="text"
-                    value={approverName}
-                    onChange={(e) => setApproverName(e.target.value)}
-                    placeholder="Seu nome oficial para assinatura"
-                    className="w-full px-3.5 py-2.5 bg-white border border-zinc-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 text-zinc-900"
-                    required
-                  />
-                </div>
-
-                <label className="flex items-start gap-2.5 text-[11px] text-zinc-650 font-semibold select-none cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={acceptTermsCheckbox}
-                    onChange={(e) => setAcceptTermsCheckbox(e.target.checked)}
-                    className="mt-0.5 text-emerald-600 focus:ring-emerald-500 rounded border-zinc-300"
-                  />
-                  <span>Declaro que li e estou de acordo com o escopo técnico, valores e condições estabelecidas na proposta.</span>
-                </label>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!approverName.trim()) {
-                      showToast('Por favor, informe seu nome completo para assinar.', 'error');
-                      return;
-                    }
-                    if (!acceptTermsCheckbox) {
-                      showToast('Marque a caixa de declaração para aprovar.', 'error');
-                      return;
-                    }
-                    handlePublicStatusChange('approved');
-                    setAcceptModalOpen(false);
-                    setShowPixDetails(true);
-                    setPixLoading(true);
-                    setPixError('');
-                    fetch(`/api/quote/${publicQuote?.id}/pix`, { method: 'POST' })
-                      .then(r => r.json())
-                      .then(data => {
-                        if (data.success && data.pix) {
-                          setPixData({ qrCode: data.pix.qrCode, key: data.pix.key, paymentId: data.paymentId });
-                        } else {
-                          setPixError('Não foi possível gerar PIX. Entre em contato.');
-                        }
-                      })
-                      .catch(() => setPixError('Erro ao gerar PIX'))
-                      .finally(() => setPixLoading(false));
-                  }}
-                  className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase tracking-widest rounded-xl transition-all"
-                >
-                  Confirmar Assinatura & Aprovar Proposta
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* PIX PAYMENT FLOW PANEL — REAL */}
-          {publicQuote.status === 'approved' && !isPixPaid && (
-            <div className="p-5 mt-6 bg-orange-500/5 border border-orange-500/15 rounded-2xl space-y-4">
-              <div className="flex items-center justify-between border-b border-orange-500/10 pb-2">
-                <h4 className="text-xs font-black text-orange-600 flex items-center gap-1.5 leading-none">
-                  <DollarSign className="w-4 h-4 text-[#FF9F1C] animate-pulse" />
-                  Pagamento via Pix
-                </h4>
-                <span className="text-[8px] uppercase tracking-wider font-extrabold bg-[#FF9F1C]/15 text-[#FF9F1C] px-2 py-0.5 rounded">Seguro Asaas</span>
-              </div>
-
-              {pixLoading ? (
-                <div className="flex items-center justify-center py-8 text-zinc-400 text-xs gap-2">
-                  <div className="w-4 h-4 border-2 border-zinc-600 border-t-[#FF9F1C] rounded-full animate-spin" />
-                  Gerando cobrança PIX...
-                </div>
-              ) : pixError ? (
-                <div className="text-center py-4">
-                  <p className="text-xs text-red-400">{pixError}</p>
-                </div>
-              ) : pixData ? (
-                <>
-                  <div className="flex flex-col sm:flex-row items-center gap-4 bg-zinc-900 p-4 rounded-xl text-white">
-                    {pixData.qrCode ? (
-                      <div className="w-32 h-32 bg-white p-2 rounded-lg flex items-center justify-center shrink-0">
-                        <img src={`data:image/png;base64,${pixData.qrCode}`} alt="PIX QR Code" className="w-full h-full object-contain" />
-                      </div>
-                    ) : (
-                      <div className="w-20 h-20 bg-zinc-800 rounded-lg flex items-center justify-center text-2xl">💳</div>
-                    )}
-                    <div className="flex-1 min-w-0 space-y-2 text-xs text-zinc-300">
-                      <p className="font-extrabold text-white">Pix Copia e Cola:</p>
-                      <p
-                        onClick={() => { navigator.clipboard?.writeText(pixData.key || ''); showToast('Chave PIX copiada!', 'success'); }}
-                        className="font-mono bg-zinc-950 p-2 border border-zinc-800 rounded text-[9px] break-all select-all text-[#FF9F1C] cursor-pointer hover:border-[#FF9F1C]/50"
-                      >
-                        {pixData.key || 'Indisponível'}
-                      </p>
-                      <p className="text-[10px] text-zinc-400">Valor: <span className="font-bold text-white">{formatBRL(publicQuote.total)}</span></p>
-                    </div>
-                  </div>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsPixPaid(true)}
-                      className="flex-1 py-2.5 bg-[#FF9F1C] hover:bg-orange-500 text-black font-extrabold text-xs uppercase tracking-wider rounded-xl transition-all"
-                    >
-                      Já Paguei — Confirmar
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div className="text-center py-4">
-                  <p className="text-xs text-zinc-400">Clique em "Gerar PIX" para pagar</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPixLoading(true);
-                      setPixError('');
-                      fetch(`/api/quote/${publicQuote?.id}/pix`, { method: 'POST' })
-                        .then(r => r.json())
-                        .then(data => {
-                          if (data.success && data.pix) {
-                            setPixData({ qrCode: data.pix.qrCode, key: data.pix.key, paymentId: data.paymentId });
-                          } else {
-                            setPixError('Não foi possível gerar PIX');
-                          }
-                        })
-                        .catch(() => setPixError('Erro ao gerar PIX'))
-                        .finally(() => setPixLoading(false));
-                    }}
-                    className="mt-3 px-6 py-2.5 bg-[#FF9F1C] text-black font-extrabold text-xs rounded-xl transition-all"
-                  >
-                    Gerar PIX
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Success screen card feedback */}
-          {(publicQuote.status === 'approved' && isPixPaid) && (
-            <div className="mt-8 p-5 bg-emerald-50 border border-emerald-100 rounded-3xl text-center space-y-1.5">
-              <div className="w-12 h-12 rounded-full bg-emerald-150 text-emerald-650 flex items-center justify-center mx-auto mb-2">
-                <HeartHandshake className="w-6 h-6 text-emerald-600 animate-pulse" />
-              </div>
-              <p className="text-base font-extrabold text-zinc-900 leading-none">Transação Confirmada!</p>
-              <p className="text-xs text-zinc-500">Seu sinal e aceite digital foram registrados com sucesso no pipeline comercial do parceiro.</p>
-            </div>
-          )}
-
-          {/* Success screen without Pix yet but already approved */}
-          {publicQuote.status === 'approved' && !isPixPaid && (
-            <div className="mt-8 p-5 bg-emerald-50 border border-emerald-100 rounded-3xl text-center space-y-1">
-              <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-2">
-                <CheckCircle className="w-5 h-5 text-emerald-500 animate-bounce" />
-              </div>
-              <p className="text-sm font-bold text-zinc-850">Proposta Comercial Aprovada!</p>
-              <p className="text-[10px] text-zinc-400">Excelente! O aceite digital foi assinado por: <span className="font-bold text-zinc-900">{approverName || publicQuote.clientName}</span>. Efetue o pagamento do sinal acima via Pix para iniciar imediatamente.</p>
-            </div>
-          )}
-
-          {/* Reject screen card feedback */}
-          {publicQuote.status === 'rejected' && (
-            <div className="mt-8 p-5 bg-red-50 border border-red-100 rounded-3xl text-center space-y-1">
-              <div className="w-10 h-10 rounded-full bg-red-150 text-red-650 flex items-center justify-center mx-auto mb-2">
-                <XCircle className="w-5 h-5 text-red-500" />
-              </div>
-              <p className="text-sm font-bold text-zinc-900">Proposta Recusada.</p>
-              <p className="text-xs text-zinc-500">A equipe da empresa parceira já foi notificada para ajustar o escopo ou condições gerais.</p>
-            </div>
-          )}
-        </div>
-
-        <div className="mt-10 text-center text-zinc-500 text-xs font-semibold uppercase tracking-wider leading-none">
-          ORKTO — Aceleração Comercial Inteligente.
-        </div>
-      </div>
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-[200] bg-zinc-900 text-white px-5 py-3 rounded-2xl border border-zinc-800 shadow-2xl text-sm font-bold max-w-xs flex items-center gap-2">
-          {toast.type === 'error' ? <AlertCircle className="w-4 h-4 text-red-400 shrink-0" /> : <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />}
-          {toast.message}
-        </div>
-      )}
-    </>
-    );
   }
 
   // LANDING PAGE ROUTE
@@ -1479,6 +983,22 @@ export default function App() {
                           <span>WIA</span>
                         </button>
 
+                        <button
+                          onClick={() => { setCurrentView('inbox'); setSelectedQuoteId(null); setIsSidebarOpen(false); }}
+                          className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${currentView === 'inbox' ? 'bg-orange-500 text-white shadow-xl shadow-orange-500/10' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900/40 dark:hover:text-white'}`}
+                        >
+                          <MessageSquare className="w-5 h-5" />
+                          <span>Conversas</span>
+                          {inbox.pendingApprovalCount > 0 && (
+                            <span
+                              className="ml-auto min-w-5 rounded-full bg-[#FF9F1C] px-1.5 py-0.5 text-center text-[10px] font-extrabold text-black"
+                              aria-label={`${inbox.pendingApprovalCount} aprovações pendentes`}
+                            >
+                              {inbox.pendingApprovalCount}
+                            </span>
+                          )}
+                        </button>
+
                         {!isSidebarCollapsed && <p className="px-4 pb-2 pt-4 text-[9px] font-bold uppercase tracking-[0.2em] text-zinc-400 dark:text-zinc-600">Ferramentas</p>}
 
                         <button
@@ -1640,11 +1160,7 @@ export default function App() {
                     setEditQuoteSource(quote);
                     setCurrentView('create_quote');
                   }}
-                   onDeleteQuote={async (quoteId) => {
-                     setQuotes(quotes.filter(q => q.id !== quoteId));
-                     const token = (await supabase.auth.getSession()).data.session?.access_token;
-                     await fetch('/api/quotes/' + quoteId, { method: 'DELETE', headers: { ...(token ? { 'Authorization': `Bearer ${token}` } : {}) } });
-                   }}
+                   onDeleteQuote={async (quoteId) => { await deleteQuoteRemote(quoteId); }}
                 />
                 </Suspense>
               </motion.div>
@@ -1730,17 +1246,13 @@ export default function App() {
                         setEditQuoteSource(null);
                         setCurrentView('create_quote');
                       }}
-                       onQuoteUpdated={async (updatedQuote) => {
-                         setQuotes(quotes.map(item => item.id === updatedQuote.id ? updatedQuote : item));
-                         const token = (await supabase.auth.getSession()).data.session?.access_token;
-                         await fetch('/api/quotes/' + updatedQuote.id, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) }, body: JSON.stringify(updatedQuote) });
-                       }}
+                       onQuoteUpdated={async (updatedQuote) => { await updateQuoteRemote(updatedQuote); }}
                        onQuoteDeleted={async (deletedId) => {
-                         setQuotes(quotes.filter(item => item.id !== deletedId));
-                         setSelectedQuoteId(null);
-                         setCurrentView('dashboard');
-                         const token = (await supabase.auth.getSession()).data.session?.access_token;
-                         await fetch('/api/quotes/' + deletedId, { method: 'DELETE', headers: { ...(token ? { 'Authorization': `Bearer ${token}` } : {}) } });
+                         const deleted = await deleteQuoteRemote(deletedId);
+                         if (deleted) {
+                           setSelectedQuoteId(null);
+                           setCurrentView('dashboard');
+                         }
                        }}
                     />
                   );
@@ -1909,28 +1421,17 @@ export default function App() {
                           </motion.div>
                         )}
 
-                        {currentView === 'conversation' && selectedConversationId && (
+                        {currentView === 'inbox' && (
                           <motion.div
-                            key="convDetail"
+                            key="inboxPage"
                             initial={{ opacity: 0, y: 5 }}
                             animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -5 }}
                           >
                             <Suspense fallback={<PageFallback />}>
-                            <ConversationView
-                              conversationId={selectedConversationId}
-                              onBack={() => {
-                                setSelectedConversationId(null);
-                                setCurrentView('conversations');
-                              }}
-                              onRefresh={async () => {
-                                const token = (await supabase.auth.getSession()).data.session?.access_token;
-                                const authHeaders: Record<string, string> = token ? { 'Authorization': `Bearer ${token}` } : {};
-                                const convRes = await fetch('/api/conversations', { headers: authHeaders });
-                                if (convRes.ok) setConversations(await convRes.json());
-                                const aptRes = await fetch('/api/approval-tasks', { headers: authHeaders });
-                                if (aptRes.ok) setApprovalTasks(await aptRes.json());
-                              }}
+                            <InboxPage
+                              inbox={inbox}
+                              selectedConversationId={selectedConversationId}
+                              onSelectConversation={setSelectedConversationId}
                             />
                             </Suspense>
                           </motion.div>
@@ -1955,6 +1456,7 @@ export default function App() {
             { label: 'Catálogo', active: currentView === 'services', onClick: () => { setSelectedQuoteId(null); setCurrentView('services'); } },
             { label: 'Analytics', active: currentView === 'analytics', onClick: () => { setSelectedQuoteId(null); setCurrentView('analytics'); } },
                         { label: 'WIA', active: currentView === 'conversations', onClick: () => { setSelectedQuoteId(null); setCurrentView('conversations'); } },
+                        { label: inbox.pendingApprovalCount > 0 ? `Conversas (${inbox.pendingApprovalCount})` : 'Conversas', active: currentView === 'inbox', onClick: () => { setSelectedQuoteId(null); setCurrentView('inbox'); } },
                         { label: 'Configurações', active: currentView === 'settings', onClick: () => { setSelectedQuoteId(null); setCurrentView('settings'); } },
             { label: 'Planos', active: currentView === 'billing', onClick: () => { setSelectedQuoteId(null); setCurrentView('billing'); } },
           ]}
