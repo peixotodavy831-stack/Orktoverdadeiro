@@ -8,6 +8,7 @@ import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import crypto from "crypto";
+import { resolveDemoLogin } from './lib/runtime-env.js';
 import { decideWithWia } from './wiaos/wia-service.js';
 import { createT0ToolRegistry, SupabaseT0DataSource } from './wiaos/t0-tools.js';
 import {
@@ -551,29 +552,34 @@ app.post("/api/proposal/:slug/reject", async (req, res) => {
 });
 
 app.post("/api/auth/demo-login", async (req, res) => {
-  if (process.env.VERCEL_ENV === 'production' || process.env.ASAAS_ENVIRONMENT === 'production') {
-    return res.status(403).json({ error: 'Modo demo indisponível em produção. Crie uma conta.' });
+  // S-01: demo login only exists with ENABLE_DEMO_LOGIN=true, outside production,
+  // and with a password provided by DEMO_LOGIN_PASSWORD (no credentials in code).
+  const demo = resolveDemoLogin(process.env);
+  if (!demo.enabled) {
+    if (demo.reason === 'missing_password') {
+      return res.status(503).json({ error: 'Modo demo não configurado.', code: 'demo_login_not_configured' });
+    }
+    return res.status(403).json({ error: 'Modo demo indisponível. Crie uma conta.', code: 'demo_login_disabled' });
   }
-  if (!supabaseClient || !supabase) return res.status(500).json({ error: "Supabase not configured" });
+  if (!supabaseClient || !supabase) return res.status(503).json({ error: "Supabase not configured" });
   try {
-    const { data, error } = await supabaseClient.auth.signInWithPassword({ email: 'demo@orkto.co', password: 'demo123456' });
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email: demo.email, password: demo.password });
     if (!error && data.session) {
       return res.json({ session: data.session });
     }
     // Create demo user with admin API (auto-confirms email, bypasses confirmation)
-    const { data: createData, error: createError } = await supabase.auth.admin.createUser({
-      email: 'demo@orkto.co',
-      password: 'demo123456',
+    const { error: createError } = await supabase.auth.admin.createUser({
+      email: demo.email,
+      password: demo.password,
       email_confirm: true,
       user_metadata: { full_name: 'Dono do Negócio' },
     });
-    console.log('[DEMO] createUser result:', JSON.stringify({ createData: !!createData, createError: createError?.message }));
     if (createError && !createError.message?.includes('already been registered')) {
       throw createError;
     }
     // Now sign in
     const { data: sessionData, error: sessionError } = await supabaseClient.auth.signInWithPassword({
-      email: 'demo@orkto.co', password: 'demo123456',
+      email: demo.email, password: demo.password,
     });
     if (sessionError) throw sessionError;
     res.json({ session: sessionData.session });
