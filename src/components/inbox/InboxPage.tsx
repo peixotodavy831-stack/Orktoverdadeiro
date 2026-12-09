@@ -95,6 +95,7 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
   const [replyContent, setReplyContent] = useState('');
   const [queueOpen, setQueueOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const paneRef = useRef<HTMLElement>(null);
 
   // Sair da tela efetiva já o que está na janela de desfazer (o hook também cobre fechar a aba).
   const flushRef = useRef(flushStaged);
@@ -139,6 +140,12 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
   }, [detail?.messages.length, conversationApprovals.length]);
+
+  // Ao abrir uma conversa ou a fila, o foco vai para o painel: assim Enter/Esc/R valem de imediato
+  // (com o foco num botão, Enter continua sendo a ação nativa dele).
+  useEffect(() => {
+    if (paneVisible || isDesktop) paneRef.current?.focus({ preventScroll: true });
+  }, [selectedConversationId, queueOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isBusy = useCallback((id: string) => pending.has(actionKey('approve', id)) || pending.has(actionKey('reject', id)), [pending]);
 
@@ -234,7 +241,7 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
             className="squircle h-11 w-full rounded-control border border-ctl bg-transparent pl-10 pr-3 text-[0.9375rem] text-fg placeholder:text-fg-3 focus:border-accent focus:shadow-focus focus:outline-none"
           />
         </div>
-        <div role="group" aria-label="Filtrar conversas" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        <div role="group" aria-label="Filtrar conversas" className="flex flex-wrap gap-2">
           {listFilters.map(id => {
             const on = effectiveFilter === id;
             return (
@@ -418,17 +425,18 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
             rows={1}
             maxLength={MAX_REPLY_LENGTH}
             disabled={sendingReply}
-            placeholder="Escreva a resposta ao cliente"
+            placeholder="Responder ao cliente"
             className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-base text-fg placeholder:text-fg-3 focus:outline-none disabled:opacity-60"
           />
           <button
             type="submit"
             disabled={sendingReply || !replyContent.trim()}
             aria-busy={sendingReply}
-            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-control bg-accent px-4 text-[0.9375rem] font-semibold text-on-accent transition-[filter] hover:brightness-110 disabled:bg-surface-2 disabled:text-fg-3"
+            aria-label="Enviar resposta"
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-control bg-accent px-3.5 text-[0.9375rem] font-semibold text-on-accent transition-[filter] hover:brightness-110 disabled:bg-surface-2 disabled:text-fg-3 sm:px-4"
           >
             <Send aria-hidden="true" className="h-4 w-4" />
-            {sendingReply ? 'Enviando…' : 'Enviar'}
+            <span className="hidden sm:inline">{sendingReply ? 'Enviando…' : 'Enviar'}</span>
           </button>
         </div>
         <p className="mt-2 text-xs text-fg-3">
@@ -459,8 +467,10 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
       {listPane}
       <section
         key={selectedConversationId ?? (queueOpen ? 'queue' : 'none')}
+        ref={paneRef}
+        tabIndex={-1}
         aria-label={selectedConversationId ? 'Conversa' : 'Fila de aprovações'}
-        className={`${paneVisible ? 'pane-in flex' : 'hidden lg:flex'} min-h-0 min-w-0 flex-1 flex-col bg-bg`}
+        className={`${paneVisible ? 'pane-in flex' : 'hidden lg:flex'} min-h-0 min-w-0 flex-1 flex-col bg-bg focus:outline-none`}
       >
         {selectedConversationId ? threadPane : queuePane}
       </section>

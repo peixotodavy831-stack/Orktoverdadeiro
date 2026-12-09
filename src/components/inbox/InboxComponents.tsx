@@ -211,10 +211,10 @@ export function ApprovalCard({
       aria-label={`${taskTypeLabel(task.taskType)}${conversationLabel ? ` para ${conversationLabel}` : ''}`}
       className={`squircle relative overflow-hidden rounded-panel border bg-surface p-4 shadow-card sm:p-5 ${active && !locked ? 'border-accent/50' : 'border-line-strong'}`}
     >
-      <header className="flex items-center gap-3">
+      <header className="flex items-start gap-3">
         <WiaMark size={32} className="h-8 w-8 rounded-control bg-surface-2" />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[0.9375rem] font-semibold text-fg">{taskTypeLabel(task.taskType)}</h3>
+          <h3 className="text-[0.9375rem] font-semibold leading-snug text-fg">{taskTypeLabel(task.taskType)}</h3>
           {conversationLabel && (
             onOpenConversation ? (
               <button type="button" data-compact onClick={onOpenConversation} className="touch-area inline-flex items-center gap-0.5 text-[0.8125rem] text-fg-2 hover:text-fg">

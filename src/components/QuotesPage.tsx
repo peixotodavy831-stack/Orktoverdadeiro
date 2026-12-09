@@ -683,9 +683,12 @@ export default function QuotesPage({
                             <button
                               type="button"
                               onClick={() => setActiveDropdownId(activeDropdownId === quote.id ? null : quote.id)}
+                              aria-label={`Mais ações do orçamento ${quote.quoteNumber}`}
+                              aria-haspopup="menu"
+                              aria-expanded={activeDropdownId === quote.id}
                               className="p-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-white rounded-lg transition-all"
                             >
-                              <MoreVertical className="w-3.5 h-3.5" />
+                              <MoreVertical className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
 
                             <AnimatePresence>
