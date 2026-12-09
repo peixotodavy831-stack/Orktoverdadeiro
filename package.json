@@ -15,7 +15,7 @@
     "test:t0": "tsx --test tests/t0-tools.test.ts",
     "test:app-factory": "tsx --test tests/app-factory.test.ts",
     "test:tenancy": "tsx --test tests/tenant-context.test.ts",
-    "test:front": "tsx --test tests/inbox-api.test.ts tests/inbox-state.test.ts tests/proposal-time.test.ts",
+    "test:front": "tsx --test tests/inbox-api.test.ts tests/inbox-state.test.ts tests/proposal-time.test.ts tests/inbox-undo.test.ts",
     "test:boot": "tsx --test tests/boot-without-resend.test.ts",
     "test:demo-login": "tsx --test tests/demo-login.test.ts",
     "test:quote-email": "tsx --test tests/quote-email.test.ts",

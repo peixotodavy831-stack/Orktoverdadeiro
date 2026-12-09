@@ -6,6 +6,9 @@ import {
   addPending,
   availableFilters,
   checkReply,
+  contactFirstName,
+  conversationsAwaiting,
+  sortAwaitingFirst,
   conversationTitle,
   countPendingApprovals,
   filterConversations,
@@ -99,4 +102,22 @@ test('apresentação: título, telefone e tempo relativo', () => {
   assert.equal(formatRelativeTime('2026-12-01T11:59:40Z', now), 'agora');
   assert.equal(formatRelativeTime('2026-12-01T11:30:00Z', now), '30m atrás');
   assert.equal(formatRelativeTime('2026-12-01T09:00:00Z', now), '3h atrás');
+});
+
+test('primeiro nome: usa a primeira palavra; telefone ou vazio vira "o cliente"', () => {
+  assert.equal(contactFirstName('Mariana Costa'), 'Mariana');
+  assert.equal(contactFirstName('  João  '), 'João');
+  assert.equal(contactFirstName('(21) 95555-4444'), 'o cliente');
+  assert.equal(contactFirstName('+5511999998888'), 'o cliente');
+  assert.equal(contactFirstName(''), 'o cliente');
+  assert.equal(contactFirstName(null), 'o cliente');
+});
+
+test('ordenação: quem aguarda o operador vem primeiro, sem embaralhar o resto; tarefas agendadas não contam', () => {
+  const list = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+  assert.deepEqual(sortAwaitingFirst(list, new Set(['c', 'b'])).map(x => x.id), ['b', 'c', 'a', 'd']);
+  assert.deepEqual(sortAwaitingFirst(list, new Set()).map(x => x.id), ['a', 'b', 'c', 'd']);
+  const tasks = [task({ id: 't1', conversationId: 'c1' }), task({ id: 't2', conversationId: 'c2' }), task({ id: 't3', conversationId: 'c3', status: 'approved' })];
+  assert.deepEqual([...conversationsAwaiting(tasks)].sort(), ['c1', 'c2']);
+  assert.deepEqual([...conversationsAwaiting(tasks, new Set(['t2']))], ['c1']);
 });

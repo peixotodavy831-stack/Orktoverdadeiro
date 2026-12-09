@@ -36,7 +36,7 @@ export default function OrktoLogo({
     sm: 'h-[14px] w-[18px] border-[3px] rounded-[4px]',
     md: 'h-[19px] w-[24px] border-[4.5px] rounded-[6px]',
     lg: 'h-[24px] w-[31px] border-[5.5px] rounded-[8px]',
-    xl: 'h-[38px] w-[49px] md:h-[46px] md:w-[60px] border-[9px] md:border-[11px] rounded-[11px] md:rounded-[14px] shadow-[0_0_15px_rgba(255,159,28,0.15)]',
+    xl: 'h-[38px] w-[49px] md:h-[46px] md:w-[60px] border-[9px] md:border-[11px] rounded-[11px] md:rounded-[14px] shadow-[0_0_15px_rgba(255,138,0,0.15)]',
   };
 
   const sloganClasses = {

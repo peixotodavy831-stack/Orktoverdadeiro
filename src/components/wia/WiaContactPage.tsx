@@ -113,12 +113,12 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-semibold tracking-tight text-white">WIA</h1>
-              <span className="rounded-full border border-[#FF8A00]/25 bg-[#FF8A00]/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-[#FF8A00]">Contato direto</span>
+              <span className="rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-[0.12em] text-accent">Contato direto</span>
             </div>
             <p className="text-xs text-zinc-400">Converse com sua operação. A WIA prepara; você decide.</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-[11px] text-zinc-500">
+        <div className="flex items-center gap-2 text-xs text-fg-3">
           <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400" />
           Contexto da operação disponível
         </div>
@@ -143,8 +143,8 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
                   <div className={`min-w-0 max-w-[88%] rounded-2xl px-3.5 py-3 text-[14px] leading-6 sm:max-w-2xl sm:px-4 ${chatMessage.role === 'user' ? 'rounded-tr-md bg-zinc-800 text-white' : 'rounded-tl-md border border-zinc-800 bg-[#141517] text-zinc-200'}`}>
                     <p>{chatMessage.content}</p>
                     {chatMessage.role === 'wia' && chatMessage.mode && (
-                      <div className="mt-3 flex flex-wrap gap-2 border-t border-zinc-800 pt-3 text-[10px] leading-none">
-                        <span className={`rounded-full border px-2 py-1 ${chatMessage.mode === 'live' ? 'border-emerald-500/25 text-emerald-400' : 'border-zinc-700 text-zinc-500'}`}>
+                      <div className="mt-3 flex flex-wrap gap-2 border-t border-zinc-800 pt-3 text-xs leading-none">
+                        <span className={`rounded-full border px-2 py-1 ${chatMessage.mode === 'live' ? 'border-emerald-500/25 text-emerald-400' : 'border-zinc-700 text-fg-3'}`}>
                           {chatMessage.mode !== 'live'
                             ? 'Modo seguro simulado'
                             : chatMessage.provider === 'gemini'
@@ -155,10 +155,10 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
                                   ? 'Consulta operacional'
                                   : 'IA ativa'}
                         </span>
-                        <span className="rounded-full border border-zinc-700 px-2 py-1 text-zinc-500">
+                        <span className="rounded-full border border-zinc-700 px-2 py-1 text-fg-3">
                           {chatMessage.sourceCount || 0} fonte{chatMessage.sourceCount === 1 ? '' : 's'} verificada{chatMessage.sourceCount === 1 ? '' : 's'}
                         </span>
-                        {chatMessage.requiresApproval && <span className="rounded-full border border-[#FF8A00]/25 px-2 py-1 text-[#FF8A00]">Requer aprovação</span>}
+                        {chatMessage.requiresApproval && <span className="rounded-full border border-accent/25 px-2 py-1 text-accent">Requer aprovação</span>}
                       </div>
                     )}
                   </div>
@@ -170,7 +170,7 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
                 <div className="flex items-center gap-3" role="status" aria-label="WIA está preparando uma resposta">
                   <WiaMark size={38} className="h-9 w-9" />
                   <div className="flex gap-1 rounded-2xl rounded-tl-md border border-zinc-800 bg-[#141517] px-4 py-4">
-                    {[0, 1, 2].map(item => <span key={item} className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#FF8A00]" style={{ animationDelay: `${item * 120}ms` }} />)}
+                    {[0, 1, 2].map(item => <span key={item} className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" style={{ animationDelay: `${item * 120}ms` }} />)}
                   </div>
                 </div>
               )}
@@ -181,7 +181,7 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
             <div className="mx-auto w-full max-w-3xl">
               <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
                 {suggestions.map(suggestion => (
-                  <button key={suggestion} type="button" onClick={() => sendMessage(suggestion)} disabled={sending} className="min-h-10 shrink-0 whitespace-nowrap rounded-full border border-zinc-800 bg-[#151618] px-3 text-[11px] text-zinc-400 transition-colors hover:border-[#FF8A00]/40 hover:text-white disabled:opacity-50">
+                  <button key={suggestion} type="button" onClick={() => sendMessage(suggestion)} disabled={sending} className="min-h-10 shrink-0 whitespace-nowrap rounded-full border border-zinc-800 bg-[#151618] px-3 text-xs text-zinc-400 transition-colors hover:border-accent/40 hover:text-white disabled:opacity-50">
                     {suggestion}
                   </button>
                 ))}
@@ -197,26 +197,26 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
                 efforts={['Equilibrado']}
                 className="max-w-none"
               />
-              <p className="mt-2 text-center text-[10px] text-zinc-500">A WIA prepara recomendações. Ações sensíveis continuam sob seu controle.</p>
+              <p className="mt-2 text-center text-xs text-fg-3">A WIA prepara recomendações. Ações sensíveis continuam sob seu controle.</p>
             </div>
           </div>
         </section>
 
         <aside className="hidden min-w-0 flex-col border-l border-zinc-800 bg-[#0e0f10] p-5 lg:flex">
           <h2 className="text-sm font-semibold text-white">Contexto desta conversa</h2>
-          <p className="mt-1 text-xs leading-5 text-zinc-600">Informações usadas para responder com mais precisão.</p>
+          <p className="mt-1 text-xs leading-5 text-fg-3">Informações usadas para responder com mais precisão.</p>
           <div className="mt-5 space-y-3">
             <ContextCard icon={Target} title="Objetivo atual" value="Entender e avançar a operação" />
             <ContextCard icon={Clock3} title="Período analisado" value="Dados disponíveis agora" />
             <ContextCard icon={Sparkles} title="Fontes consideradas" value="Orçamentos disponíveis" />
             <ContextCard icon={ShieldCheck} title="Autonomia da WIA" value="Sugerindo · controle humano" accent />
           </div>
-          <div className="mt-5 rounded-2xl border border-[#FF8A00]/25 bg-[#FF8A00]/5 p-4">
+          <div className="mt-5 rounded-2xl border border-accent/25 bg-accent/5 p-4">
             <div className="flex items-center gap-3">
               <WiaMark size={38} className="h-9 w-9" />
               <div>
                 <p className="text-xs font-semibold text-white">Canal direto com a WIA</p>
-                <p className="mt-1 text-[10px] leading-4 text-zinc-500">Este é o único espaço dedicado para conversar diretamente com ela.</p>
+                <p className="mt-1 text-xs leading-4 text-fg-3">Este é o único espaço dedicado para conversar diretamente com ela.</p>
               </div>
             </div>
           </div>
@@ -230,13 +230,13 @@ function ContextCard({ icon: Icon, title, value, accent = false }: { icon: typeo
   return (
     <div className="rounded-2xl border border-zinc-800 bg-[#141517] p-4">
       <div className="flex items-start gap-3">
-        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${accent ? 'text-[#FF8A00]' : 'text-zinc-400'}`} />
+        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${accent ? 'text-accent' : 'text-zinc-400'}`} />
         <div>
           <p className="text-xs font-medium text-zinc-200">{title}</p>
-          <p className="mt-1 text-[11px] leading-4 text-zinc-500">{value}</p>
+          <p className="mt-1 text-xs leading-4 text-fg-3">{value}</p>
         </div>
       </div>
-      {accent && <div className="mt-3 flex items-center gap-2 text-[10px] text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" />Dentro das regras ativas</div>}
+      {accent && <div className="mt-3 flex items-center gap-2 text-xs text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" />Dentro das regras ativas</div>}
     </div>
   );
 }

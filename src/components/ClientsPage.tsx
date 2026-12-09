@@ -1,3 +1,4 @@
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -45,6 +46,7 @@ export default function ClientsPage({
 }: ClientsPageProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddOpen, setIsAddOpen] = useState(false);
+  useEscapeKey(isAddOpen, () => setIsAddOpen(false));
   const [selectedClientHistory, setSelectedClientHistory] = useState<SavedClient | null>(null);
 
   // Form states (Add Client)
@@ -205,13 +207,13 @@ export default function ClientsPage({
             Base de Clientes
           </h1>
           <p className="text-zinc-500 dark:text-zinc-400 text-sm">
-            Gerencie o histórico de vendas, carros contratados e aprovações de cada cliente.
+            Gerencie o histórico de conversas, propostas e aprovações de cada cliente.
           </p>
         </div>
 
         <button
           onClick={() => setIsAddOpen(true)}
-          className="flex items-center justify-center gap-2 px-5 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-2xl text-sm font-bold transition-all shadow-md shadow-orange-505/10 active:scale-95 text-center"
+          className="flex items-center justify-center gap-2 px-5 py-3 bg-accent hover:bg-accent/90 text-on-accent rounded-2xl text-sm font-bold transition-all shadow-md shadow-accent/10 active:scale-95 text-center"
         >
           <UserPlus className="w-5 h-5" />
           Novo Cliente
@@ -235,12 +237,12 @@ export default function ClientsPage({
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Buscar cliente por nome, telefone ou área de projeto..."
-          className="w-full pl-12 pr-4 py-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all font-medium dark:text-white"
+          className="w-full pl-12 pr-4 py-3 bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all font-medium dark:text-white"
         />
       </div>
 
       {/* Clients list table */}
-      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl overflow-hidden shadow-xl">
+      <div className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-3xl overflow-hidden shadow-xl">
         {filteredClients.length === 0 ? (
           <div className="p-16 text-center">
             <div className="w-16 h-16 bg-zinc-50 dark:bg-zinc-800 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -269,28 +271,28 @@ export default function ClientsPage({
                       </div>
                       <button
                         onClick={() => setSelectedClientHistory(client)}
-                        className="px-2.5 py-1.5 bg-orange-50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 text-[10px] font-bold rounded-xl hover:bg-orange-100 transition-colors flex items-center gap-1 shrink-0"
+                        className="px-2.5 py-1.5 bg-accent/10 dark:bg-accent/20 text-accent-ink dark:text-accent text-xs font-bold rounded-xl hover:bg-accent/10 transition-colors flex items-center gap-1 shrink-0"
                       >
                         <History className="w-3 h-3" />
                         Histórico
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 text-[11px] pt-1 border-t border-zinc-100 dark:border-zinc-800/60">
+                    <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-zinc-100 dark:border-line/60">
                       <div>
-                        <p className="text-zinc-400 uppercase tracking-wider text-[9px] font-bold mb-0.5">Telefone</p>
+                        <p className="text-zinc-400 uppercase tracking-wider text-xs font-bold mb-0.5">Telefone</p>
                         <p className="font-mono text-zinc-700 dark:text-zinc-300 font-bold">{formatPhone(client.phone)}</p>
                       </div>
                       <div>
-                        <p className="text-zinc-400 uppercase tracking-wider text-[9px] font-bold mb-0.5">Orçamentos</p>
+                        <p className="text-zinc-400 uppercase tracking-wider text-xs font-bold mb-0.5">Orçamentos</p>
                         <p className="text-zinc-700 dark:text-zinc-300 font-bold">{metrics.quoteCount}</p>
                       </div>
                       <div>
-                        <p className="text-zinc-400 uppercase tracking-wider text-[9px] font-bold mb-0.5">Último Contato</p>
+                        <p className="text-zinc-400 uppercase tracking-wider text-xs font-bold mb-0.5">Último Contato</p>
                         <p className="font-mono text-zinc-500 font-bold">{formatDate(metrics.lastContact)}</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-zinc-400 uppercase tracking-wider text-[9px] font-bold mb-0.5 text-right">Aprovado</p>
+                        <p className="text-zinc-400 uppercase tracking-wider text-xs font-bold mb-0.5 text-right">Aprovado</p>
                         <p className="font-display font-extrabold text-emerald-600">{metrics.revenueBRL}</p>
                       </div>
                     </div>
@@ -303,7 +305,7 @@ export default function ClientsPage({
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">
                 <thead>
-                  <tr className="bg-zinc-50 dark:bg-zinc-950 font-bold text-zinc-400 border-b border-zinc-200 dark:border-zinc-800 uppercase tracking-widest text-[10px]">
+                  <tr className="bg-zinc-50 dark:bg-bg font-bold text-zinc-400 border-b border-zinc-200 dark:border-line uppercase tracking-widest text-xs">
                     <th className="p-4 pl-6">Cliente</th>
                     <th className="p-4">WhatsApp / Celular</th>
                     <th className="p-4">Orçamentos</th>
@@ -355,7 +357,7 @@ export default function ClientsPage({
                         <td className="p-4 text-center">
                           <button
                             onClick={() => setSelectedClientHistory(client)}
-                            className="px-3 py-1.5 bg-orange-50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 text-xs font-bold rounded-xl hover:bg-orange-100 transition-colors flex items-center gap-1 mx-auto"
+                            className="px-3 py-1.5 bg-accent/10 dark:bg-accent/20 text-accent-ink dark:text-accent text-xs font-bold rounded-xl hover:bg-accent/10 transition-colors flex items-center gap-1 mx-auto"
                           >
                             <History className="w-3.5 h-3.5" />
                             Histórico
@@ -380,11 +382,14 @@ export default function ClientsPage({
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
-              className="relative w-full max-w-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[32px] p-8 shadow-2xl overflow-hidden outline-none"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="novo-cliente-title"
+              className="relative w-full max-w-md bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-sheet p-8 shadow-2xl overflow-hidden outline-none"
             >
               <div className="flex justify-between items-center mb-6">
-                <h3 className="text-xl font-bold font-display text-zinc-900 dark:text-white">Novo Cliente</h3>
-                <button onClick={() => setIsAddOpen(false)} className="p-1 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400"><X className="w-5 h-5" /></button>
+                <h3 id="novo-cliente-title" className="text-xl font-bold font-display text-zinc-900 dark:text-white">Novo Cliente</h3>
+                <button type="button" onClick={() => setIsAddOpen(false)} aria-label="Fechar" className="p-1 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400"><X className="w-5 h-5" aria-hidden="true" /></button>
               </div>
 
               <form onSubmit={handleCreateClient} className="space-y-4">
@@ -395,7 +400,7 @@ export default function ClientsPage({
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     placeholder="Ex: Pedro Alves Silva"
-                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none"
+                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-2xl text-sm focus:outline-none"
                     required
                   />
                 </div>
@@ -407,7 +412,7 @@ export default function ClientsPage({
                     value={newPhone}
                     onChange={(e) => setNewPhone(e.target.value)}
                     placeholder="Ex: (11) 99999-9999"
-                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none"
+                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-2xl text-sm focus:outline-none"
                     required
                   />
                 </div>
@@ -419,7 +424,7 @@ export default function ClientsPage({
                     value={newVehicle}
                     onChange={(e) => setNewVehicle(e.target.value)}
                     placeholder="Ex: Consultoria de Investimentos ou Desenvolvimento Web"
-                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none"
+                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-2xl text-sm focus:outline-none"
                   />
                 </div>
 
@@ -430,7 +435,7 @@ export default function ClientsPage({
                     value={newNotes}
                     onChange={(e) => setNewNotes(e.target.value)}
                     placeholder="Ex: Cliente focado em velocidade de fechamento, prefere atendimento consultivo."
-                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none"
+                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-2xl text-sm focus:outline-none"
                   />
                 </div>
 
@@ -445,7 +450,7 @@ export default function ClientsPage({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex-1 py-3.5 bg-orange-500 hover:bg-orange-600 font-bold text-xs text-white rounded-xl flex justify-center items-center gap-1.5"
+                    className="flex-1 py-3.5 bg-accent hover:bg-accent/90 font-bold text-xs text-on-accent rounded-xl flex justify-center items-center gap-1.5"
                   >
                     Salvar Registro
                   </button>
@@ -476,10 +481,10 @@ export default function ClientsPage({
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 28, stiffness: 200 }}
-              className="relative w-full max-w-lg bg-white dark:bg-zinc-900 border-l border-zinc-200 dark:border-zinc-800 h-full p-8 shadow-2xl flex flex-col justify-between overflow-y-auto"
+              className="relative w-full max-w-lg bg-white dark:bg-surface-2 border-l border-zinc-200 dark:border-line h-full p-8 shadow-2xl flex flex-col justify-between overflow-y-auto"
             >
               <div>
-                <header className="flex justify-between items-center pb-6 border-b border-zinc-100 dark:border-zinc-800 mb-6">
+                <header className="flex justify-between items-center pb-6 border-b border-zinc-100 dark:border-line mb-6">
                   {!isEditing ? (
                     <div className="flex-1 mr-4">
                       <div className="flex items-center gap-2.5">
@@ -494,7 +499,7 @@ export default function ClientsPage({
                             setEditNotes(selectedClientHistory.notes || '');
                             setIsEditing(true);
                           }}
-                          className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-orange-500 hover:bg-orange-500/10 transition-all"
+                          className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-accent hover:bg-accent/10 transition-all"
                           title="Editar Cadastro"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -539,44 +544,44 @@ export default function ClientsPage({
                 {isEditing ? (
                   <div className="space-y-4">
                     <div>
-                      <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Nome Completo *</label>
+                      <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Nome Completo *</label>
                       <input
                         type="text"
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-orange-500 text-zinc-900 dark:text-white"
+                        className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-accent text-zinc-900 dark:text-white"
                         required
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Telefone WhatsApp *</label>
+                      <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Telefone WhatsApp *</label>
                       <input
                         type="text"
                         value={editPhone}
                         onChange={(e) => setEditPhone(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-orange-500 text-zinc-900 dark:text-white"
+                        className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-accent text-zinc-900 dark:text-white"
                         required
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Escopo / Projeto Padrão</label>
+                      <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Escopo / Projeto Padrão</label>
                       <input
                         type="text"
                         value={editVehicle}
                         onChange={(e) => setEditVehicle(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-orange-500 text-zinc-900 dark:text-white"
+                        className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-accent text-zinc-900 dark:text-white"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Notas Internas</label>
+                      <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Notas Internas</label>
                       <textarea
                         rows={3}
                         value={editNotes}
                         onChange={(e) => setEditNotes(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-850 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-orange-500 text-zinc-900 dark:text-white"
+                        className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-zinc-850 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-accent text-zinc-900 dark:text-white"
                       />
                     </div>
 
@@ -611,7 +616,7 @@ export default function ClientsPage({
                           setSelectedClientHistory(updated);
                           setIsEditing(false);
                         }}
-                        className="flex-1 py-2.5 bg-orange-500 hover:bg-orange-600 font-bold text-xs text-white rounded-xl transition-all"
+                        className="flex-1 py-2.5 bg-accent hover:bg-accent/90 font-bold text-xs text-on-accent rounded-xl transition-all"
                       >
                         Salvar Alterações
                       </button>
@@ -622,9 +627,9 @@ export default function ClientsPage({
                     {/* Basic notes details */}
                     {selectedClientHistory.vehicleOrService && (
                       <div>
-                        <h4 className="text-[10px] font-bold text-zinc-400 dark:text-zinc-550 uppercase tracking-widest mb-1.5">Escopo / Projeto Padrão Registrado</h4>
-                        <div className="p-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-100 dark:border-zinc-800 rounded-2xl flex items-center gap-2">
-                          <Briefcase className="w-4 h-4 text-[#FF9F1C]" />
+                        <h4 className="text-xs font-bold text-zinc-400 dark:text-zinc-550 uppercase tracking-widest mb-1.5">Escopo / Projeto Padrão Registrado</h4>
+                        <div className="p-3 bg-zinc-50 dark:bg-bg border border-zinc-100 dark:border-line rounded-2xl flex items-center gap-2">
+                          <Briefcase className="w-4 h-4 text-accent" />
                           <span className="text-xs text-zinc-700 dark:text-zinc-300 font-bold">{selectedClientHistory.vehicleOrService}</span>
                         </div>
                       </div>
@@ -632,14 +637,14 @@ export default function ClientsPage({
 
                     {selectedClientHistory.notes && (
                       <div>
-                        <h4 className="text-[10px] font-bold text-zinc-400 dark:text-zinc-550 uppercase tracking-widest mb-1.5">Notas do Cliente</h4>
-                        <p className="text-xs text-zinc-500 bg-orange-50/5 p-3 rounded-2xl border border-orange-200/5 leading-relaxed">{selectedClientHistory.notes}</p>
+                        <h4 className="text-xs font-bold text-zinc-400 dark:text-zinc-550 uppercase tracking-widest mb-1.5">Notas do Cliente</h4>
+                        <p className="text-xs text-zinc-500 bg-accent/5 p-3 rounded-2xl border border-accent/5 leading-relaxed">{selectedClientHistory.notes}</p>
                       </div>
                     )}
 
                     {/* Dynamic Quotation timelines list */}
                     <div>
-                      <h4 className="text-[10px] font-bold text-zinc-400 dark:text-zinc-550 uppercase tracking-widest mb-3.5">Histórico de Orçamentos ({getClientMetrics(selectedClientHistory).quoteCount})</h4>
+                      <h4 className="text-xs font-bold text-zinc-400 dark:text-zinc-550 uppercase tracking-widest mb-3.5">Histórico de Orçamentos ({getClientMetrics(selectedClientHistory).quoteCount})</h4>
                       
                       <div className="space-y-2.5 max-h-[45vh] overflow-y-auto pr-1">
                         {getClientMetrics(selectedClientHistory).quoteHistory.length === 0 ? (
@@ -648,11 +653,11 @@ export default function ClientsPage({
                           getClientMetrics(selectedClientHistory).quoteHistory.map(qh => (
                             <div 
                               key={qh.id}
-                              className="p-4 bg-zinc-50 dark:bg-zinc-950 border border-zinc-100 dark:border-zinc-850 rounded-2xl flex items-center justify-between gap-4"
+                              className="p-4 bg-zinc-50 dark:bg-bg border border-zinc-100 dark:border-zinc-850 rounded-2xl flex items-center justify-between gap-4"
                             >
                               <div>
                                 <p className="font-extrabold text-xs text-zinc-850 dark:text-white">Orçamento #{qh.quoteNumber}</p>
-                                <p className="text-[10px] text-zinc-400 font-mono mt-0.5">{formatDate(qh.createdAt)}</p>
+                                <p className="text-xs text-zinc-400 font-mono mt-0.5">{formatDate(qh.createdAt)}</p>
                               </div>
                               <div className="text-right">
                                 <p className="text-sm font-bold font-mono text-zinc-900 dark:text-zinc-100">{formatBRL(qh.total)}</p>
@@ -662,7 +667,7 @@ export default function ClientsPage({
                                     onSelectQuote(qh.id);
                                     setSelectedClientHistory(null);
                                   }}
-                                  className="text-[9px] font-bold text-orange-500 hover:underline mt-1 flex items-center gap-0.5 justify-end"
+                                  className="text-xs font-bold text-accent hover:underline mt-1 flex items-center gap-0.5 justify-end"
                                 >
                                   Ver Completo
                                   <ChevronRight className="w-3" />
@@ -678,11 +683,11 @@ export default function ClientsPage({
               </div>
 
               {!isEditing && (
-                <div className="pt-6 border-t border-zinc-100 dark:border-zinc-800 grid grid-cols-2 gap-3 shrink-0">
+                <div className="pt-6 border-t border-zinc-100 dark:border-line grid grid-cols-2 gap-3 shrink-0">
                   <button
                     type="button"
                     onClick={() => exportClientToCSV(selectedClientHistory)}
-                    className="py-3 px-4 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-orange-500/15 transition-all select-none min-h-[44px]"
+                    className="py-3 px-4 bg-accent hover:bg-accent/90 active:scale-95 text-on-accent font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-accent/15 transition-all select-none min-h-[44px]"
                   >
                     <Download className="w-4 h-4 shrink-0" />
                     Exportar CSV

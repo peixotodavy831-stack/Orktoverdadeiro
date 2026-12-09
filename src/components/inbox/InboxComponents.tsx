@@ -1,67 +1,67 @@
-// ORKTO Inbox Components — componentes reutilizaveis do panel da inbox
-// Versao minimalista para desbloqueio do build; pode ser expandida posteriormente.
-
+// ORKTO Inbox · componentes da lista, da conversa e do cartão de aprovação.
+// Superfície escura própria (tokens bg/surface/surface-2/line); laranja só para a ação principal,
+// o item selecionado e "aguarda você". Estado nunca depende só de cor: sempre ícone + texto.
 import React from 'react';
-import type { InboxApprovalTask } from '../../lib/inbox-api';
-import { conversationTitle, formatRelativeTime, taskTypeLabel } from '../../lib/inbox-state';
+import { AlertCircle, Check, ChevronRight, Clock, Inbox as InboxIcon, Sparkles, Undo2 } from 'lucide-react';
+import type { InboxApprovalTask, MoodState } from '../../lib/inbox-api';
+import {
+  contactFirstName,
+  conversationTitle,
+  formatRelativeTime,
+  taskTypeLabel,
+} from '../../lib/inbox-state';
+import type { DecisionKind } from '../../lib/inbox-undo';
+import { stagedLabel } from '../../lib/inbox-undo';
+import { Avatar } from '../ui/squircle';
+import WiaMark from '../wia/WiaMark';
 
-// MoodRing: indicador visual do humor do contato
-interface MoodRingProps {
-  mood: 'green' | 'yellow' | 'red' | 'blue' | 'neutral';
-  confidence?: number;
-  size?: 'sm' | 'md' | 'lg';
-}
+// ───────────── Humor e prioridade ─────────────
 
-const moodColors = {
-  green: { bg: 'bg-emerald-500/10', text: 'text-emerald-400', border: 'border-emerald-500/20', dot: 'bg-emerald-400' },
-  yellow: { bg: 'bg-amber-500/10', text: 'text-amber-400', border: 'border-amber-500/20', dot: 'bg-amber-400' },
-  red: { bg: 'bg-rose-500/10', text: 'text-rose-400', border: 'border-rose-500/20', dot: 'bg-rose-400' },
-  blue: { bg: 'bg-sky-500/10', text: 'text-sky-400', border: 'border-sky-500/20', dot: 'bg-sky-400' },
-  neutral: { bg: 'bg-zinc-500/10', text: 'text-zinc-400', border: 'border-zinc-500/20', dot: 'bg-zinc-400' },
+const MOOD_META: Record<MoodState, { label: string; dot: string; text: string }> = {
+  green: { label: 'Ativo', dot: 'bg-ok', text: 'text-ok' },
+  yellow: { label: 'Atenção', dot: 'bg-accent', text: 'text-accent' },
+  red: { label: 'Urgente', dot: 'bg-danger', text: 'text-danger' },
+  blue: { label: 'Fidelidade', dot: 'bg-fg-2', text: 'text-fg-2' },
+  neutral: { label: 'Neutro', dot: 'bg-fg-3', text: 'text-fg-3' },
 };
 
-const sizeMap = { sm: 8, md: 12, lg: 16 };
-
-export function MoodRing({ mood = 'neutral', confidence = 0, size = 'md' }: MoodRingProps) {
-  const c = moodColors[mood] || moodColors.neutral;
-  const dim = sizeMap[size] || sizeMap.md;
-  return (
-    <div className={`flex items-center gap-1.5 ${c.bg} ${c.border} border rounded-full px-2 py-0.5`}>
-      <span className={`w-2 h-2 rounded-full ${c.dot} ${confidence < 50 ? 'opacity-50' : ''}`} />
-      <span className={`text-[10px] font-bold uppercase ${c.text}`}>
-        {mood === 'green' ? 'Ativo' : mood === 'yellow' ? 'Atenção' : mood === 'red' ? 'Urgente' : mood === 'blue' ? 'Fidelidade' : 'Neutro'}
-      </span>
-    </div>
-  );
+interface MoodRingProps {
+  mood: MoodState;
+  confidence?: number;
 }
 
-// PriorityBadge: indicador de prioridade da conversa
-interface PriorityBadgeProps {
-  score?: number | null;
-  reason?: string | null;
-  size?: 'sm' | 'md';
-}
-
-export function PriorityBadge({ score = 0, reason = null, size = 'sm' }: PriorityBadgeProps) {
-  const high = score != null && score >= 80;
-  const medium = score != null && score >= 50 && score < 80;
-  const low = score == null || score < 50;
-
-  const label = high ? `${score} — Alta` : medium ? `${score} — Média` : '—';
-  const cls = high
-    ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-    : medium
-      ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-      : 'bg-zinc-500/10 text-zinc-500 border-zinc-500/20';
-
+export function MoodRing({ mood = 'neutral' }: MoodRingProps) {
+  const m = MOOD_META[mood] ?? MOOD_META.neutral;
   return (
-    <span className={`px-2 py-0.5 text-[10px] font-mono font-bold rounded-full border ${cls}`}>
-      {label}
+    <span className={`inline-flex items-center gap-1.5 rounded-full border border-line-strong px-2.5 py-1 text-xs font-medium ${m.text}`}>
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${m.dot}`} />
+      {m.label}
     </span>
   );
 }
 
-// MessageBubble: buba de mensagem
+interface PriorityBadgeProps {
+  score?: number | null;
+  reason?: string | null;
+}
+
+/** Só aparece quando há prioridade relevante; texto em vez de número cru. */
+export function PriorityBadge({ score = 0, reason = null }: PriorityBadgeProps) {
+  if (score == null || score < 50) return null;
+  const high = score >= 80;
+  return (
+    <span
+      title={reason ?? undefined}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${high ? 'border-accent/40 text-accent' : 'border-line-strong text-fg-2'}`}
+    >
+      <Sparkles aria-hidden="true" className="h-3 w-3" />
+      {high ? 'Prioridade alta' : 'Prioridade média'}
+    </span>
+  );
+}
+
+// ───────────── Mensagens ─────────────
+
 interface MessageBubbleProps {
   content: string;
   direction: 'incoming' | 'outgoing' | 'internal';
@@ -71,160 +71,285 @@ interface MessageBubbleProps {
   processed_by_agent?: boolean;
 }
 
-export function MessageBubble({ content, direction, sender = 'contact', sender_name }: MessageBubbleProps) {
-  const isIncoming = direction === 'incoming';
+function clock(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
+export function MessageBubble({ content, direction, sender = 'contact', sender_name, sent_at }: MessageBubbleProps) {
+  const incoming = direction === 'incoming';
+  const internal = direction === 'internal' || sender === 'system';
+  if (internal) {
+    return (
+      <div className="my-2 flex justify-center">
+        <span className="inline-flex max-w-[85%] items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs text-fg-3">
+          <WiaMark size={16} className="h-4 w-4 rounded-sm" />
+          {content}
+        </span>
+      </div>
+    );
+  }
+  const who = sender === 'bot' ? 'WIA' : sender_name;
   return (
-    <div className={`flex ${isIncoming ? 'justify-start' : 'justify-end'} mb-2`}>
-      <div className={`max-w-[75%] ${isIncoming ? 'lg:max-w-[65%]' : ''} rounded-2xl px-4 py-2 ${
-        sender === 'bot'
-          ? 'bg-zinc-800 text-zinc-100 rounded-br-sm border border-zinc-700/50'
-          : isIncoming
-            ? 'bg-zinc-800/80 text-zinc-50 rounded-bl-sm border border-zinc-700/30'
-            : 'bg-amber-500/15 text-amber-200 rounded-br-sm border border-amber-500/20'
-      }`}>
-        <p className="text-sm leading-relaxed">{content}</p>
+    <div className={`flex ${incoming ? 'justify-start' : 'justify-end'}`}>
+      <div
+        className={`squircle max-w-[85%] px-4 py-2.5 sm:max-w-[70%] ${
+          incoming
+            ? 'rounded-[16px_16px_16px_6px] bg-surface-2 text-fg'
+            : 'rounded-[16px_16px_6px_16px] border border-accent/25 bg-accent/10 text-fg'
+        }`}
+      >
+        {!incoming && who && <p className="mb-0.5 text-xs font-medium text-fg-3">{who}</p>}
+        <p className="whitespace-pre-wrap break-words text-[0.9375rem] leading-relaxed">{content}</p>
+        {sent_at && <p className="mt-1 text-right text-xs text-fg-3">{clock(sent_at)}</p>}
       </div>
     </div>
   );
 }
 
-// ConversationItem: item da lista de conversas
+// ───────────── Lista de conversas ─────────────
+
 interface ConversationItemProps {
   contactName: string;
   contactPhone: string;
   lastMessage?: string | null;
   lastMessageAt?: string | null;
-  mood?: 'green' | 'yellow' | 'red' | 'blue' | 'neutral';
+  mood?: MoodState;
   priorityScore?: number | null;
   unreadCount?: number;
+  /** Há aprovação pendente da WIA nesta conversa. */
+  awaitingYou?: boolean;
   selected?: boolean;
   onClick?: () => void;
 }
 
 export function ConversationItem({
   contactName, contactPhone, lastMessage, lastMessageAt,
-  mood = 'neutral', priorityScore, unreadCount = 0, selected = false, onClick,
+  unreadCount = 0, awaitingYou = false, selected = false, onClick,
 }: ConversationItemProps) {
   const title = conversationTitle({ contactName, contactPhone });
-  const initials = title.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '?';
   const unread = unreadCount > 0;
   return (
     <button
       type="button"
       onClick={onClick}
       aria-current={selected ? 'true' : undefined}
-      className={`w-full text-left p-3 border-b border-zinc-800/50 transition-colors hover:bg-zinc-800/30 ${
-        selected ? 'bg-zinc-800/50' : unread ? 'bg-amber-500/5' : ''
-      }`}
+      className={`relative flex min-h-[68px] w-full items-start gap-3 px-4 py-3 text-left transition-colors duration-[var(--duration-micro)] hover:bg-surface ${selected ? 'bg-surface-2' : ''}`}
     >
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#FF9F1C] to-black flex items-center justify-center text-black font-bold text-sm shrink-0">
-          {initials}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-bold text-white truncate">{title}</span>
-            {lastMessageAt && (
-              <span className="text-[10px] text-zinc-500 whitespace-nowrap ml-2">
-                {formatRelativeTime(lastMessageAt)}
+      {selected && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-accent" />}
+      <Avatar label={title} size={44} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className={`truncate text-[0.9375rem] ${unread || awaitingYou ? 'font-semibold text-fg' : 'font-medium text-fg'}`}>{title}</span>
+          {lastMessageAt && <span className="shrink-0 text-xs text-fg-3">{formatRelativeTime(lastMessageAt)}</span>}
+        </span>
+        {lastMessage && <span className={`mt-0.5 block truncate text-[0.8125rem] ${unread ? 'text-fg' : 'text-fg-2'}`}>{lastMessage}</span>}
+        {(awaitingYou || unread) && (
+          <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            {awaitingYou && (
+              <span className="inline-flex items-center gap-1 rounded-chip border border-accent/40 px-2 py-0.5 text-xs font-medium text-accent">
+                <Clock aria-hidden="true" className="h-3 w-3" />
+                Aguarda você
               </span>
-            )}
-          </div>
-          {lastMessage && (
-            <p className="text-xs text-zinc-500 truncate mt-0.5">{lastMessage}</p>
-          )}
-          <div className="flex items-center gap-2 mt-1">
-            <span className={`w-2 h-2 rounded-full ${
-              mood === 'green' ? 'bg-emerald-400' : mood === 'yellow' ? 'bg-amber-400' : mood === 'red' ? 'bg-rose-400' : mood === 'blue' ? 'bg-sky-400' : 'bg-zinc-500'
-            }`} />
-            {priorityScore != null && (
-              <span className="text-[9px] text-zinc-500 font-mono">P:{priorityScore}</span>
             )}
             {unread && (
-              <span className="text-[9px] text-amber-400 font-bold">
-                {unreadCount > 1 ? `${unreadCount} novas` : 'Nova'}
+              <span className="inline-flex items-center rounded-chip bg-surface-2 px-2 py-0.5 text-xs font-medium text-fg-2 ring-1 ring-inset ring-line-strong">
+                {unreadCount > 1 ? `${unreadCount} novas` : '1 nova'}
               </span>
             )}
-          </div>
-        </div>
-      </div>
+          </span>
+        )}
+      </span>
     </button>
   );
 }
 
-// ApprovalCard: tarefa de aprovação. Mostra o que será enviado ao contato e por quê.
+// ───────────── Cartão de aprovação ─────────────
+
+export interface StagedView {
+  kind: DecisionKind;
+  secondsLeft: number;
+  windowMs: number;
+}
+
 interface ApprovalCardProps {
   task: InboxApprovalTask;
   conversationLabel?: string | null;
-  /** Ação em andamento para esta tarefa (desabilita os dois botões). */
-  busyAction?: 'approve' | 'reject' | null;
+  /** Chamada à API em andamento (depois da janela de desfazer). */
+  busyAction?: DecisionKind | null;
+  /** Decisão agendada: mostra contagem e "Desfazer". */
+  staged?: StagedView | null;
+  /** Alvo dos atalhos de teclado (Enter aprova, Esc/R rejeita). */
+  active?: boolean;
   onApprove?: () => void;
   onReject?: () => void;
+  onUndo?: () => void;
   onOpenConversation?: () => void;
 }
 
-export function ApprovalCard({ task, conversationLabel, busyAction = null, onApprove, onReject, onOpenConversation }: ApprovalCardProps) {
-  const busy = busyAction !== null;
+function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <div className="bg-zinc-800/40 rounded-xl border border-zinc-700/50 p-4 space-y-3" data-testid="approval-card">
-      <div className="flex items-center justify-between gap-2">
-        <h4 className="text-sm font-bold text-white truncate">
-          {taskTypeLabel(task.taskType)}
-        </h4>
-        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-zinc-500/10 text-zinc-300 whitespace-nowrap" title="Bot que propôs a ação">
-          {task.botName || 'bot'}
+    <kbd className="ml-2 hidden rounded-chip border border-current/30 px-1.5 py-0.5 text-xs font-medium leading-none opacity-80 md:inline-block">
+      {children}
+    </kbd>
+  );
+}
+
+export function ApprovalCard({
+  task, conversationLabel, busyAction = null, staged = null, active = false,
+  onApprove, onReject, onUndo, onOpenConversation,
+}: ApprovalCardProps) {
+  const busy = busyAction !== null;
+  const locked = busy || staged !== null;
+  const who = contactFirstName(conversationLabel);
+  const hasWhy = !!(task.reason || task.policyApplied || task.botName);
+  return (
+    <article
+      data-testid="approval-card"
+      aria-label={`${taskTypeLabel(task.taskType)}${conversationLabel ? ` para ${conversationLabel}` : ''}`}
+      className={`squircle relative overflow-hidden rounded-panel border bg-surface p-4 shadow-card sm:p-5 ${active && !locked ? 'border-accent/50' : 'border-line-strong'}`}
+    >
+      <header className="flex items-start gap-3">
+        <WiaMark size={32} className="h-8 w-8 rounded-control bg-surface-2" />
+        <div className="min-w-0 flex-1">
+          <h3 className="text-[0.9375rem] font-semibold leading-snug text-fg">{taskTypeLabel(task.taskType)}</h3>
+          {conversationLabel && (
+            onOpenConversation ? (
+              <button type="button" data-compact onClick={onOpenConversation} className="touch-area inline-flex items-center gap-0.5 text-[0.8125rem] text-fg-2 hover:text-fg">
+                {conversationLabel}
+                <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <p className="truncate text-[0.8125rem] text-fg-2">{conversationLabel}</p>
+            )
+          )}
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-chip border border-accent/40 px-2 py-1 text-xs font-medium text-accent">
+          <Clock aria-hidden="true" className="h-3 w-3" />
+          Aguarda você
         </span>
-      </div>
-      {conversationLabel && (
-        onOpenConversation ? (
-          <button type="button" onClick={onOpenConversation} className="text-xs text-amber-400 hover:underline">
-            Conversa: {conversationLabel}
-          </button>
-        ) : (
-          <p className="text-xs text-zinc-400">Conversa: {conversationLabel}</p>
-        )
+      </header>
+
+      <section className="mt-4" aria-label={`O que ${who} vai ler`}>
+        <p className="mb-1.5 text-xs font-medium text-fg-3">O que {who} vai ler</p>
+        <div className="squircle rounded-[16px_16px_16px_6px] border border-dashed border-line-strong bg-bg/60 px-4 py-3">
+          {task.proposedContent ? (
+            <p className="whitespace-pre-wrap break-words text-[0.9375rem] leading-relaxed text-fg">{task.proposedContent}</p>
+          ) : (
+            <p className="text-[0.9375rem] italic text-fg-3">Esta sugestão não traz texto; ela pede uma ação.</p>
+          )}
+        </div>
+      </section>
+
+      {hasWhy && (
+        <details className="group mt-3">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-[0.8125rem] text-fg-2 hover:text-fg [&::-webkit-details-marker]:hidden">
+            <ChevronRight aria-hidden="true" className="h-4 w-4 transition-transform duration-[var(--duration-micro)] group-open:rotate-90" />
+            Por que a WIA sugere isso
+          </summary>
+          <dl className="ml-5 space-y-2 border-l border-line pb-1 pl-4 text-[0.8125rem]">
+            <div>
+              <dt className="text-xs font-medium text-fg-3">Motivo</dt>
+              <dd className="text-fg-2">{task.reason || 'Não informado.'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium text-fg-3">Regra aplicada</dt>
+              <dd className="text-fg-2">{task.policyApplied || 'Nenhuma regra específica.'}</dd>
+            </div>
+            {task.botName && (
+              <div>
+                <dt className="text-xs font-medium text-fg-3">Gerada por</dt>
+                <dd className="text-fg-2">{task.botName}</dd>
+              </div>
+            )}
+          </dl>
+        </details>
       )}
-      <div className="bg-zinc-900/50 rounded-lg p-3 border-l-2 border-amber-500/50">
-        <p className="text-[10px] uppercase tracking-wide text-zinc-500 mb-1">Mensagem proposta</p>
-        <p className="text-sm text-zinc-200 whitespace-pre-wrap break-words">
-          {task.proposedContent || <span className="italic text-zinc-500">(sem conteúdo)</span>}
-        </p>
+
+      <div className="mt-3" role="status" aria-live="polite">
+        {staged ? (
+          <div className="squircle rounded-card border border-line-strong bg-surface-2 p-3">
+            <span className="sr-only">{stagedLabel(staged.kind, staged.secondsLeft)}</span>
+            <div className="flex items-center gap-3" aria-hidden="true">
+              <Check className="h-4 w-4 shrink-0 text-ok" />
+              <p className="flex-1 text-[0.875rem] text-fg">
+                {staged.kind === 'approve' ? 'Aprovando' : 'Rejeitando'} em {staged.secondsLeft}s
+              </p>
+            </div>
+            <span aria-hidden="true" className="mt-2 block h-0.5 overflow-hidden rounded-full bg-line">
+              <span
+                className="block h-full origin-left bg-accent"
+                style={{ animation: `orkto-countdown ${staged.windowMs}ms linear forwards` }}
+              />
+            </span>
+            <button
+              type="button"
+              onClick={onUndo}
+              className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-control border border-ctl px-4 text-[0.875rem] font-semibold text-fg hover:bg-line"
+            >
+              <Undo2 aria-hidden="true" className="h-4 w-4" />
+              Desfazer
+            </button>
+          </div>
+        ) : busy ? (
+          <p className="text-[0.8125rem] text-fg-2">{busyAction === 'approve' ? 'Registrando aprovação…' : 'Registrando rejeição…'}</p>
+        ) : null}
       </div>
-      <dl className="space-y-1 text-xs">
-        <div>
-          <dt className="inline text-zinc-500">Motivo: </dt>
-          <dd className="inline text-zinc-300">{task.reason || '—'}</dd>
+
+      {!staged && (
+        <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+          <button
+            type="button"
+            onClick={onReject}
+            disabled={locked || !onReject}
+            aria-busy={busyAction === 'reject'}
+            aria-keyshortcuts="Escape R"
+            className="inline-flex min-h-11 items-center justify-center rounded-control border border-ctl px-5 text-[0.9375rem] font-semibold text-fg transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Rejeitar
+            {active && <Kbd>Esc</Kbd>}
+          </button>
+          <button
+            type="button"
+            onClick={onApprove}
+            disabled={locked || !onApprove}
+            aria-busy={busyAction === 'approve'}
+            aria-keyshortcuts="Enter"
+            className="inline-flex min-h-12 items-center justify-center rounded-control bg-accent px-6 text-[0.9375rem] font-semibold text-on-accent transition-[filter,transform] duration-[var(--duration-micro)] hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Aprovar
+            {active && <Kbd>Enter</Kbd>}
+          </button>
         </div>
-        <div>
-          <dt className="inline text-zinc-500">Política aplicada: </dt>
-          <dd className="inline text-zinc-300">{task.policyApplied || '—'}</dd>
+      )}
+    </article>
+  );
+}
+
+/** Esqueleto com a forma do cartão (nunca spinner). */
+export function ApprovalCardSkeleton() {
+  return (
+    <div className="squircle rounded-panel border border-line bg-surface p-5" role="status" aria-label="Carregando aprovações">
+      <div className="flex items-center gap-3">
+        <div className="skeleton h-8 w-8 rounded-control" />
+        <div className="flex-1 space-y-2">
+          <div className="skeleton h-3.5 w-1/3 rounded-full" />
+          <div className="skeleton h-3 w-1/4 rounded-full" />
         </div>
-      </dl>
-      <div className="flex items-center gap-2 pt-1">
-        <button
-          type="button"
-          onClick={onApprove}
-          disabled={busy || !onApprove}
-          aria-busy={busyAction === 'approve'}
-          className="flex-1 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 disabled:bg-zinc-700 disabled:text-zinc-500 text-emerald-400 text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5"
-        >
-          {busyAction === 'approve' ? 'Aprovando...' : 'Aprovar e enviar'}
-        </button>
-        <button
-          type="button"
-          onClick={onReject}
-          disabled={busy || !onReject}
-          aria-busy={busyAction === 'reject'}
-          className="py-1.5 px-3 bg-rose-500/10 hover:bg-rose-500/20 disabled:bg-zinc-700 disabled:text-zinc-500 text-rose-400 text-xs font-bold rounded-lg transition-colors border border-rose-500/20"
-        >
-          {busyAction === 'reject' ? 'Rejeitando...' : 'Rejeitar'}
-        </button>
+      </div>
+      <div className="skeleton mt-4 h-20 rounded-card" />
+      <div className="mt-4 flex justify-end gap-2">
+        <div className="skeleton h-11 w-24 rounded-control" />
+        <div className="skeleton h-12 w-28 rounded-control" />
       </div>
     </div>
   );
 }
 
-// ErrorNotice: erro sempre visível (nunca silencioso), com ação opcional de nova tentativa
+// ───────────── Estados: erro, vazio, carregando ─────────────
+
 interface ErrorNoticeProps {
   message: string;
   onRetry?: () => void;
@@ -233,42 +358,62 @@ interface ErrorNoticeProps {
 
 export function ErrorNotice({ message, onRetry, onDismiss }: ErrorNoticeProps) {
   return (
-    <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+    <div role="alert" className="squircle flex items-start gap-3 rounded-card border border-danger/40 bg-danger/10 px-4 py-3 text-[0.875rem] text-fg">
+      <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
       <span className="flex-1">{message}</span>
       {onRetry && (
-        <button type="button" onClick={onRetry} className="font-bold underline">Tentar de novo</button>
+        <button type="button" onClick={onRetry} className="-my-2 min-h-11 shrink-0 px-2 font-semibold underline underline-offset-2">Tentar de novo</button>
       )}
       {onDismiss && (
-        <button type="button" onClick={onDismiss} aria-label="Fechar aviso" className="font-bold">×</button>
+        <button type="button" onClick={onDismiss} aria-label="Fechar aviso" className="-my-2 -mr-2 min-h-11 shrink-0 px-3 font-semibold">×</button>
       )}
     </div>
   );
 }
 
-// EmptyState: estado vazio
 interface EmptyStateProps {
   icon?: React.ReactNode;
   title: string;
   description?: string;
+  action?: React.ReactNode;
 }
 
-export function EmptyState({ icon, title, description }: EmptyStateProps) {
+export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center py-12 text-center">
-      {icon && <div className="mb-3 opacity-50">{icon}</div>}
-      <h3 className="text-sm font-bold text-zinc-400 mb-1">{title}</h3>
-      {description && <p className="text-xs text-zinc-600 max-w-xs">{description}</p>}
+    <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+      <div className="mb-4 text-fg-3" aria-hidden="true">{icon ?? <InboxIcon className="h-8 w-8" />}</div>
+      <h3 className="text-[0.9375rem] font-semibold text-fg">{title}</h3>
+      {description && <p className="mt-1 max-w-xs text-[0.8125rem] text-fg-2">{description}</p>}
+      {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
 
-// ConversationListSkeleton: esqueleto de carregamento
-export function ConversationListSkeleton() {
+/** Esqueleto da lista de conversas: avatar + duas linhas por item. */
+export function ConversationListSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <div className="p-3 space-y-2">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <div key={i} className="h-16 bg-zinc-800/30 rounded-lg animate-pulse" />
+    <div role="status" aria-label="Carregando conversas" className="divide-y divide-line">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="flex items-center gap-3 px-4 py-3" style={{ opacity: 1 - i * 0.12 }}>
+          <div className="skeleton h-11 w-11 shrink-0 rounded-[28%]" />
+          <div className="flex-1 space-y-2">
+            <div className="skeleton h-3.5 w-1/2 rounded-full" />
+            <div className="skeleton h-3 w-4/5 rounded-full" />
+          </div>
+        </div>
       ))}
+    </div>
+  );
+}
+
+/** Esqueleto da conversa aberta (bolhas). */
+export function ConversationDetailSkeleton() {
+  return (
+    <div role="status" aria-label="Carregando conversa" className="space-y-3 p-4">
+      <div className="skeleton h-12 w-3/5 rounded-[16px_16px_16px_6px]" />
+      <div className="skeleton h-10 w-2/5 rounded-[16px_16px_16px_6px]" />
+      <div className="skeleton ml-auto h-12 w-1/2 rounded-[16px_16px_6px_16px]" />
+      <div className="skeleton h-10 w-1/3 rounded-[16px_16px_16px_6px]" />
     </div>
   );
 }

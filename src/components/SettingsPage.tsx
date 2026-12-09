@@ -72,7 +72,7 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
     userProfile?.paymentInfo || 
     'Chave Pix CNPJ: 14.502.836/0001-90\nBanco Cora - Favorecido: Orkto Pro Solutions Ltda'
   );
-  const [quoteColor, setQuoteColor] = useState(userProfile?.quoteColor || '#FF9F1C');
+  const [quoteColor, setQuoteColor] = useState(userProfile?.quoteColor || '#FF8A00');
   const [address, setAddress] = useState(userProfile?.address || '');
 
   // Live Preview Placeholder custom state
@@ -88,7 +88,7 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
   const [notifyApprove, setNotifyApprove] = useState(true);
 
   const colorsOption = [
-    { name: 'Laranja Orkto', hex: '#FF9F1C' },
+    { name: 'Laranja Orkto', hex: '#FF8A00' },
     { name: 'Azul Stripe Elegante', hex: '#2563eb' },
     { name: 'Verde Fintech Pix', hex: '#16a34a' },
     { name: 'Vermelho Linear Estilo', hex: '#dc2626' },
@@ -174,10 +174,10 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
   return (
     <div className="max-w-4xl mx-auto px-4 pt-6 pb-28 md:pb-12">
       {/* Settings header */}
-      <header className="mb-8 flex justify-between items-center pb-4 border-b border-zinc-200 dark:border-zinc-800">
+      <header className="mb-8 flex justify-between items-center pb-4 border-b border-zinc-200 dark:border-line">
         <div>
           <h1 className="text-3xl font-display font-extrabold tracking-tight text-zinc-900 dark:text-white flex items-center gap-2">
-            <Settings className="w-8 h-8 text-orange-500" />
+            <Settings className="w-8 h-8 text-accent" />
             Configurações do Sistema
           </h1>
           <p className="text-zinc-500 dark:text-zinc-400 text-sm">
@@ -204,9 +204,9 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
       <form onSubmit={handleSaveSettings} className="space-y-8">
         
         {/* Row 1: Profile & Company Name */}
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-xl space-y-6">
+        <div className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-3xl p-6 shadow-xl space-y-6">
           <h3 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-            <Briefcase className="w-5 h-5 text-orange-500" />
+            <Briefcase className="w-5 h-5 text-accent" />
             Perfil da Empresa
           </h3>
 
@@ -218,7 +218,7 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
               onDragLeave={() => setIsDragging(false)}
               onDrop={(e) => { e.preventDefault(); setIsDragging(false); const file = e.dataTransfer.files?.[0]; if (file) handleLogoFile(file); }}
               className={`border-2 border-dashed rounded-2xl p-5 text-center transition-all flex flex-col items-center justify-center gap-3 relative cursor-pointer group ${
-                isDragging ? 'border-[#FF9F1C] bg-[#FF9F1C]/5' : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-950/20'
+                isDragging ? 'border-accent bg-accent/5' : 'border-zinc-200 dark:border-line hover:border-zinc-300 dark:hover:border-zinc-700 bg-zinc-50/50 dark:bg-bg/20'
               }`}
             >
               <input 
@@ -229,16 +229,16 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
               />
               {companyLogo ? (
                 <div className="flex flex-col sm:flex-row items-center gap-4 relative z-20 pointer-events-auto">
-                  <div className="w-20 h-20 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-2 flex items-center justify-center overflow-hidden">
+                  <div className="w-20 h-20 rounded-xl bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line p-2 flex items-center justify-center overflow-hidden">
                     <img src={companyLogo} alt="Logo de sua marca" className="max-w-full max-h-full object-contain" />
                   </div>
                   <div className="text-left space-y-1">
                     <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">Logotipo Carregado com Sucesso</p>
-                    <p className="text-[10px] text-zinc-400">Este logotipo aparecerá no cabeçalho das suas propostas e links.</p>
+                    <p className="text-xs text-zinc-400">Este logotipo aparecerá no cabeçalho das suas propostas e links.</p>
                     <button
                       type="button"
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); setCompanyLogo(''); setLogoFile(null); }}
-                      className="px-2.5 py-1 bg-red-500/10 hover:bg-red-500/25 text-red-500 rounded-lg text-[10px] font-bold transition-all flex items-center gap-1 mt-1.5 cursor-pointer relative z-30"
+                      className="px-2.5 py-1 bg-red-500/10 hover:bg-red-500/25 text-red-500 rounded-lg text-xs font-bold transition-all flex items-center gap-1 mt-1.5 cursor-pointer relative z-30"
                     >
                       <Trash2 className="w-3.5 h-3.5" /> Remover Logotipo
                     </button>
@@ -246,13 +246,13 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
                 </div>
               ) : (
                 <div className="space-y-1 py-1.5 select-none pointer-events-none">
-                  <div className="w-10 h-10 rounded-full bg-orange-500/10 flex items-center justify-center mx-auto text-orange-500">
-                    <Upload className="w-5 h-5 animate-bounce" />
+                  <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center mx-auto text-accent">
+                    <Upload className="w-5 h-5" />
                   </div>
                   <p className="text-xs font-bold text-zinc-700 dark:text-zinc-300">
-                    Arraste o arquivo do seu logo aqui ou <span className="text-orange-500 hover:underline cursor-pointer font-extrabold">clique para selecionar</span>
+                    Arraste o arquivo do seu logo aqui ou <span className="text-accent hover:underline cursor-pointer font-extrabold">clique para selecionar</span>
                   </p>
-                  <p className="text-[10px] text-zinc-400">Até 2MB. Formatos aceitos: PNG, JPG, JPEG ou WebP.</p>
+                  <p className="text-xs text-zinc-400">Até 2MB. Formatos aceitos: PNG, JPG, JPEG ou WebP.</p>
                 </div>
               )}
             </div>
@@ -266,7 +266,7 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
                 placeholder="Ex: Acme Consulting & Tech Agency"
-                className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                className="w-full px-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-accent"
                 required
               />
             </div>
@@ -278,7 +278,7 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
                 value={taxID}
                 onChange={(e) => setTaxID(e.target.value)}
                 placeholder="Ex: 00.000.000/0001-00"
-                className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                className="w-full px-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-accent"
               />
             </div>
 
@@ -291,10 +291,10 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
                   value={whatsappNumber}
                   onChange={(e) => setWhatsappNumber(e.target.value)}
                   placeholder="Ex: 11987654321"
-                  className="w-full pl-12 pr-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  className="w-full pl-12 pr-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-accent"
                 />
               </div>
-              <p className="text-[10px] text-zinc-400 mt-1">Insira somente os dígitos incluindo DDD, sem espaços ou traços.</p>
+              <p className="text-xs text-zinc-400 mt-1">Insira somente os dígitos incluindo DDD, sem espaços ou traços.</p>
             </div>
           </div>
 
@@ -307,7 +307,7 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="Ex: Av. das Nações Unidas, 1200 - Centro, São Paulo"
-                className="w-full pl-11 pr-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                className="w-full pl-11 pr-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-accent"
               />
             </div>
           </div>
@@ -316,14 +316,14 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
 
 
         {/* Row 2: WhatsApp Send Message Template Customization with Live Preview */}
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-xl space-y-6">
-          <div className="flex justify-between items-center pb-2 border-b border-zinc-100 dark:border-zinc-800/80">
+        <div className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-3xl p-6 shadow-xl space-y-6">
+          <div className="flex justify-between items-center pb-2 border-b border-zinc-100 dark:border-line/80">
             <h3 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-              <MessageSquare className="w-5 h-5 text-orange-500" />
+              <MessageSquare className="w-5 h-5 text-accent" />
               Notificação por WhatsApp (Template)
             </h3>
-            <span className="text-[10px] bg-emerald-500/10 text-emerald-500 font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 leading-none">
-              <Sparkles className="w-3.5 h-3.5 animate-pulse" />
+            <span className="text-xs bg-emerald-500/10 text-emerald-500 font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 leading-none">
+              <Sparkles className="w-3.5 h-3.5" />
               Live Sync ativa
             </span>
           </div>
@@ -332,44 +332,44 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
             {/* Editor Input Block */}
             <div className="space-y-4">
               <div>
-                <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Redija sua Mensagem</label>
+                <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Redija sua Mensagem</label>
                 <textarea
                   rows={6}
                   value={whatsappTemplate}
                   onChange={(e) => setWhatsappTemplate(e.target.value)}
                   placeholder="Redija o texto com markdown padrão..."
-                  className="w-full p-4 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-orange-500 font-sans leading-relaxed"
+                  className="w-full p-4 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent font-sans leading-relaxed"
                 />
               </div>
 
-              <div className="p-4 bg-zinc-50 dark:bg-zinc-950 rounded-2xl border border-zinc-100 dark:border-zinc-850">
-                <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-2.5">Clique para inserir variáveis inteligentes:</p>
+              <div className="p-4 bg-zinc-50 dark:bg-bg rounded-2xl border border-zinc-100 dark:border-zinc-850">
+                <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2.5">Clique para inserir variáveis inteligentes:</p>
                 <div className="flex flex-wrap gap-2 text-xs">
                   <button
                     type="button"
                     onClick={() => handleInjectPlaceholder(' [CLIENT_NAME]')}
-                    className="px-2.5 py-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg hover:text-orange-500 text-[11px] font-bold transition-all hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                    className="px-2.5 py-1.5 bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-lg hover:text-accent text-xs font-bold transition-all hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
                   >
                     + Nome Cliente
                   </button>
                   <button
                     type="button"
                     onClick={() => handleInjectPlaceholder(' [SERVICE_TYPE]')}
-                    className="px-2.5 py-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg hover:text-orange-500 text-[11px] font-bold transition-all hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                    className="px-2.5 py-1.5 bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-lg hover:text-accent text-xs font-bold transition-all hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
                   >
                     + Tipo Serviço
                   </button>
                   <button
                     type="button"
                     onClick={() => handleInjectPlaceholder(' [TOTAL]')}
-                    className="px-2.5 py-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg hover:text-orange-500 text-[11px] font-bold transition-all hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                    className="px-2.5 py-1.5 bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-lg hover:text-accent text-xs font-bold transition-all hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
                   >
                     + Total (R$)
                   </button>
                   <button
                     type="button"
                     onClick={() => handleInjectPlaceholder(' [LINK]')}
-                    className="px-2.5 py-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg hover:text-orange-500 text-[11px] font-bold transition-all hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                    className="px-2.5 py-1.5 bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-lg hover:text-accent text-xs font-bold transition-all hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
                   >
                     + Link Proposta
                   </button>
@@ -377,17 +377,17 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
               </div>
 
               {/* Visual Editor Customizing values of the placeholders */}
-              <div className="p-4 bg-zinc-50 dark:bg-zinc-950 rounded-2xl border border-zinc-100 dark:border-zinc-850 space-y-3">
-                <div className="flex items-center gap-1.5 border-b border-zinc-200 dark:border-zinc-800/80 pb-2 mb-1">
-                  <Palette className="w-4 h-4 text-orange-500" />
-                  <span className="text-[11px] font-extrabold text-zinc-700 dark:text-zinc-300 uppercase tracking-wider">
+              <div className="p-4 bg-zinc-50 dark:bg-bg rounded-2xl border border-zinc-100 dark:border-zinc-850 space-y-3">
+                <div className="flex items-center gap-1.5 border-b border-zinc-200 dark:border-line/80 pb-2 mb-1">
+                  <Palette className="w-4 h-4 text-accent" />
+                  <span className="text-xs font-extrabold text-zinc-700 dark:text-zinc-300 uppercase tracking-wider">
                     Simulador: Testar Valores dos Placeholders
                   </span>
                 </div>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[9px] font-bold text-zinc-400 uppercase tracking-widest mb-1">
+                    <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">
                       [CLIENT_NAME] (Nome p/ Teste)
                     </label>
                     <input
@@ -395,12 +395,12 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
                       value={previewClientName}
                       onChange={(e) => setPreviewClientName(e.target.value)}
                       placeholder="Felipe Albuquerque"
-                      className="w-full px-2.5 py-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-orange-500"
+                      className="w-full px-2.5 py-1.5 bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[9px] font-bold text-zinc-400 uppercase tracking-widest mb-1">
+                    <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">
                       [SERVICE_TYPE] (Serviço p/ Teste)
                     </label>
                     <input
@@ -408,12 +408,12 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
                       value={previewServiceType}
                       onChange={(e) => setPreviewServiceType(e.target.value)}
                       placeholder="Instalação Elétrica Premium"
-                      className="w-full px-2.5 py-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-orange-500"
+                      className="w-full px-2.5 py-1.5 bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[9px] font-bold text-zinc-400 uppercase tracking-widest mb-1">
+                    <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">
                       [TOTAL] (Total p/ Teste)
                     </label>
                     <input
@@ -421,12 +421,12 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
                       value={previewTotal}
                       onChange={(e) => setPreviewTotal(e.target.value)}
                       placeholder="R$ 1.850,00"
-                      className="w-full px-2.5 py-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-orange-500"
+                      className="w-full px-2.5 py-1.5 bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[9px] font-bold text-zinc-400 uppercase tracking-widest mb-1">
+                    <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">
                       [LINK] (Link p/ Teste)
                     </label>
                     <input
@@ -434,7 +434,7 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
                       value={previewLink}
                       onChange={(e) => setPreviewLink(e.target.value)}
                       placeholder="https://orkto.com/q/74921x"
-                      className="w-full px-2.5 py-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-orange-500"
+                      className="w-full px-2.5 py-1.5 bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
                     />
                   </div>
                 </div>
@@ -443,18 +443,18 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
 
             {/* Simulated Smartphone Chat Preview Container */}
             <div className="flex flex-col">
-              <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Live Preview no WhatsApp</label>
+              <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Live Preview no WhatsApp</label>
               
-              <div className="flex-1 rounded-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden flex flex-col shadow-xl">
+              <div className="flex-1 rounded-2xl border border-zinc-200 dark:border-line overflow-hidden flex flex-col shadow-xl">
                 {/* Simulated Header */}
                 <div className="bg-[#075e54] text-white px-4 py-3 flex items-center justify-between shrink-0">
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center font-bold text-[11px] text-zinc-100 uppercase shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center font-bold text-xs text-zinc-100 uppercase shrink-0">
                       {(previewClientName || 'Cliente').split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()}
                     </div>
                     <div className="min-w-0">
                       <p className="text-xs font-extrabold truncate">{previewClientName || 'Felipe Albuquerque'} (Cliente)</p>
-                      <p className="text-[9px] text-[#25d366] font-bold">Online</p>
+                      <p className="text-xs text-[#25d366] font-bold">Online</p>
                     </div>
                   </div>
                 </div>
@@ -467,7 +467,7 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
                       {renderFormattedPreview(whatsappTemplate)}
                       
                       {/* Checkmarks and simulated time */}
-                      <span className="text-[9px] text-zinc-500 dark:text-zinc-350 ml-auto mt-2 flex items-center gap-1">
+                      <span className="text-xs text-zinc-500 dark:text-zinc-350 ml-auto mt-2 flex items-center gap-1">
                         <span>12:30</span>
                         <span className="text-blue-500 dark:text-emerald-300">✓✓</span>
                       </span>
@@ -482,10 +482,10 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
         {/* Row 3: Colors Branding Accent and Pix info defaults */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {/* Colors box */}
-          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-xl space-y-6 flex flex-col justify-between">
+          <div className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-3xl p-6 shadow-xl space-y-6 flex flex-col justify-between">
             <div>
               <h3 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2 mb-4">
-                <Palette className="w-5 h-5 text-orange-500" />
+                <Palette className="w-5 h-5 text-accent" />
                 Tema Visual da Cobrança
               </h3>
               <p className="text-xs text-zinc-500 mb-6">A cor será aplicada no topo e em botões cruciais do Link do Cliente.</p>
@@ -496,13 +496,13 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
                     key={color.hex}
                     type="button"
                     onClick={() => setQuoteColor(color.hex)}
-                    className="w-full flex items-center justify-between p-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-100 dark:border-zinc-800 rounded-2xl text-left hover:border-orange-500 group transition-all"
+                    className="w-full flex items-center justify-between p-3 bg-zinc-50 dark:bg-bg border border-zinc-100 dark:border-line rounded-2xl text-left hover:border-accent group transition-all"
                   >
                     <div className="flex items-center gap-2.5 text-xs font-bold text-zinc-800 dark:text-zinc-200">
                       <div className="w-5 h-5 rounded-lg border shadow-inner" style={{ backgroundColor: color.hex }} />
                       <span>{color.name}</span>
                     </div>
-                    {quoteColor === color.hex && <Check className="w-4 h-4 text-orange-500" />}
+                    {quoteColor === color.hex && <Check className="w-4 h-4 text-accent" />}
                   </button>
                 ))}
               </div>
@@ -510,9 +510,9 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
           </div>
 
           {/* Pix Instructions box */}
-          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-xl space-y-6">
+          <div className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-3xl p-6 shadow-xl space-y-6">
             <h3 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2 mb-2">
-              <CreditCard className="w-5 h-5 text-orange-500" />
+              <CreditCard className="w-5 h-5 text-accent" />
               Pix / Destaques Gerais
             </h3>
             <p className="text-xs text-zinc-500">Insira a chave e instruções de pagamento padrão para aparecer no rodapé de cada boleto.</p>
@@ -521,16 +521,16 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
               rows={6}
               value={paymentInfo}
               onChange={(e) => setPaymentInfo(e.target.value)}
-              className="w-full p-4 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none"
+              className="w-full p-4 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none"
               placeholder="Instruções de pagamento..."
             />
           </div>
         </div>
 
         {/* Row 4: Asaas Integration */}
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-xl space-y-4">
+        <div className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-3xl p-6 shadow-xl space-y-4">
           <h3 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-            <CreditCard className="w-5 h-5 text-orange-500" />
+            <CreditCard className="w-5 h-5 text-accent" />
             Integração Asaas (Pagamentos)
           </h3>
           <p className="text-xs text-zinc-500">Pagamentos processados automaticamente via Asaas. PIX, cartão de crédito e boleto disponíveis.</p>
@@ -541,30 +541,30 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
         </div>
 
         {/* Row 5: Simulated App Notifications options */}
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-xl space-y-4">
+        <div className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-3xl p-6 shadow-xl space-y-4">
           <h3 className="text-sm font-bold uppercase text-zinc-400 tracking-wider mb-2">Avisos e Lembretes (Simulado)</h3>
           <div className="flex items-center justify-between py-1">
             <div>
               <p className="text-xs font-bold">Lembrete de expiração de orçamentos pendentes</p>
-              <p className="text-[10px] text-zinc-400 mt-0.5">Dispare um alerta quando o orçamento estiver a 24 horas de vencer.</p>
+              <p className="text-xs text-zinc-400 mt-0.5">Dispare um alerta quando o orçamento estiver a 24 horas de vencer.</p>
             </div>
             <input 
               type="checkbox" 
               checked={notifyView} 
               onChange={() => setNotifyView(!notifyView)} 
-              className="accent-orange-500 w-4 h-4"
+              className="accent-accent w-4 h-4"
             />
           </div>
-          <div className="flex items-center justify-between py-1 border-t border-zinc-100 dark:border-zinc-800/80 pt-3">
+          <div className="flex items-center justify-between py-1 border-t border-zinc-100 dark:border-line/80 pt-3">
             <div>
               <p className="text-xs font-bold">Notificações por e-mail de faturamento fechado</p>
-              <p className="text-[10px] text-zinc-400 mt-0.5">Receba avisos instantâneos com dados do caixa consolidado.</p>
+              <p className="text-xs text-zinc-400 mt-0.5">Receba avisos instantâneos com dados do caixa consolidado.</p>
             </div>
             <input 
               type="checkbox" 
               checked={notifyApprove} 
               onChange={() => setNotifyApprove(!notifyApprove)} 
-              className="accent-orange-500 w-4 h-4"
+              className="accent-accent w-4 h-4"
             />
           </div>
         </div>
@@ -574,7 +574,7 @@ export default function SettingsPage({ userProfile, onProfileUpdated }: Settings
           <button
             type="submit"
             disabled={isSaving}
-            className="px-10 py-4 bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm rounded-2xl transition-all shadow-xl shadow-orange-500/20 flex items-center gap-2 active:scale-95"
+            className="px-10 py-4 bg-accent hover:bg-accent/90 text-on-accent font-bold text-sm rounded-2xl transition-all shadow-xl shadow-accent/20 flex items-center gap-2 active:scale-95"
           >
             {isSaving ? 'Gravando Configurações...' : 'Salvar Alterações'}
             <Save className="w-5 h-5" />

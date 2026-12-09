@@ -90,6 +90,16 @@ export function filterConversations(
   });
 }
 
+/** Conversas que aguardam o operador primeiro; a ordem original é preservada dentro de cada grupo. */
+export function sortAwaitingFirst<T extends { id: string }>(items: readonly T[], awaiting: ReadonlySet<string>): T[] {
+  return [...items.filter(i => awaiting.has(i.id)), ...items.filter(i => !awaiting.has(i.id))];
+}
+
+/** Ids de conversa com aprovação pendente (ignora as já decididas/agendadas, quando passadas em `skip`). */
+export function conversationsAwaiting(tasks: readonly InboxApprovalTask[], skip: ReadonlySet<string> = new Set()): Set<string> {
+  return new Set(tasks.filter(t => isPendingTask(t) && !skip.has(t.id)).map(t => t.conversationId));
+}
+
 // ───────────── Ações pendentes (anti duplo clique) ─────────────
 
 export type ActionKind = 'approve' | 'reject' | 'send';
@@ -163,6 +173,13 @@ export function formatPhoneBR(phone: string): string {
 
 export function conversationTitle(c: Pick<InboxConversation, 'contactName' | 'contactPhone'>): string {
   return c.contactName.trim() || formatPhoneBR(c.contactPhone) || 'Contato sem nome';
+}
+
+/** Primeiro nome para frases como "O que Mariana vai ler"; telefone ou vazio vira "o cliente". */
+export function contactFirstName(label: string | null | undefined): string {
+  const first = (label ?? '').trim().split(/\s+/)[0] ?? '';
+  if (!first || /^[\d(+]/.test(first)) return 'o cliente';
+  return first;
 }
 
 export function taskTypeLabel(taskType: string): string {

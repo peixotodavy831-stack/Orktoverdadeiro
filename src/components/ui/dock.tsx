@@ -102,7 +102,7 @@ function Dock({
         onPointerLeave={resetPointer}
         onPointerCancel={resetPointer}
         className={cn(
-          'flex w-fit items-end gap-1 rounded-[1.35rem] border border-zinc-200/80 bg-white/95 px-3 shadow-[0_16px_45px_rgba(0,0,0,0.24)] backdrop-blur-xl dark:border-zinc-800 dark:bg-zinc-950/95',
+          'flex w-fit items-end gap-1 rounded-[1.35rem] border border-zinc-200/80 bg-white/95 px-3 shadow-[0_16px_45px_rgba(0,0,0,0.24)] backdrop-blur-xl dark:border-line dark:bg-bg/95',
           className,
         )}
         style={{ height: panelHeight }}
@@ -164,7 +164,7 @@ function DockLabel({ children, className, isHovered }: DockChildProps) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 4 }}
           className={cn(
-            'pointer-events-none absolute -top-9 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[10px] font-bold text-zinc-700 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100',
+            'pointer-events-none absolute -top-9 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-lg border border-zinc-200 bg-white px-2 py-1 text-xs font-bold text-zinc-700 shadow-lg dark:border-line dark:bg-surface-2 dark:text-zinc-100',
             className,
           )}
           role="tooltip"

@@ -2,6 +2,9 @@
 // - Todas as chamadas passam por src/lib/inbox-api.ts (contrato validado com zod).
 // - Polling leve (15 s), pausado com a aba oculta, até existir realtime.
 // - Ações (aprovar/rejeitar/enviar) são serializadas por chave: duplo clique não dispara 2 requisições.
+// - Aprovar/rejeitar passam por uma janela de desfazer (UNDO_WINDOW_MS): a chamada à API só sai ao
+//   fim do prazo, ao sair da tela (flushStaged) ou ao fechar/ocultar a página (pagehide, keepalive).
+//   Se o navegador matar a página sem pagehide, a decisão simplesmente não é enviada (falha segura).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import {
@@ -27,11 +30,23 @@ import {
   removePending,
   shouldPoll,
 } from '../lib/inbox-state';
+import {
+  UNDO_WINDOW_MS,
+  allStaged,
+  stageDecision,
+  undoDecision,
+  type DecisionKind,
+  type StagedMap,
+} from '../lib/inbox-undo';
+
+/** Último token conhecido: o pagehide não pode esperar uma busca assíncrona. Atualizado a cada requisição (polling de 15 s). */
+let lastKnownToken: string | null = null;
 
 async function getToken(): Promise<string | null> {
   const { data, error } = await supabase.auth.getSession();
   if (error) return null;
-  return data.session?.access_token ?? null;
+  lastKnownToken = data.session?.access_token ?? null;
+  return lastKnownToken;
 }
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -63,6 +78,7 @@ export function useInbox({ enabled, conversationsEnabled, selectedConversationId
   const [detailError, setDetailError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
+  const [staged, setStagedState] = useState<StagedMap>(() => new Map());
 
   // Refs: permitem callbacks estáveis e guardas síncronas (duplo clique no mesmo tick).
   const enabledRef = useRef(enabled);
@@ -71,6 +87,8 @@ export function useInbox({ enabled, conversationsEnabled, selectedConversationId
   const pendingRef = useRef<ReadonlySet<string>>(new Set());
   const inFlightRef = useRef<Promise<void> | null>(null);
   const aliveRef = useRef(true);
+  const stagedRef = useRef<StagedMap>(new Map());
+  const timersRef = useRef<Map<string, number>>(new Map());
   enabledRef.current = enabled;
   conversationsEnabledRef.current = conversationsEnabled;
   selectedRef.current = selectedConversationId;
@@ -203,13 +221,87 @@ export function useInbox({ enabled, conversationsEnabled, selectedConversationId
     return ok;
   }, [refresh]);
 
-  const decide = useCallback((kind: 'approve' | 'reject', taskId: string) => {
+  const setStaged = useCallback((next: StagedMap) => {
+    stagedRef.current = next;
+    if (aliveRef.current) setStagedState(next);
+  }, []);
+
+  const clearTimer = useCallback((taskId: string) => {
+    const handle = timersRef.current.get(taskId);
+    if (handle !== undefined) window.clearTimeout(handle);
+    timersRef.current.delete(taskId);
+  }, []);
+
+  /** Chamada imediata à API (sem janela de desfazer). */
+  const decide = useCallback((kind: DecisionKind, taskId: string) => {
     if (isTaskBusy(pendingRef.current, taskId)) return Promise.resolve(false);
     return runAction(actionKey(kind, taskId), () => (kind === 'approve' ? approveTask(client, taskId) : rejectTask(client, taskId)));
   }, [client, runAction]);
 
+  /** Efetiva uma decisão agendada: a ação vira "em andamento" no mesmo tick em que sai do agendamento. */
+  const commitStaged = useCallback((taskId: string): Promise<boolean> => {
+    const decision = stagedRef.current.get(taskId);
+    clearTimer(taskId);
+    if (!decision) return Promise.resolve(false);
+    const result = decide(decision.kind, taskId);
+    setStaged(undoDecision(stagedRef.current, taskId));
+    return result;
+  }, [clearTimer, decide, setStaged]);
+
+  const stage = useCallback((kind: DecisionKind, taskId: string) => {
+    if (isTaskBusy(pendingRef.current, taskId) || stagedRef.current.has(taskId)) return;
+    setStaged(stageDecision(stagedRef.current, taskId, kind, Date.now()));
+    timersRef.current.set(taskId, window.setTimeout(() => { void commitStaged(taskId); }, UNDO_WINDOW_MS));
+  }, [commitStaged, setStaged]);
+
+  const undo = useCallback((taskId: string) => {
+    clearTimer(taskId);
+    setStaged(undoDecision(stagedRef.current, taskId));
+  }, [clearTimer, setStaged]);
+
+  /** Sair da tela: efetiva já tudo o que estava na janela de desfazer. */
+  const flushStaged = useCallback(() => {
+    for (const d of allStaged(stagedRef.current)) void commitStaged(d.taskId);
+  }, [commitStaged]);
+
+  // Fechar/ocultar a página: envia o que estiver agendado com keepalive e o token já guardado.
+  useEffect(() => {
+    if (!enabled) return;
+    const onPageHide = () => {
+      const token = lastKnownToken;
+      if (!token) return;
+      const keepaliveClient: InboxApiClient = {
+        getToken: async () => token,
+        fetchImpl: (input, init) => fetch(input, { ...init, keepalive: true }),
+      };
+      for (const d of allStaged(stagedRef.current)) {
+        clearTimer(d.taskId);
+        void (d.kind === 'approve' ? approveTask(keepaliveClient, d.taskId) : rejectTask(keepaliveClient, d.taskId)).catch(() => undefined);
+      }
+      stagedRef.current = new Map();
+    };
+    window.addEventListener('pagehide', onPageHide);
+    return () => window.removeEventListener('pagehide', onPageHide);
+  }, [enabled, clearTimer]);
+
+  // Logout / desmontagem: nenhum timer sobrevive.
+  useEffect(() => {
+    if (enabled) return;
+    lastKnownToken = null;
+    for (const handle of timersRef.current.values()) window.clearTimeout(handle);
+    timersRef.current.clear();
+    stagedRef.current = new Map();
+    setStagedState(stagedRef.current);
+  }, [enabled]);
+  useEffect(() => () => {
+    for (const handle of timersRef.current.values()) window.clearTimeout(handle);
+    timersRef.current.clear();
+  }, []);
+
   const approve = useCallback((taskId: string) => decide('approve', taskId), [decide]);
   const reject = useCallback((taskId: string) => decide('reject', taskId), [decide]);
+  const stageApprove = useCallback((taskId: string) => stage('approve', taskId), [stage]);
+  const stageReject = useCallback((taskId: string) => stage('reject', taskId), [stage]);
 
   const sendReply = useCallback(async (conversationId: string, raw: string): Promise<boolean> => {
     const key = actionKey('send', conversationId);
@@ -227,7 +319,9 @@ export function useInbox({ enabled, conversationsEnabled, selectedConversationId
     conversations,
     approvalTasks,
     detail,
-    pendingApprovalCount: countPendingApprovals(approvalTasks),
+    /** Badge: pendentes que ainda não receberam decisão do operador (as agendadas já não contam). */
+    pendingApprovalCount: countPendingApprovals(approvalTasks.filter(t => !staged.has(t.id))),
+    stagedDecisions: staged,
     /** Primeira carga ainda não terminou (mostrar skeleton só aqui, não a cada polling). */
     loadingConversations: enabled && conversationsEnabled && !conversationsLoaded,
     loadingApprovals: enabled && !approvalsLoaded,
@@ -242,6 +336,10 @@ export function useInbox({ enabled, conversationsEnabled, selectedConversationId
     refresh: () => refresh(),
     approve,
     reject,
+    stageApprove,
+    stageReject,
+    undoDecision: undo,
+    flushStaged,
     sendReply,
   };
 }
