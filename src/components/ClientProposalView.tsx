@@ -51,6 +51,31 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
   const [pixError, setPixError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  // S-13: páginas de proposta (/p/:slug) nunca devem ser indexadas (o servidor também envia X-Robots-Tag).
+  useEffect(() => {
+    const created: HTMLMetaElement[] = [];
+    for (const name of ['robots', 'googlebot']) {
+      let meta = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
+      const previous = meta?.content ?? null;
+      if (!meta) {
+        meta = document.createElement('meta');
+        meta.name = name;
+        document.head.appendChild(meta);
+        created.push(meta);
+      }
+      meta.content = 'noindex, nofollow, noarchive';
+      meta.dataset.previous = previous ?? '';
+    }
+    return () => {
+      for (const name of ['robots', 'googlebot']) {
+        const meta = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
+        if (!meta) continue;
+        if (created.includes(meta)) meta.remove();
+        else meta.content = meta.dataset.previous ?? '';
+      }
+    };
+  }, []);
+
   useEffect(() => { loadProposal(); }, [slug]);
 
   useEffect(() => {
