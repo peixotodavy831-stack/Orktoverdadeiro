@@ -1,8 +1,6 @@
 import * as Sentry from "@sentry/node";
 import { Resend } from "resend";
 import express from "express";
-import path from "path";
-import { createServer as createViteServer } from "vite";
 import { createClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
 import { z } from "zod";
@@ -28,7 +26,19 @@ Sentry.init({
   integrations: [Sentry.expressIntegration()],
 });
 
-const resend = new Resend(process.env.RESEND_API_KEY || "");
+// Resend is created on demand: a missing RESEND_API_KEY must disable e-mail
+// features (503 on the routes that need it), never crash the whole API at import.
+let resendClient: Resend | null = null;
+let resendClientKey = '';
+function getResend(): Resend | null {
+  const key = process.env.RESEND_API_KEY?.trim();
+  if (!key) return null;
+  if (!resendClient || resendClientKey !== key) {
+    resendClient = new Resend(key);
+    resendClientKey = key;
+  }
+  return resendClient;
+}
 
 const app = express();
 
@@ -52,7 +62,6 @@ app.get("/api/hermes/health", (_req, res) => {
         : 'Defina HERMES_API_URL para habilitar o adaptador remoto.',
   });
 });
-const PORT = 3000;
 
 // Vercel encaminha o IP original pelos headers de proxy. Confiar apenas no
 // primeiro proxy mantém o rate limiter correto sem aceitar uma cadeia arbitrária.
@@ -99,9 +108,25 @@ declare global {
   }
 }
 
-const supabase = supabaseUrl && supabaseServiceKey ? createClient(supabaseUrl, supabaseServiceKey) : null;
-const supabaseClient = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
-const wiaToolRegistry = supabase ? createT0ToolRegistry(new SupabaseT0DataSource(supabase)) : null;
+let supabase = supabaseUrl && supabaseServiceKey ? createClient(supabaseUrl, supabaseServiceKey) : null;
+let supabaseClient = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
+let wiaToolRegistry = supabase ? createT0ToolRegistry(new SupabaseT0DataSource(supabase)) : null;
+
+/**
+ * Test seam: lets automated tests inject fake Supabase/Resend clients without
+ * network access. Routes read these bindings at request time. Not used by the app.
+ */
+export const __testing = {
+  setSupabase(admin: any, anon: any) {
+    supabase = admin;
+    supabaseClient = anon;
+    wiaToolRegistry = admin ? createT0ToolRegistry(new SupabaseT0DataSource(admin)) : null;
+  },
+  setResend(client: any) {
+    resendClient = client;
+    resendClientKey = process.env.RESEND_API_KEY?.trim() || '';
+  },
+};
 
 async function authenticate(req, res, next) {
   const authHeader = req.headers.authorization;
@@ -464,7 +489,8 @@ app.post("/api/proposal/:slug/approve", async (req, res) => {
 
     // Email de confirmação ao CLIENTE
     const quoteProfile = Array.isArray(quote?.profiles) ? quote.profiles[0] : quote?.profiles;
-    if (process.env.RESEND_API_KEY && quote?.client_email) {
+    const resend = getResend();
+    if (resend && quote?.client_email) {
       const companyName = quoteProfile?.company_name || 'o profissional';
       resend.emails.send({
         from: process.env.RESEND_FROM || 'ORKTO <onboarding@resend.dev>',
@@ -485,7 +511,7 @@ app.post("/api/proposal/:slug/approve", async (req, res) => {
     }
 
     // Notificar o DONO da proposta
-    if (process.env.RESEND_API_KEY && quoteProfile?.email) {
+    if (resend && quoteProfile?.email) {
       resend.emails.send({
         from: process.env.RESEND_FROM || 'ORKTO <onboarding@resend.dev>',
         to: [quoteProfile.email],
@@ -938,8 +964,9 @@ const sendQuoteEmailSchema = z.object({
 });
 
 app.post("/api/quotes/:quoteId/email", authenticate, async (req, res) => {
-  if (!process.env.RESEND_API_KEY) {
-    return res.status(503).json({ error: 'Envio de e-mail ainda não configurado.' });
+  const resend = getResend();
+  if (!resend) {
+    return res.status(503).json({ error: 'Envio de e-mail ainda não configurado.', code: 'email_not_configured' });
   }
   if (!supabase) return res.status(500).json({ error: 'Supabase não configurado.' });
 
