@@ -241,21 +241,21 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(fu
         )}
 
         <div className={cn(
-          'relative overflow-visible border border-zinc-700 bg-[#151618] shadow-lg shadow-black/20 transition-all duration-300 focus-within:border-[#FF8A00]/60',
+          'relative overflow-visible border border-zinc-700 bg-[#151618] shadow-lg shadow-black/20 transition-all duration-300 focus-within:border-accent/60',
           expanded ? 'rounded-2xl' : 'rounded-full',
         )}>
           {!expanded ? (
             <button type="button" onClick={() => { setExpanded(true); requestAnimationFrame(() => textareaRef.current?.focus()); }} className="flex h-12 w-full items-center gap-3 px-3 text-left text-sm text-zinc-500">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FF8A00]/10 text-[#FF8A00]">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent">
                 <Sparkles className="h-4 w-4" />
               </span>
               <span className="min-w-0 flex-1 truncate">{placeholder}</span>
-              <span className="rounded-full border border-[#FF8A00]/20 bg-[#FF8A00]/5 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-[#FF8A00]">WIA</span>
+              <span className="rounded-full border border-accent/20 bg-accent/5 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-accent">WIA</span>
             </button>
           ) : (
             <>
               <div className="flex flex-wrap items-center gap-2 px-4 pt-3 text-[9px] font-bold uppercase tracking-[0.18em] text-zinc-500">
-                <Sparkles className="h-3.5 w-3.5 text-[#FF8A00]" />
+                <Sparkles className="h-3.5 w-3.5 text-accent" />
                 <span>WIA ativa</span>
                 <span className="h-1 w-1 rounded-full bg-emerald-400" />
                 <span className="font-medium normal-case tracking-normal text-zinc-600">assistência com controle humano</span>
@@ -281,12 +281,12 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(fu
             <div className="absolute bottom-2 left-2 right-2 flex h-11 items-center gap-1">
               <div className="relative">
                 <button type="button" onMouseDown={event => event.preventDefault()} onClick={() => setAgentMenuOpen(open => !open)} className="flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/5 hover:text-white">
-                  <Bot className="h-3.5 w-3.5 text-[#FF8A00]" /> <MorphingText text={agent} />
+                  <Bot className="h-3.5 w-3.5 text-accent" /> <MorphingText text={agent} />
                 </button>
                 {agentMenuOpen && (
                   <div className="absolute bottom-10 left-0 z-50 w-40 rounded-xl border border-zinc-700 bg-[#111214] p-1.5 shadow-2xl">
                     {agents.map(item => (
-                      <button key={item} type="button" onMouseDown={event => event.preventDefault()} onClick={() => { setAgent(item); setAgentMenuOpen(false); }} className={cn('flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs transition-colors', item === agent ? 'bg-[#FF8A00]/10 text-[#FF8A00]' : 'text-zinc-400 hover:bg-white/5 hover:text-white')}>
+                      <button key={item} type="button" onMouseDown={event => event.preventDefault()} onClick={() => { setAgent(item); setAgentMenuOpen(false); }} className={cn('flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs transition-colors', item === agent ? 'bg-accent/10 text-accent' : 'text-zinc-400 hover:bg-white/5 hover:text-white')}>
                         <Bot className="h-3.5 w-3.5" /> {item}
                       </button>
                     ))}
@@ -306,7 +306,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(fu
 
           {recording && (
             <div className="absolute bottom-4 right-14 flex h-6 items-center gap-1" aria-label="Gravando áudio">
-              {audioBars.map((bar, index) => <span key={index} className="w-1 rounded-full bg-[#FF8A00] transition-[height]" style={{ height: `${Math.max(4, bar * 22)}px` }} />)}
+              {audioBars.map((bar, index) => <span key={index} className="w-1 rounded-full bg-accent transition-[height]" style={{ height: `${Math.max(4, bar * 22)}px` }} />)}
             </div>
           )}
 
@@ -314,7 +314,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(fu
             type="button"
             onClick={() => recording ? stopRecording() : hasContent ? void submit() : void startRecording()}
             disabled={disabled || status === 'sending'}
-            className="absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-full bg-[#FF8A00] text-black transition-colors hover:bg-[#ff9d2e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF8A00] disabled:bg-zinc-700 disabled:text-zinc-500"
+            className="absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-full bg-accent text-on-accent transition-colors hover:bg-accent/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:bg-zinc-700 disabled:text-zinc-500"
             aria-label={recording ? 'Parar gravação' : hasContent ? 'Enviar mensagem' : 'Usar voz'}
           >
             {status === 'sending' ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-500 border-t-black" /> : status === 'sent' ? <CheckCircle2 className="h-4 w-4" /> : status === 'error' ? <AlertCircle className="h-4 w-4" /> : recording ? <Square className="h-3 w-3 fill-current" /> : hasContent ? <ArrowUp className="h-4 w-4" /> : <Mic className="h-4 w-4" />}

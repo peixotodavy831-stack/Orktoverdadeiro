@@ -4,19 +4,125 @@
 
 @variant dark (&:where(.dark, .dark *));
 
-@theme {
+/*
+ * ORKTO · tokens de design (Onda 1)
+ * `static` mantém todas as variáveis disponíveis para var(--x) mesmo sem utilitário gerado.
+ *
+ * Cor ........ UM laranja (--color-accent). Texto sobre ele é sempre --color-on-accent (8,3:1).
+ *              Em fundo claro, texto laranja usa --color-accent-ink (6,3:1 sobre branco).
+ * Raio ....... escala 8/12/16/20/28 + pílula (rounded-full). Classes: rounded-chip, -control,
+ *              -card, -panel, -sheet. Os rounded-* legados do Tailwind continuam como estavam.
+ * Espaço ..... base 4 px (escala padrão do Tailwind: 1 = 4 px). --spacing-touch = alvo mínimo 44 px.
+ * Movimento .. 120 / 220 / 360 ms; --ease-out e --ease-spring. Ver bloco prefers-reduced-motion.
+ */
+@theme static {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  
+
+  /* Superfícies e linhas (escuro primeiro) */
+  --color-bg: #0B0B0B;
+  --color-surface: #131313;
+  --color-surface-2: #1A1A1A;
+  --color-line: #262626;
+  --color-line-strong: #3A3A3A;
+  --color-ctl: #666666;
+
+  /* Texto */
+  --color-fg: #F5F5F5;
+  --color-fg-2: #B4B4B4;
+  --color-fg-3: #8C8C8C;
+
+  /* Marca: um único laranja */
+  --color-accent: #FF8A00;
+  --color-on-accent: #0B0B0B;
+  --color-accent-ink: #9A4A00;
+
+  /* Estados (sempre com ícone e texto, nunca só cor) */
+  --color-ok: #3DD68C;
+  --color-danger: #FF6B6B;
+
+  /* Aliases legados (landing e componentes antigos) */
   --color-brand-orange: #FF8A00;
-  --color-brand-dark: #0B0B0D;
+  --color-brand-dark: #0B0B0B;
   --color-brand-gray: #1A1A1A;
+
+  /* Raios */
+  --radius-chip: 8px;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-panel: 20px;
+  --radius-sheet: 28px;
+
+  /* Sombras: profundidade por superfície e linha; sombra só em elementos flutuantes */
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --shadow-focus: 0 0 0 4px rgba(255, 138, 0, 0.25);
+
+  /* Espaço */
+  --spacing-touch: 2.75rem;
+  --spacing-gutter: 1rem;
+
+  /* Tipografia: piso de 12 px */
+  --text-meta: 0.75rem;
+  --text-label: 0.8125rem;
+  --text-body: 0.9375rem;
+
+  /* Movimento */
+  --duration-micro: 120ms;
+  --duration-base: 220ms;
+  --duration-slow: 360ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/* Utilitário squircle: melhoria progressiva. Sem suporte, vale o border-radius circular. */
+@utility squircle {
+  @supports (corner-shape: squircle) {
+    corner-shape: squircle;
+  }
+}
+
+/* Alvo de toque mínimo (44 px) mantendo o visual do controle */
+@utility touch-target {
+  min-height: var(--spacing-touch);
+  min-width: var(--spacing-touch);
+}
+
+/* Área de toque ampliada sem mexer no layout (ícones pequenos) */
+@utility touch-area {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -0.5rem;
+  }
+}
+
+/* Texto laranja em fundo claro usa a variante com contraste (6,3:1 sobre branco) */
+html:not(.dark) .text-accent {
+  color: var(--color-accent-ink);
+}
+
+/* Squircle em toda a escala de raios (exceto círculos e pílulas, que precisam do arco circular) */
+@supports (corner-shape: squircle) {
+  [class*="rounded-"]:not([class~="rounded-full"]):not([class*="rounded-none"]) {
+    corner-shape: squircle;
+  }
 }
 
 @layer base {
   body {
-    @apply font-sans text-zinc-900 dark:text-zinc-50 antialiased bg-zinc-50 dark:bg-[#0B0B0D] transition-colors duration-300;
+    @apply font-sans text-zinc-900 dark:text-fg antialiased bg-zinc-50 dark:bg-bg transition-colors duration-300;
+  }
+
+  /* Foco visível consistente (teclado): anel do token, nunca removido sem substituto */
+  :where(a, button, input, select, textarea, summary, [role="button"], [role="menuitem"], [role="tab"], [tabindex]):focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  :where(input, select, textarea):focus-visible {
+    outline-offset: 0;
   }
 
   /* Custom Scrollbar */
@@ -31,4 +137,31 @@
   ::-webkit-scrollbar-thumb {
     @apply bg-zinc-200 dark:bg-zinc-800 rounded-full border-2 border-zinc-50 dark:border-zinc-950 hover:bg-zinc-300 dark:hover:bg-zinc-700 transition-colors;
   }
+}
+
+/* Skeleton: varredura curta de luz; parada em "reduzir movimento" */
+@keyframes orkto-sweep {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.skeleton {
+  background-color: var(--color-surface-2);
+  background-image: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.06) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: orkto-sweep 1.3s var(--ease-out) infinite;
+}
+
+/*
+ * Reduzir movimento: sem animação infinita decorativa e transições praticamente instantâneas.
+ * A informação nunca depende do movimento (o estado final sempre aparece).
+ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  .skeleton { animation: none; background-image: none; }
 }

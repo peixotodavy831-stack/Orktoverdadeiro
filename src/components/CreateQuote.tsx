@@ -455,7 +455,7 @@ export default function CreateQuote({
                 className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-xl space-y-6"
               >
                 <h3 className="text-lg font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                  <User className="w-5 h-5 text-orange-500" />
+                  <User className="w-5 h-5 text-accent" />
                   Identificação do Cliente
                 </h3>
 
@@ -471,7 +471,7 @@ export default function CreateQuote({
                     }}
                     onFocus={() => setShowClientSuggested(true)}
                     placeholder="Ex: Carlos Santos de Souza"
-                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/35"
+                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/35"
                     required
                   />
                   {showClientSuggested && savedClients.length > 0 && (
@@ -484,7 +484,7 @@ export default function CreateQuote({
                             key={client.id}
                             type="button"
                             onClick={() => handleQuickSelectClient(client)}
-                            className="w-full text-left px-4 py-2.5 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-orange-50 dark:hover:bg-orange-950/20 hover:text-orange-600 transition-colors flex justify-between items-center"
+                            className="w-full text-left px-4 py-2.5 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-accent/10 dark:hover:bg-accent/20 hover:text-accent-ink transition-colors flex justify-between items-center"
                           >
                             <div>
                               <span className="font-bold">{client.name}</span>
@@ -496,7 +496,7 @@ export default function CreateQuote({
                       <button
                         type="button"
                         onClick={() => setShowClientSuggested(false)}
-                        className="w-full text-center py-2 text-[10px] text-zinc-400 hover:text-orange-500 font-bold bg-zinc-50 dark:bg-zinc-950"
+                        className="w-full text-center py-2 text-[10px] text-zinc-400 hover:text-accent font-bold bg-zinc-50 dark:bg-zinc-950"
                       >
                         Fechar Sugestões
                       </button>
@@ -514,7 +514,7 @@ export default function CreateQuote({
                         value={clientPhone}
                         onChange={(e) => setClientPhone(e.target.value)}
                         placeholder="Ex: (11) 98765-4321"
-                        className="w-full pl-12 pr-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/35"
+                        className="w-full pl-12 pr-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/35"
                         required
                       />
                     </div>
@@ -545,7 +545,7 @@ export default function CreateQuote({
                         value={clientVehicleOrService}
                         onChange={(e) => setClientVehicleOrService(e.target.value)}
                         placeholder="Ex: Desenvolvimento Landing Page Premium & Branding"
-                        className="w-full pl-12 pr-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                        className="w-full pl-12 pr-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-accent"
                       />
                     </div>
                   </div>
@@ -569,7 +569,7 @@ export default function CreateQuote({
                   <button
                     type="button"
                     onClick={handleNextStep}
-                    className="px-6 py-3.5 bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm rounded-2xl transition-all shadow-md shadow-orange-500/10 flex items-center gap-2 active:scale-95"
+                    className="px-6 py-3.5 bg-accent hover:bg-accent/90 text-on-accent font-bold text-sm rounded-2xl transition-all shadow-md shadow-accent/10 flex items-center gap-2 active:scale-95"
                   >
                     Próximo Passo
                     <ChevronRight className="w-4 h-4" />
@@ -588,31 +588,31 @@ export default function CreateQuote({
               >
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                    <Tag className="w-5 h-5 text-orange-500" />
+                    <Tag className="w-5 h-5 text-accent" />
                     Adicionar Serviços & Itens
                   </h3>
                   <button
                     type="button"
                     onClick={handleAddItem}
-                    className="px-3.5 py-2 bg-orange-50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 font-bold text-xs rounded-xl hover:bg-orange-100 transition-colors flex items-center gap-1.5"
+                    className="px-3.5 py-2 bg-accent/10 dark:bg-accent/20 text-accent-ink dark:text-accent font-bold text-xs rounded-xl hover:bg-accent/10 transition-colors flex items-center gap-1.5"
                   >
                     <Plus className="w-4 h-4" />
                     Add Item
                   </button>
                 </div>
 
-                <div className="p-4 rounded-2xl border border-orange-500/20 bg-orange-500/5 space-y-3">
+                <div className="p-4 rounded-2xl border border-accent/20 bg-accent/5 space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-end gap-3">
                     <div className="flex-1">
                       <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5">Tom do orçamento</label>
-                      <select value={quoteTone} onChange={(event) => setQuoteTone(event.target.value as QuoteTone)} className="w-full px-3 py-2.5 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm focus:outline-none focus:ring-1 focus:ring-orange-500">
+                      <select value={quoteTone} onChange={(event) => setQuoteTone(event.target.value as QuoteTone)} className="w-full px-3 py-2.5 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm focus:outline-none focus:ring-1 focus:ring-accent">
                         <option value="comercial">Comercial — direto para fechar</option>
                         <option value="técnico">Técnico — preciso e detalhado</option>
                         <option value="formal">Formal — sóbrio e institucional</option>
                         <option value="criativo">Criativo — leve e marcante</option>
                       </select>
                     </div>
-                    <button type="button" onClick={handleApplyToneToQuote} className="px-4 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2">
+                    <button type="button" onClick={handleApplyToneToQuote} className="px-4 py-2.5 bg-accent hover:bg-accent/90 text-on-accent rounded-xl text-xs font-bold flex items-center justify-center gap-2">
                       <Sparkles className="w-4 h-4" /> Aplicar ao orçamento
                     </button>
                   </div>
@@ -649,7 +649,7 @@ export default function CreateQuote({
                             onChange={(e) => handleUpdateItemField(index, 'name', e.target.value)}
                             onFocus={() => setActiveItemIndexForServiceSearch(index)}
                             placeholder="Nome (Ex: Landing Page Premium ou Consultoria UX)"
-                            className="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-orange-500"
+                            className="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent"
                             required
                           />
                           
@@ -667,7 +667,7 @@ export default function CreateQuote({
                                     key={service.id}
                                     type="button"
                                     onClick={() => handleQuickInsertService(index, service)}
-                                    className="w-full text-left px-3 py-2 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-orange-50 dark:hover:bg-orange-950/20 hover:text-orange-600 transition-colors flex justify-between items-center border-t border-zinc-100 dark:border-zinc-800"
+                                    className="w-full text-left px-3 py-2 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-accent/10 dark:hover:bg-accent/20 hover:text-accent-ink transition-colors flex justify-between items-center border-t border-zinc-100 dark:border-zinc-800"
                                   >
                                     <span className="font-bold">{service.name}</span>
                                     <span className="font-mono text-zinc-500">{formatBRL(service.unitPrice)}</span>
@@ -694,9 +694,9 @@ export default function CreateQuote({
                           type="button"
                           onClick={() => handleImproveItem(index)}
                           disabled={isEnhancingIndex === index}
-                          className="px-3 py-1.5 bg-orange-500/10 text-[#FF9F1C] hover:bg-orange-500/20 border border-orange-500/20 rounded-xl text-[10px] font-bold flex items-center gap-1.5 transition-all disabled:opacity-40"
+                          className="px-3 py-1.5 bg-accent/10 text-accent hover:bg-accent/20 border border-accent/20 rounded-xl text-[10px] font-bold flex items-center gap-1.5 transition-all disabled:opacity-40"
                         >
-                          <Sparkles className="w-3.5 h-3.5 text-[#FF9F1C] animate-pulse" />
+                          <Sparkles className="w-3.5 h-3.5 text-accent animate-pulse" />
                           {isEnhancingIndex === index ? 'Aprimorando texto...' : 'Aprimorar este item'}
                         </button>
                         <span className="text-[10px] text-zinc-400 italic">Conversão baseada em copy de alta relevância</span>
@@ -756,7 +756,7 @@ export default function CreateQuote({
                   <button
                     type="button"
                     onClick={handleNextStep}
-                    className="px-6 py-3.5 bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm rounded-2xl transition-all shadow-md shadow-orange-500/10 flex items-center gap-2 active:scale-95"
+                    className="px-6 py-3.5 bg-accent hover:bg-accent/90 text-on-accent font-bold text-sm rounded-2xl transition-all shadow-md shadow-accent/10 flex items-center gap-2 active:scale-95"
                   >
                     Próximo Passo
                     <ChevronRight className="w-4 h-4" />
@@ -774,7 +774,7 @@ export default function CreateQuote({
                 className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-xl space-y-6"
               >
                 <h3 className="text-lg font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                  <Clock className="w-5 h-5 text-orange-500" />
+                  <Clock className="w-5 h-5 text-accent" />
                   Validade & Pagamento
                 </h3>
 
@@ -784,7 +784,7 @@ export default function CreateQuote({
                     <select
                       value={validValueDays}
                       onChange={(e) => setValidValueDays(parseInt(e.target.value) || 10)}
-                      className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/35"
+                      className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/35"
                     >
                       <option value={3}>3 Dias (Urgente)</option>
                       <option value={5}>5 Dias</option>
@@ -806,7 +806,7 @@ export default function CreateQuote({
                         value={taxes || ''}
                         onChange={(e) => setTaxes(parseFloat(e.target.value) || 0)}
                         placeholder="0,00"
-                        className="w-full pl-11 pr-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/35 text-right font-mono"
+                        className="w-full pl-11 pr-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/35 text-right font-mono"
                       />
                     </div>
                   </div>
@@ -819,7 +819,7 @@ export default function CreateQuote({
                     value={paymentInstructions}
                     onChange={(e) => setPaymentInstructions(e.target.value)}
                     placeholder="Instruções de pagamento para o cliente..."
-                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/35"
+                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/35"
                   />
                 </div>
 
@@ -863,7 +863,7 @@ export default function CreateQuote({
 
                 <div className="bg-zinc-950 p-4 border border-zinc-800 rounded-2xl font-mono text-xs break-all space-y-2">
                   <p className="font-bold text-zinc-500 uppercase tracking-widest text-[9px] mb-2">LINK DO ORÇAMENTO PARA O CLIENTE</p>
-                  <p className="text-orange-400 select-all underline">{proposalLink || 'Link seguro disponível na tela de detalhes'}</p>
+                  <p className="text-accent select-all underline">{proposalLink || 'Link seguro disponível na tela de detalhes'}</p>
                 </div>
 
                 <div className="space-y-3 pt-3">
@@ -929,7 +929,7 @@ export default function CreateQuote({
         <div className="lg:col-span-5 lg:sticky lg:top-24">
           <div className="flex items-center justify-between mb-3 px-1">
             <span className="text-xs font-extrabold uppercase tracking-widest text-zinc-400 flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
               Live Preview do Cliente
             </span>
             <span className="text-[10px] text-zinc-400 font-mono font-bold bg-zinc-200 dark:bg-zinc-800 px-2 py-0.5 rounded">PDF-Ready</span>
@@ -951,7 +951,7 @@ export default function CreateQuote({
                 </p>
               </div>
               <div className="text-right">
-                <span className="text-[8px] font-bold px-1.5 py-0.5 bg-orange-100 text-orange-700 dark:bg-orange-950/20 dark:text-orange-400 rounded-md uppercase">ORÇAMENTO</span>
+                <span className="text-[8px] font-bold px-1.5 py-0.5 bg-accent/10 text-accent-ink dark:bg-accent/20 dark:text-accent rounded-md uppercase">ORÇAMENTO</span>
                 <p className="text-xs font-bold font-mono text-zinc-500 dark:text-zinc-400 mt-1">#1040</p>
                 <p className="text-[8px] text-zinc-400 font-mono">{new Date().toLocaleDateString('pt-BR')}</p>
               </div>
@@ -995,7 +995,7 @@ export default function CreateQuote({
 
             {/* Mock Notes */}
             {notes && (
-              <div className="p-3 bg-orange-100/10 border border-orange-500/10 rounded-2xl text-[9px] text-zinc-500 dark:text-zinc-400 leading-relaxed mb-6">
+              <div className="p-3 bg-accent/10 border border-accent/10 rounded-2xl text-[9px] text-zinc-500 dark:text-zinc-400 leading-relaxed mb-6">
                 <p className="font-bold text-zinc-700 dark:text-zinc-300 mb-0.5">Observações:</p>
                 {notes}
               </div>

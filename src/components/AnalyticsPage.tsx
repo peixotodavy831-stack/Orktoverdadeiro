@@ -94,7 +94,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
   // Status Distribution Pie Data
   const statusData = [
     { name: 'Aprovados', value: metrics.approvedCount, color: '#10B981' },
-    { name: 'Pendentes', value: metrics.pendingCount, color: '#FF9F1C' },
+    { name: 'Pendentes', value: metrics.pendingCount, color: '#FF8A00' },
     { name: 'Recusados', value: metrics.rejectedCount, color: '#EF4444' }
   ].filter(i => i.value > 0);
 
@@ -118,7 +118,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
       {/* Top Header */}
       <header className="mb-10 pb-6 border-b border-zinc-200 dark:border-[#2B2B2B] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-[#FF9F1C]/15 text-[#FF9F1C] border border-[#FF9F1C]/20 text-[10px] uppercase font-bold tracking-widest rounded-md mb-2">
+          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-accent/15 text-accent border border-accent/20 text-[10px] uppercase font-bold tracking-widest rounded-md mb-2">
             <BarChart3 className="w-3.5 h-3.5" />
             <span>ORKTO ENGINE ANALYTICS</span>
           </div>
@@ -131,7 +131,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
         </div>
         
         <div className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 font-bold bg-white dark:bg-[#2B2B2B]/40 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800">
-          <Calendar className="w-4 h-4 text-[#FF9F1C]" />
+          <Calendar className="w-4 h-4 text-accent" />
           <span>Últimos 30 dias</span>
         </div>
       </header>
@@ -151,7 +151,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-[10px] text-zinc-500 font-bold">
-            <span className="w-1.5 h-1.5 rounded-full bg-orange-500"></span>
+            <span className="w-1.5 h-1.5 rounded-full bg-accent"></span>
             <span>Inclui todas as propostas enviadas</span>
           </div>
         </div>
@@ -179,7 +179,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-[10px] text-zinc-500 font-bold">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#FF9F1C]"></span>
+            <span className="w-1.5 h-1.5 rounded-full bg-accent"></span>
             <span>Por proposta aprovada</span>
           </div>
         </div>
@@ -188,12 +188,12 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
         <div className="bg-white dark:bg-[#2B2B2B] p-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm flex flex-col justify-between h-36 relative overflow-hidden">
           <div>
             <span className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest block mb-1">Tempo Médio de Fechamento</span>
-            <span className="text-2xl font-extrabold tracking-tight block mt-1 text-[#FF9F1C]">
+            <span className="text-2xl font-extrabold tracking-tight block mt-1 text-accent">
               {metrics.averageClosingTimeHours}
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-[10px] text-zinc-500 font-bold">
-            <Clock className="w-3.5 h-3.5 text-[#FF9F1C]" />
+            <Clock className="w-3.5 h-3.5 text-accent" />
             <span>Resposta instantânea via Whatsapp</span>
           </div>
         </div>
@@ -207,7 +207,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
           
           <div className="bg-white dark:bg-[#2B2B2B]/40 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-sm">
             <h3 className="text-sm font-bold text-zinc-900 dark:text-white mb-4 flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-[#FF9F1C]" />
+              <TrendingUp className="w-4 h-4 text-accent" />
               Faturamento Distribuído por Verticais (R$)
             </h3>
             
@@ -219,13 +219,13 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
                   <YAxis stroke="#666" fontSize={9} axisLine={false} tickLine={false} tickFormatter={(v) => `R$ ${v/1000}k`} />
                   <Tooltip 
                     contentStyle={{ backgroundColor: '#111', borderColor: '#2B2B2B', borderRadius: '12px' }}
-                    itemStyle={{ color: '#FF9F1C' }}
+                    itemStyle={{ color: '#FF8A00' }}
                     labelStyle={{ color: '#aaa', fontWeight: 'bold' }}
                     formatter={(value) => [formatBRL(Number(value)), 'Faturamento']}
                   />
-                  <Bar dataKey="receita" fill="#FF9F1C" radius={[8, 8, 0, 0]} maxBarSize={45}>
+                  <Bar dataKey="receita" fill="#FF8A00" radius={[8, 8, 0, 0]} maxBarSize={45}>
                     {servicesData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={index === 1 ? '#FF9F1C' : '#FF9F1C'} fillOpacity={index === 1 ? 1 : 0.65} />
+                      <Cell key={`cell-${index}`} fill={index === 1 ? '#FF8A00' : '#FF8A00'} fillOpacity={index === 1 ? 1 : 0.65} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -234,9 +234,9 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
           </div>
 
           {/* Core Business Advice */}
-          <div className="p-6 bg-gradient-to-r from-orange-500/10 to-transparent border border-orange-500/10 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="p-6 bg-gradient-to-r from-accent/10 to-transparent border border-accent/10 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <span className="text-[10px] font-bold text-[#FF9F1C] uppercase tracking-widest flex items-center gap-1.5">
+              <span className="text-[10px] font-bold text-accent uppercase tracking-widest flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5" />
                 Dica Orkto
               </span>
@@ -255,7 +255,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
           
           <div className="bg-white dark:bg-[#2B2B2B]/40 border border-zinc-200 dark:border-[#2B2B2B] rounded-2xl p-6 shadow-sm">
             <h3 className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-6 flex items-center gap-2">
-              <PieIcon className="w-4 h-4 text-[#FF9F1C]" />
+              <PieIcon className="w-4 h-4 text-accent" />
               Funil de Propostas & Status
             </h3>
 
@@ -295,10 +295,10 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
               </div>
               <div className="flex justify-between items-center text-zinc-700 dark:text-zinc-300 font-semibold p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800/10 rounded">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded bg-[#FF9F1C]"></span>
+                  <span className="w-2.5 h-2.5 rounded bg-accent"></span>
                   <span>Pendentes</span>
                 </div>
-                <span className="font-mono font-bold text-[#FF9F1C]">{metrics.pendingCount}</span>
+                <span className="font-mono font-bold text-accent">{metrics.pendingCount}</span>
               </div>
               <div className="flex justify-between items-center text-zinc-700 dark:text-zinc-300 font-semibold p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800/10 rounded">
                 <div className="flex items-center gap-2">
@@ -329,7 +329,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
                 <span className="text-zinc-900 dark:text-white">{metrics.approvalRate}%</span>
               </div>
               <div className="w-full bg-zinc-200 dark:bg-[#111111] h-1.5 rounded-full overflow-hidden">
-                <div className="h-full bg-[#FF9F1C] rounded-full" style={{ width: `${metrics.approvalRate}%` }} />
+                <div className="h-full bg-accent rounded-full" style={{ width: `${metrics.approvalRate}%` }} />
               </div>
               <p className="text-[10px] text-zinc-500 mt-1">Percentual de propostas fechadas/assinadas digitalmente.</p>
             </div>

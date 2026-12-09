@@ -14,7 +14,7 @@ interface MoodRingProps {
 
 const moodColors = {
   green: { bg: 'bg-emerald-500/10', text: 'text-emerald-400', border: 'border-emerald-500/20', dot: 'bg-emerald-400' },
-  yellow: { bg: 'bg-amber-500/10', text: 'text-amber-400', border: 'border-amber-500/20', dot: 'bg-amber-400' },
+  yellow: { bg: 'bg-accent/10', text: 'text-accent', border: 'border-accent/20', dot: 'bg-accent' },
   red: { bg: 'bg-rose-500/10', text: 'text-rose-400', border: 'border-rose-500/20', dot: 'bg-rose-400' },
   blue: { bg: 'bg-sky-500/10', text: 'text-sky-400', border: 'border-sky-500/20', dot: 'bg-sky-400' },
   neutral: { bg: 'bg-zinc-500/10', text: 'text-zinc-400', border: 'border-zinc-500/20', dot: 'bg-zinc-400' },
@@ -51,7 +51,7 @@ export function PriorityBadge({ score = 0, reason = null, size = 'sm' }: Priorit
   const cls = high
     ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
     : medium
-      ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+      ? 'bg-accent/10 text-accent border-accent/20'
       : 'bg-zinc-500/10 text-zinc-500 border-zinc-500/20';
 
   return (
@@ -80,7 +80,7 @@ export function MessageBubble({ content, direction, sender = 'contact', sender_n
           ? 'bg-zinc-800 text-zinc-100 rounded-br-sm border border-zinc-700/50'
           : isIncoming
             ? 'bg-zinc-800/80 text-zinc-50 rounded-bl-sm border border-zinc-700/30'
-            : 'bg-amber-500/15 text-amber-200 rounded-br-sm border border-amber-500/20'
+            : 'bg-accent/15 text-accent rounded-br-sm border border-accent/20'
       }`}>
         <p className="text-sm leading-relaxed">{content}</p>
       </div>
@@ -114,11 +114,11 @@ export function ConversationItem({
       onClick={onClick}
       aria-current={selected ? 'true' : undefined}
       className={`w-full text-left p-3 border-b border-zinc-800/50 transition-colors hover:bg-zinc-800/30 ${
-        selected ? 'bg-zinc-800/50' : unread ? 'bg-amber-500/5' : ''
+        selected ? 'bg-zinc-800/50' : unread ? 'bg-accent/5' : ''
       }`}
     >
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#FF9F1C] to-black flex items-center justify-center text-black font-bold text-sm shrink-0">
+        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-accent to-black flex items-center justify-center text-black font-bold text-sm shrink-0">
           {initials}
         </div>
         <div className="flex-1 min-w-0">
@@ -135,13 +135,13 @@ export function ConversationItem({
           )}
           <div className="flex items-center gap-2 mt-1">
             <span className={`w-2 h-2 rounded-full ${
-              mood === 'green' ? 'bg-emerald-400' : mood === 'yellow' ? 'bg-amber-400' : mood === 'red' ? 'bg-rose-400' : mood === 'blue' ? 'bg-sky-400' : 'bg-zinc-500'
+              mood === 'green' ? 'bg-emerald-400' : mood === 'yellow' ? 'bg-accent' : mood === 'red' ? 'bg-rose-400' : mood === 'blue' ? 'bg-sky-400' : 'bg-zinc-500'
             }`} />
             {priorityScore != null && (
               <span className="text-[9px] text-zinc-500 font-mono">P:{priorityScore}</span>
             )}
             {unread && (
-              <span className="text-[9px] text-amber-400 font-bold">
+              <span className="text-[9px] text-accent font-bold">
                 {unreadCount > 1 ? `${unreadCount} novas` : 'Nova'}
               </span>
             )}
@@ -177,14 +177,14 @@ export function ApprovalCard({ task, conversationLabel, busyAction = null, onApp
       </div>
       {conversationLabel && (
         onOpenConversation ? (
-          <button type="button" onClick={onOpenConversation} className="text-xs text-amber-400 hover:underline">
+          <button type="button" onClick={onOpenConversation} className="text-xs text-accent hover:underline">
             Conversa: {conversationLabel}
           </button>
         ) : (
           <p className="text-xs text-zinc-400">Conversa: {conversationLabel}</p>
         )
       )}
-      <div className="bg-zinc-900/50 rounded-lg p-3 border-l-2 border-amber-500/50">
+      <div className="bg-zinc-900/50 rounded-lg p-3 border-l-2 border-accent/50">
         <p className="text-[10px] uppercase tracking-wide text-zinc-500 mb-1">Mensagem proposta</p>
         <p className="text-sm text-zinc-200 whitespace-pre-wrap break-words">
           {task.proposedContent || <span className="italic text-zinc-500">(sem conteúdo)</span>}

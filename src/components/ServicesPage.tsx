@@ -129,7 +129,7 @@ export default function ServicesPage({
 
         <button
           onClick={() => setIsAddOpen(true)}
-          className="flex items-center justify-center gap-2 px-5 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-2xl text-sm font-bold transition-all shadow-md shadow-orange-500/10 active:scale-95"
+          className="flex items-center justify-center gap-2 px-5 py-3 bg-accent hover:bg-accent/90 text-on-accent rounded-2xl text-sm font-bold transition-all shadow-md shadow-accent/10 active:scale-95"
         >
           <Plus className="w-5 h-5" />
           Cadastrar Modelo
@@ -141,12 +141,12 @@ export default function ServicesPage({
         {/* Category Filters (Left on desktop) */}
         <div className="lg:col-span-1 space-y-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-5 shadow-sm">
           <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-widest px-1 mb-4 flex items-center gap-1.5">
-            <Layers className="w-4 h-4 text-orange-500" />
+            <Layers className="w-4 h-4 text-accent" />
             Filtrar Categorias
           </h3>
           <button
             onClick={() => setSelectedCategory('all')}
-            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-between ${selectedCategory === 'all' ? 'bg-orange-500 text-white shadow-md shadow-orange-505/10' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800/50'}`}
+            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-between ${selectedCategory === 'all' ? 'bg-accent text-on-accent shadow-md shadow-accent/10' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800/50'}`}
           >
             <span>Todas as Categorias</span>
             <span className="font-mono text-[9px] bg-white/15 px-1.5 py-0.5 rounded-md font-bold">{services.length}</span>
@@ -159,10 +159,10 @@ export default function ServicesPage({
                 <button
                   key={cat}
                   onClick={() => setSelectedCategory(cat)}
-                  className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-between ${selectedCategory === cat ? 'bg-orange-500 text-white shadow-md' : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-850'}`}
+                  className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-between ${selectedCategory === cat ? 'bg-accent text-on-accent shadow-md' : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-850'}`}
                 >
                   <span className="truncate">{cat}</span>
-                  <span className="font-mono text-[9px] bg-zinc-100 dark:bg-zinc-800 text-zinc-550 dark:text-zinc-400 px-1.5 py-0.5 rounded-md font-bold group-hover:bg-orange-500 group-hover:text-white">{count}</span>
+                  <span className="font-mono text-[9px] bg-zinc-100 dark:bg-zinc-800 text-zinc-550 dark:text-zinc-400 px-1.5 py-0.5 rounded-md font-bold group-hover:bg-accent group-hover:text-on-accent">{count}</span>
                 </button>
               );
             })}
@@ -178,7 +178,7 @@ export default function ServicesPage({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar serviço no catálogo pelo nome ou detalhes..."
-              className="w-full pl-12 pr-4 py-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all font-medium dark:text-white"
+              className="w-full pl-12 pr-4 py-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all font-medium dark:text-white"
             />
           </div>
 
@@ -191,7 +191,7 @@ export default function ServicesPage({
                 <p className="text-zinc-500 dark:text-zinc-400 font-bold mb-1">Filtro de Serviços Vazio</p>
                 <button
                   onClick={() => setIsAddOpen(true)}
-                  className="text-xs text-orange-500 hover:underline font-bold mt-2"
+                  className="text-xs text-accent hover:underline font-bold mt-2"
                 >
                   Criar primeiro modelo agora
                 </button>
@@ -205,7 +205,7 @@ export default function ServicesPage({
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                        <span className="text-[9px] font-bold text-orange-600 dark:text-orange-400 px-2 py-0.5 bg-orange-50 dark:bg-orange-500/10 rounded-md border border-orange-100 dark:border-orange-500/20 font-sans uppercase">
+                        <span className="text-[9px] font-bold text-accent-ink dark:text-accent px-2 py-0.5 bg-accent/10 dark:bg-accent/10 rounded-md border border-accent/30 dark:border-accent/20 font-sans uppercase">
                           {service.category}
                         </span>
                       </div>
@@ -226,7 +226,7 @@ export default function ServicesPage({
                               step="0.01"
                               value={inlinePriceValue}
                               onChange={(e) => setInlinePriceValue(e.target.value)}
-                              className="w-20 px-2 py-1 border border-orange-500 bg-white dark:bg-zinc-950 font-bold font-mono text-xs rounded-lg focus:outline-none dark:text-white"
+                              className="w-20 px-2 py-1 border border-accent bg-white dark:bg-zinc-950 font-bold font-mono text-xs rounded-lg focus:outline-none dark:text-white"
                               autoFocus
                             />
                             <button
@@ -296,7 +296,7 @@ export default function ServicesPage({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Ex: Consultoria Estratégica de Marca ou Desenvolvimento Web"
-                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-accent"
                     required
                   />
                 </div>
@@ -352,7 +352,7 @@ export default function ServicesPage({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex-1 py-3.5 bg-orange-500 hover:bg-orange-600 font-bold text-xs text-white rounded-xl flex justify-center items-center gap-1.5"
+                    className="flex-1 py-3.5 bg-accent hover:bg-accent/90 font-bold text-xs text-on-accent rounded-xl flex justify-center items-center gap-1.5"
                   >
                     Salvar Modelo
                   </button>

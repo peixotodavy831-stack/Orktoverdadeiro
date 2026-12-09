@@ -149,7 +149,7 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
               className={`
                 flex-1 flex flex-col items-center gap-1 py-2 px-3 rounded-lg transition-colors text-xs font-medium
                 ${activeView === item.id
-                  ? 'bg-[#FF9F1C]/10 text-[#FF9F1C] border border-[#FF9F1C]/20'
+                  ? 'bg-accent/10 text-accent border border-accent/20'
                   : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/50'}
               `}
             >
@@ -157,7 +157,7 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
               <span>{item.label}</span>
               {item.badge > 0 && (
                 <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
-                  activeView === item.id ? 'bg-[#FF9F1C] text-black' : 'bg-zinc-700 text-zinc-400'
+                  activeView === item.id ? 'bg-accent text-on-accent' : 'bg-zinc-700 text-zinc-400'
                 }`}>
                   {item.badge}
                 </span>
@@ -178,13 +178,13 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
                   className={`
                     w-full flex items-center justify-between py-1.5 px-2 rounded-lg text-xs transition-colors
                     ${effectiveFilter === id
-                      ? 'bg-[#FF9F1C]/10 text-[#FF9F1C] font-medium'
+                      ? 'bg-accent/10 text-accent font-medium'
                       : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/50'}
                   `}
                 >
                   <span>{FILTER_LABELS[id]}</span>
                   <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
-                    effectiveFilter === id ? 'bg-[#FF9F1C]/20 text-[#FF9F1C]' : 'bg-zinc-800 text-zinc-500'
+                    effectiveFilter === id ? 'bg-accent/20 text-accent' : 'bg-zinc-800 text-zinc-500'
                   }`}>
                     {counts[id]}
                   </span>
@@ -223,7 +223,7 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
                     onChange={e => setQuery(e.target.value)}
                     placeholder="Buscar conversas..."
                     aria-label="Buscar conversas"
-                    className="w-full bg-zinc-800 border border-zinc-700 rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#FF9F1C] focus:ring-1 focus:ring-[#FF9F1C]/50"
+                    className="w-full bg-zinc-800 border border-zinc-700 rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/50"
                   />
                 </div>
               </div>
@@ -273,7 +273,7 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
                 />
               ) : loadingDetail || (!detail && !detailError) ? (
                 <div className="flex-1 flex items-center justify-center" role="status" aria-label="Carregando conversa">
-                  <div className="w-8 h-8 border-2 border-[#FF9F1C] border-t-transparent rounded-full animate-spin" />
+                  <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" />
                 </div>
               ) : detail && detail.id === selectedConversationId ? (
                 <>
@@ -287,7 +287,7 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
                     </button>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FF9F1C] to-black flex items-center justify-center text-black font-bold text-lg shrink-0">
+                        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-accent to-black flex items-center justify-center text-black font-bold text-lg shrink-0">
                           {conversationTitle(detail).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase() || '?'}
                         </div>
                         <div>
@@ -336,7 +336,7 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
 
                   {conversationApprovals.length > 0 && (
                     <div className="p-3 border-t border-zinc-800 bg-zinc-900/40 space-y-2 max-h-72 overflow-y-auto">
-                      <p className="text-xs font-medium text-amber-400">
+                      <p className="text-xs font-medium text-accent">
                         {conversationApprovals.length === 1 ? '1 aprovação pendente nesta conversa' : `${conversationApprovals.length} aprovações pendentes nesta conversa`}
                       </p>
                       {conversationApprovals.map(task => renderApprovalCard(task, false))}
@@ -363,13 +363,13 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
                         maxLength={MAX_REPLY_LENGTH}
                         disabled={sendingReply}
                         placeholder="Escreva a resposta ao contato (Ctrl+Enter envia)"
-                        className="flex-1 resize-none bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#FF9F1C] focus:ring-1 focus:ring-[#FF9F1C]/50 disabled:opacity-60"
+                        className="flex-1 resize-none bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 disabled:opacity-60"
                       />
                       <button
                         type="submit"
                         disabled={sendingReply || !replyContent.trim()}
                         aria-busy={sendingReply}
-                        className="flex items-center gap-2 px-4 py-2 bg-[#FF9F1C] hover:bg-[#e68f1a] disabled:bg-zinc-700 disabled:text-zinc-500 text-black text-sm font-semibold rounded-lg transition-colors"
+                        className="flex items-center gap-2 px-4 py-2 bg-accent hover:bg-accent/90 disabled:bg-zinc-700 disabled:text-zinc-500 text-on-accent text-sm font-semibold rounded-lg transition-colors"
                       >
                         <Send size={14} /> {sendingReply ? 'Enviando...' : 'Enviar'}
                       </button>
@@ -391,7 +391,7 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
           <div className="flex-1 overflow-y-auto p-4">
             <div className="mb-4">
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <Sparkles size={20} className="text-[#FF9F1C]" />
+                <Sparkles size={20} className="text-accent" />
                 Aprovações Pendentes
               </h2>
               <p className="text-sm text-zinc-500 mt-1">

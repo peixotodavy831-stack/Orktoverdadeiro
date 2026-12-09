@@ -41,7 +41,7 @@ export default function LiquidMorphFloatingMenu({
       transition={{ duration: 0.2, ease }}
     >
       <motion.div
-        className="relative flex w-full max-w-[340px] flex-col overflow-hidden border border-orange-400/60 shadow-[0_24px_70px_rgba(0,0,0,0.4)]"
+        className="relative flex w-full max-w-[340px] flex-col overflow-hidden border border-accent/60 shadow-[0_24px_70px_rgba(0,0,0,0.4)]"
         initial={false}
         animate={{
           height: isOpen ? Math.min(390, 72 + items.length * 39) : 48,
@@ -49,7 +49,7 @@ export default function LiquidMorphFloatingMenu({
         }}
         transition={{ duration: 0.3, ease }}
       >
-        <div className="absolute inset-0 bg-[#FF9F1C]" />
+        <div className="absolute inset-0 bg-accent" />
         <motion.div
           className="absolute left-1/2 h-[210%] w-[210%] -translate-x-1/2 rounded-full bg-zinc-950"
           initial={false}
@@ -75,7 +75,7 @@ export default function LiquidMorphFloatingMenu({
               transition={{ duration: 0.18, delay: isOpen ? index * 0.012 : 0, ease }}
               className={`rounded-xl px-4 py-2 text-left text-sm font-extrabold uppercase tracking-tight transition-colors ${
                 item.active
-                  ? 'bg-[#FF9F1C] text-zinc-950'
+                  ? 'bg-accent text-on-accent'
                   : 'text-zinc-100 hover:bg-white/10 active:bg-white/15'
               }`}
             >

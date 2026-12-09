@@ -110,7 +110,7 @@ export default function QuoteDetail({
       case 'expired':
         return <span className="px-3 py-1 bg-zinc-500/10 text-zinc-400 border border-zinc-500/25 rounded-md text-xs font-bold font-display uppercase tracking-wider">Expirado</span>;
       default:
-        return <span className="px-3 py-1 bg-orange-500/10 text-orange-400 border border-orange-500/25 rounded-md text-xs font-bold font-display uppercase tracking-wider">Pendente</span>;
+        return <span className="px-3 py-1 bg-accent/10 text-accent border border-accent/25 rounded-md text-xs font-bold font-display uppercase tracking-wider">Pendente</span>;
     }
   };
 
@@ -176,10 +176,10 @@ export default function QuoteDetail({
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6">
-      <section className="mb-5 rounded-xl border border-orange-300 bg-orange-50 p-4 text-zinc-900 dark:bg-zinc-900 dark:text-white">
+      <section className="mb-5 rounded-xl border border-accent/30 bg-accent/10 p-4 text-zinc-900 dark:bg-zinc-900 dark:text-white">
         <p>{expiresAt ? `Exclusão programada: ${new Date(expiresAt).toLocaleString('pt-BR')}. Baixe seu orçamento antes dessa data.` : 'Ao gerar o link de envio, começa o prazo de 14 dias. Depois o orçamento e seus dados serão excluídos.'}</p>
         {expiresAt && new Date(expiresAt).getTime() - Date.now() < 3 * 86400000 && <p role="alert" className="font-bold">Atenção: faltam menos de 3 dias para a exclusão.</p>}
-        <button onClick={extendDeadline} disabled={!canExtend || !expiresAt || extending || new Date(expiresAt).getTime() <= Date.now()} className="mt-3 rounded-lg bg-orange-500 px-4 py-2 text-black disabled:opacity-50">{extending ? 'Prorrogando...' : canExtend ? 'Prorrogar por 14 dias' : 'Prorrogação: Pro ou Business'}</button>
+        <button onClick={extendDeadline} disabled={!canExtend || !expiresAt || extending || new Date(expiresAt).getTime() <= Date.now()} className="mt-3 rounded-lg bg-accent px-4 py-2 text-on-accent disabled:opacity-50">{extending ? 'Prorrogando...' : canExtend ? 'Prorrogar por 14 dias' : 'Prorrogação: Pro ou Business'}</button>
       </section>
       {/* Back button & quick bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-4 border-b border-zinc-200 dark:border-zinc-800">
@@ -225,7 +225,7 @@ export default function QuoteDetail({
 
           <button
             onClick={() => onDuplicate(quote)}
-            className="px-3.5 py-2 bg-orange-500/10 text-orange-400 hover:bg-orange-500/20 font-bold text-xs rounded-xl transition-all"
+            className="px-3.5 py-2 bg-accent/10 text-accent hover:bg-accent/20 font-bold text-xs rounded-xl transition-all"
             title="Duplicar Orçamento como rascunho"
           >
             Duplicar
@@ -287,7 +287,7 @@ export default function QuoteDetail({
                 <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">Cliente</span>
                 <p className="font-extrabold text-base text-zinc-900 dark:text-white mt-1">{quote.clientName}</p>
                 <div className="flex items-center gap-1.5 text-zinc-550 dark:text-zinc-400 text-sm mt-1.5 font-medium">
-                  <Phone className="w-4 h-4 text-orange-500" />
+                  <Phone className="w-4 h-4 text-accent" />
                   <span>{formatPhone(quote.clientPhone)}</span>
                 </div>
               </div>
@@ -336,7 +336,7 @@ export default function QuoteDetail({
 
             {/* Note text box */}
             {quote.notes && (
-              <div className="p-4 bg-orange-500/5 rounded-2xl text-xs text-zinc-500 dark:text-zinc-400 border border-orange-500/10 mb-8 leading-relaxed">
+              <div className="p-4 bg-accent/5 rounded-2xl text-xs text-zinc-500 dark:text-zinc-400 border border-accent/10 mb-8 leading-relaxed">
                 <p className="font-bold text-zinc-700 dark:text-zinc-300 mb-1 leading-none">Observações / Compromisso:</p>
                 {quote.notes}
               </div>
@@ -346,7 +346,7 @@ export default function QuoteDetail({
             {quote.paymentInstructions && (
               <div className="p-4 bg-zinc-50 dark:bg-zinc-950 rounded-2xl text-xs text-zinc-500 dark:text-zinc-400 border border-zinc-150 dark:border-zinc-850 mb-8 leading-relaxed">
                 <p className="font-bold text-zinc-700 dark:text-zinc-300 mb-1 flex items-center gap-1.5">
-                  <DollarSign className="w-4 h-4 text-orange-500" />
+                  <DollarSign className="w-4 h-4 text-accent" />
                   Termos e Pagamento:
                 </p>
                 <p className="whitespace-pre-line">{quote.paymentInstructions}</p>
@@ -395,7 +395,7 @@ export default function QuoteDetail({
               <button
                 onClick={generateProposalLink}
                 disabled={proposalLoading}
-                className="w-full py-3.5 bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-2"
+                className="w-full py-3.5 bg-accent hover:bg-accent/90 disabled:opacity-50 text-on-accent font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-2"
               >
                 <ExternalLink className="w-4 h-4" />
                 {proposalLoading ? 'Gerando...' : 'Gerar Link da Proposta'}
@@ -404,7 +404,7 @@ export default function QuoteDetail({
               <div className="space-y-2">
                 <div className="flex items-center gap-2 bg-zinc-800 rounded-xl px-3 py-2">
                   <span className="flex-1 text-xs text-zinc-300 font-mono truncate">{proposalLink}</span>
-                  <button onClick={copyProposalLink} className="text-xs font-bold text-orange-400 hover:text-orange-300 shrink-0">
+                  <button onClick={copyProposalLink} className="text-xs font-bold text-accent hover:text-accent shrink-0">
                     {proposalCopied ? 'Copiado!' : 'Copiar'}
                   </button>
                 </div>
@@ -440,7 +440,7 @@ export default function QuoteDetail({
                 <Printer className="w-3.5 h-3.5" />
                 <span>Imprimir / salvar PDF</span>
               </button>
-              <button onClick={downloadArchive} className="py-2.5 bg-orange-500 text-black rounded-xl font-bold">Baixar dados completos</button>
+              <button onClick={downloadArchive} className="py-2.5 bg-accent text-on-accent rounded-xl font-bold">Baixar dados completos</button>
             </div>
           </div>
 
@@ -451,14 +451,14 @@ export default function QuoteDetail({
             <div className="relative border-l-2 border-zinc-200 dark:border-zinc-800 pl-4 py-1 space-y-6">
               {/* Step 1: Created */}
               <div className="relative">
-                <span className="w-4 h-4 bg-orange-500 rounded-full border-4 border-white dark:border-zinc-900 absolute -left-[23px] top-1" />
+                <span className="w-4 h-4 bg-accent rounded-full border-4 border-white dark:border-zinc-900 absolute -left-[23px] top-1" />
                 <p className="text-xs font-bold text-zinc-900 dark:text-white">Orçamento Criado</p>
                 <p className="text-[10px] text-zinc-400 font-mono">{formatDate(quote.createdAt)}</p>
               </div>
 
               {/* Step 2: Sent */}
               <div className="relative">
-                <span className="w-4 h-4 bg-orange-500 rounded-full border-4 border-white dark:border-zinc-900 absolute -left-[23px] top-1" />
+                <span className="w-4 h-4 bg-accent rounded-full border-4 border-white dark:border-zinc-900 absolute -left-[23px] top-1" />
                 <p className="text-xs font-bold text-zinc-900 dark:text-white">Enviado por Link</p>
                 <p className="text-[10px] text-zinc-400 font-mono mt-0.5">{quote.sentAt ? formatDate(quote.sentAt) : 'Enviado hoje'}</p>
               </div>

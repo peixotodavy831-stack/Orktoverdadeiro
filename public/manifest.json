@@ -3,8 +3,8 @@
   "short_name": "ORKTO",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#09090b",
+  "background_color": "#0B0B0B",
+  "theme_color": "#0B0B0B",
   "description": "Crie orçamentos profissionais, envie pelo WhatsApp e acompanhe aprovações em um só lugar.",
   "icons": [
     {

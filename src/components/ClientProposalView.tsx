@@ -159,7 +159,7 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
     if (pixData?.key) { navigator.clipboard.writeText(pixData.key); setCopied(true); setTimeout(() => setCopied(false), 2000); }
   };
 
-  if (loading) return (<div className="min-h-screen bg-zinc-950 flex items-center justify-center"><Loader2 className="w-8 h-8 text-orange-500 animate-spin" /></div>);
+  if (loading) return (<div className="min-h-screen bg-zinc-950 flex items-center justify-center"><Loader2 className="w-8 h-8 text-accent animate-spin" /></div>);
 
   const accepted = approved || data?.quote.status === 'approved';
   const timeExpired = timeLeftMs !== null && timeLeftMs <= 0;
@@ -168,7 +168,7 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
   if (error || expired) return (
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-4">
       <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-8 max-w-md w-full text-center">
-        <AlertTriangle className="w-12 h-12 text-orange-500 mx-auto mb-4" />
+        <AlertTriangle className="w-12 h-12 text-accent mx-auto mb-4" />
         <h1 className="text-xl font-bold text-white mb-2">{expired ? 'Proposta Expirada' : 'Proposta Nao Encontrada'}</h1>
         <p className="text-zinc-400 text-sm">{expired ? 'Esta proposta expirou. Solicite um novo link ao profissional.' : error}</p>
       </div>
@@ -201,10 +201,10 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
         {!accepted && timeLeftMs !== null && (
           <div className="flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-2xl px-4 py-3">
             <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-orange-500" />
+              <Clock className="w-4 h-4 text-accent" />
               <span className="text-xs text-zinc-400">Proposta valida por</span>
             </div>
-            <span className={`font-mono text-sm font-bold ${isUrgent(timeLeftMs) ? 'text-red-500' : 'text-orange-500'}`}>{formatRemaining(timeLeftMs)}</span>
+            <span className={`font-mono text-sm font-bold ${isUrgent(timeLeftMs) ? 'text-red-500' : 'text-accent'}`}>{formatRemaining(timeLeftMs)}</span>
           </div>
         )}
 
@@ -251,7 +251,7 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
             </div>
 
             {quote.notes && (
-              <div className="bg-orange-500/5 border border-orange-500/10 rounded-2xl p-4">
+              <div className="bg-accent/5 border border-accent/10 rounded-2xl p-4">
                 <p className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest mb-1">Observacoes</p>
                 <p className="text-xs text-zinc-400 leading-relaxed whitespace-pre-line">{quote.notes}</p>
               </div>
@@ -270,7 +270,7 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
             {quote.payment_instructions && (
               <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4">
                 <p className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5">
-                  <DollarSign className="w-3.5 h-3.5 text-orange-500" /> Pagamento
+                  <DollarSign className="w-3.5 h-3.5 text-accent" /> Pagamento
                 </p>
                 <p className="text-xs text-zinc-400 whitespace-pre-line">{quote.payment_instructions}</p>
               </div>
@@ -283,7 +283,7 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
               <p className="text-xs text-zinc-400 font-bold">Para aprovar, informe seu nome:</p>
               <input type="text" value={approverName} onChange={(e) => setApproverName(e.target.value)} placeholder="Seu nome completo"
-                className="w-full px-4 py-3 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:ring-1 focus:ring-orange-500" />
+                className="w-full px-4 py-3 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:ring-1 focus:ring-accent" />
               <button onClick={handleApprove} disabled={actionLoading || !approverName.trim()}
                 className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-sm rounded-xl transition-colors flex items-center justify-center gap-2">
                 <CheckCircle className="w-4 h-4" />
@@ -300,7 +300,7 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
         {(approved || quote.status === 'approved') && !showPix && (
           <div className="space-y-3">
             <button onClick={handlePix} disabled={pixLoading}
-              className="w-full py-3 bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white font-bold text-sm rounded-xl transition-colors flex items-center justify-center gap-2">
+              className="w-full py-3 bg-accent hover:bg-accent/90 disabled:opacity-50 text-on-accent font-bold text-sm rounded-xl transition-colors flex items-center justify-center gap-2">
               <DollarSign className="w-4 h-4" />
               {pixLoading ? 'Gerando...' : 'Pagar com PIX'}
             </button>
@@ -317,7 +317,7 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
             {pixData.key && (
               <div className="flex items-center gap-2">
                 <input readOnly value={pixData.key} className="flex-1 px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-xs text-zinc-300 font-mono" />
-                <button onClick={copyPixKey} className="px-3 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-lg">
+                <button onClick={copyPixKey} className="px-3 py-2 bg-accent hover:bg-accent/90 text-on-accent text-xs font-bold rounded-lg">
                   {copied ? 'Copiado!' : 'Copiar'}
                 </button>
               </div>

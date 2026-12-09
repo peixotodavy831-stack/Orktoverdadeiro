@@ -113,7 +113,7 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-semibold tracking-tight text-white">WIA</h1>
-              <span className="rounded-full border border-[#FF8A00]/25 bg-[#FF8A00]/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-[#FF8A00]">Contato direto</span>
+              <span className="rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-accent">Contato direto</span>
             </div>
             <p className="text-xs text-zinc-400">Converse com sua operação. A WIA prepara; você decide.</p>
           </div>
@@ -158,7 +158,7 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
                         <span className="rounded-full border border-zinc-700 px-2 py-1 text-zinc-500">
                           {chatMessage.sourceCount || 0} fonte{chatMessage.sourceCount === 1 ? '' : 's'} verificada{chatMessage.sourceCount === 1 ? '' : 's'}
                         </span>
-                        {chatMessage.requiresApproval && <span className="rounded-full border border-[#FF8A00]/25 px-2 py-1 text-[#FF8A00]">Requer aprovação</span>}
+                        {chatMessage.requiresApproval && <span className="rounded-full border border-accent/25 px-2 py-1 text-accent">Requer aprovação</span>}
                       </div>
                     )}
                   </div>
@@ -170,7 +170,7 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
                 <div className="flex items-center gap-3" role="status" aria-label="WIA está preparando uma resposta">
                   <WiaMark size={38} className="h-9 w-9" />
                   <div className="flex gap-1 rounded-2xl rounded-tl-md border border-zinc-800 bg-[#141517] px-4 py-4">
-                    {[0, 1, 2].map(item => <span key={item} className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#FF8A00]" style={{ animationDelay: `${item * 120}ms` }} />)}
+                    {[0, 1, 2].map(item => <span key={item} className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" style={{ animationDelay: `${item * 120}ms` }} />)}
                   </div>
                 </div>
               )}
@@ -181,7 +181,7 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
             <div className="mx-auto w-full max-w-3xl">
               <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
                 {suggestions.map(suggestion => (
-                  <button key={suggestion} type="button" onClick={() => sendMessage(suggestion)} disabled={sending} className="min-h-10 shrink-0 whitespace-nowrap rounded-full border border-zinc-800 bg-[#151618] px-3 text-[11px] text-zinc-400 transition-colors hover:border-[#FF8A00]/40 hover:text-white disabled:opacity-50">
+                  <button key={suggestion} type="button" onClick={() => sendMessage(suggestion)} disabled={sending} className="min-h-10 shrink-0 whitespace-nowrap rounded-full border border-zinc-800 bg-[#151618] px-3 text-[11px] text-zinc-400 transition-colors hover:border-accent/40 hover:text-white disabled:opacity-50">
                     {suggestion}
                   </button>
                 ))}
@@ -211,7 +211,7 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
             <ContextCard icon={Sparkles} title="Fontes consideradas" value="Orçamentos disponíveis" />
             <ContextCard icon={ShieldCheck} title="Autonomia da WIA" value="Sugerindo · controle humano" accent />
           </div>
-          <div className="mt-5 rounded-2xl border border-[#FF8A00]/25 bg-[#FF8A00]/5 p-4">
+          <div className="mt-5 rounded-2xl border border-accent/25 bg-accent/5 p-4">
             <div className="flex items-center gap-3">
               <WiaMark size={38} className="h-9 w-9" />
               <div>
@@ -230,7 +230,7 @@ function ContextCard({ icon: Icon, title, value, accent = false }: { icon: typeo
   return (
     <div className="rounded-2xl border border-zinc-800 bg-[#141517] p-4">
       <div className="flex items-start gap-3">
-        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${accent ? 'text-[#FF8A00]' : 'text-zinc-400'}`} />
+        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${accent ? 'text-accent' : 'text-zinc-400'}`} />
         <div>
           <p className="text-xs font-medium text-zinc-200">{title}</p>
           <p className="mt-1 text-[11px] leading-4 text-zinc-500">{value}</p>

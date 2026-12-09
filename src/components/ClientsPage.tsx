@@ -211,7 +211,7 @@ export default function ClientsPage({
 
         <button
           onClick={() => setIsAddOpen(true)}
-          className="flex items-center justify-center gap-2 px-5 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-2xl text-sm font-bold transition-all shadow-md shadow-orange-505/10 active:scale-95 text-center"
+          className="flex items-center justify-center gap-2 px-5 py-3 bg-accent hover:bg-accent/90 text-on-accent rounded-2xl text-sm font-bold transition-all shadow-md shadow-accent/10 active:scale-95 text-center"
         >
           <UserPlus className="w-5 h-5" />
           Novo Cliente
@@ -235,7 +235,7 @@ export default function ClientsPage({
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Buscar cliente por nome, telefone ou área de projeto..."
-          className="w-full pl-12 pr-4 py-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all font-medium dark:text-white"
+          className="w-full pl-12 pr-4 py-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all font-medium dark:text-white"
         />
       </div>
 
@@ -269,7 +269,7 @@ export default function ClientsPage({
                       </div>
                       <button
                         onClick={() => setSelectedClientHistory(client)}
-                        className="px-2.5 py-1.5 bg-orange-50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 text-[10px] font-bold rounded-xl hover:bg-orange-100 transition-colors flex items-center gap-1 shrink-0"
+                        className="px-2.5 py-1.5 bg-accent/10 dark:bg-accent/20 text-accent-ink dark:text-accent text-[10px] font-bold rounded-xl hover:bg-accent/10 transition-colors flex items-center gap-1 shrink-0"
                       >
                         <History className="w-3 h-3" />
                         Histórico
@@ -355,7 +355,7 @@ export default function ClientsPage({
                         <td className="p-4 text-center">
                           <button
                             onClick={() => setSelectedClientHistory(client)}
-                            className="px-3 py-1.5 bg-orange-50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 text-xs font-bold rounded-xl hover:bg-orange-100 transition-colors flex items-center gap-1 mx-auto"
+                            className="px-3 py-1.5 bg-accent/10 dark:bg-accent/20 text-accent-ink dark:text-accent text-xs font-bold rounded-xl hover:bg-accent/10 transition-colors flex items-center gap-1 mx-auto"
                           >
                             <History className="w-3.5 h-3.5" />
                             Histórico
@@ -445,7 +445,7 @@ export default function ClientsPage({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex-1 py-3.5 bg-orange-500 hover:bg-orange-600 font-bold text-xs text-white rounded-xl flex justify-center items-center gap-1.5"
+                    className="flex-1 py-3.5 bg-accent hover:bg-accent/90 font-bold text-xs text-on-accent rounded-xl flex justify-center items-center gap-1.5"
                   >
                     Salvar Registro
                   </button>
@@ -494,7 +494,7 @@ export default function ClientsPage({
                             setEditNotes(selectedClientHistory.notes || '');
                             setIsEditing(true);
                           }}
-                          className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-orange-500 hover:bg-orange-500/10 transition-all"
+                          className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-accent hover:bg-accent/10 transition-all"
                           title="Editar Cadastro"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -544,7 +544,7 @@ export default function ClientsPage({
                         type="text"
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-orange-500 text-zinc-900 dark:text-white"
+                        className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-accent text-zinc-900 dark:text-white"
                         required
                       />
                     </div>
@@ -555,7 +555,7 @@ export default function ClientsPage({
                         type="text"
                         value={editPhone}
                         onChange={(e) => setEditPhone(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-orange-500 text-zinc-900 dark:text-white"
+                        className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-accent text-zinc-900 dark:text-white"
                         required
                       />
                     </div>
@@ -566,7 +566,7 @@ export default function ClientsPage({
                         type="text"
                         value={editVehicle}
                         onChange={(e) => setEditVehicle(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-orange-500 text-zinc-900 dark:text-white"
+                        className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-accent text-zinc-900 dark:text-white"
                       />
                     </div>
 
@@ -576,7 +576,7 @@ export default function ClientsPage({
                         rows={3}
                         value={editNotes}
                         onChange={(e) => setEditNotes(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-850 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-orange-500 text-zinc-900 dark:text-white"
+                        className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-850 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-accent text-zinc-900 dark:text-white"
                       />
                     </div>
 
@@ -611,7 +611,7 @@ export default function ClientsPage({
                           setSelectedClientHistory(updated);
                           setIsEditing(false);
                         }}
-                        className="flex-1 py-2.5 bg-orange-500 hover:bg-orange-600 font-bold text-xs text-white rounded-xl transition-all"
+                        className="flex-1 py-2.5 bg-accent hover:bg-accent/90 font-bold text-xs text-on-accent rounded-xl transition-all"
                       >
                         Salvar Alterações
                       </button>
@@ -624,7 +624,7 @@ export default function ClientsPage({
                       <div>
                         <h4 className="text-[10px] font-bold text-zinc-400 dark:text-zinc-550 uppercase tracking-widest mb-1.5">Escopo / Projeto Padrão Registrado</h4>
                         <div className="p-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-100 dark:border-zinc-800 rounded-2xl flex items-center gap-2">
-                          <Briefcase className="w-4 h-4 text-[#FF9F1C]" />
+                          <Briefcase className="w-4 h-4 text-accent" />
                           <span className="text-xs text-zinc-700 dark:text-zinc-300 font-bold">{selectedClientHistory.vehicleOrService}</span>
                         </div>
                       </div>
@@ -633,7 +633,7 @@ export default function ClientsPage({
                     {selectedClientHistory.notes && (
                       <div>
                         <h4 className="text-[10px] font-bold text-zinc-400 dark:text-zinc-550 uppercase tracking-widest mb-1.5">Notas do Cliente</h4>
-                        <p className="text-xs text-zinc-500 bg-orange-50/5 p-3 rounded-2xl border border-orange-200/5 leading-relaxed">{selectedClientHistory.notes}</p>
+                        <p className="text-xs text-zinc-500 bg-accent/5 p-3 rounded-2xl border border-accent/5 leading-relaxed">{selectedClientHistory.notes}</p>
                       </div>
                     )}
 
@@ -662,7 +662,7 @@ export default function ClientsPage({
                                     onSelectQuote(qh.id);
                                     setSelectedClientHistory(null);
                                   }}
-                                  className="text-[9px] font-bold text-orange-500 hover:underline mt-1 flex items-center gap-0.5 justify-end"
+                                  className="text-[9px] font-bold text-accent hover:underline mt-1 flex items-center gap-0.5 justify-end"
                                 >
                                   Ver Completo
                                   <ChevronRight className="w-3" />
@@ -682,7 +682,7 @@ export default function ClientsPage({
                   <button
                     type="button"
                     onClick={() => exportClientToCSV(selectedClientHistory)}
-                    className="py-3 px-4 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-orange-500/15 transition-all select-none min-h-[44px]"
+                    className="py-3 px-4 bg-accent hover:bg-accent/90 active:scale-95 text-on-accent font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-accent/15 transition-all select-none min-h-[44px]"
                   >
                     <Download className="w-4 h-4 shrink-0" />
                     Exportar CSV

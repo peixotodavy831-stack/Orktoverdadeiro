@@ -28,7 +28,7 @@ export default function DemoExperience({ initialView, onClose, onStart }: {
     <div className="max-w-3xl mx-auto space-y-6">
       <header className="flex flex-wrap gap-4 items-center justify-between">
         <button onClick={onClose} className="inline-flex items-center gap-2 min-h-11 text-zinc-300"><ArrowLeft size={20} /> Voltar</button>
-        <span className="rounded-full bg-orange-500/15 text-orange-400 px-4 py-2 text-sm font-bold">Demonstração — dados fictícios</span>
+        <span className="rounded-full bg-accent/15 text-accent px-4 py-2 text-sm font-bold">Demonstração — dados fictícios</span>
       </header>
       <h1 className="text-3xl font-bold">{view === 'dashboard' ? 'Conheça o painel ORKTO' : 'Proposta modelo'}</h1>
       <p className="text-zinc-400">Explore sem conta. Nenhum dado é salvo, enviado ou cobrado nesta demonstração.</p>
@@ -40,10 +40,10 @@ export default function DemoExperience({ initialView, onClose, onStart }: {
         <section className="rounded-2xl bg-zinc-900 border border-zinc-800 p-5 sm:p-6" aria-label="Demonstração do Analytics">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800 pb-4">
             <div>
-              <h2 className="font-bold flex items-center gap-2"><TrendingUp className="w-5 h-5 text-orange-400" /> Faturamento Comercial Realizado</h2>
+              <h2 className="font-bold flex items-center gap-2"><TrendingUp className="w-5 h-5 text-accent" /> Faturamento Comercial Realizado</h2>
               <p className="text-sm text-zinc-400 mt-1">Evolução fictícia do caixa consolidado</p>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-500/15 px-3 py-1.5 text-xs font-bold text-orange-300"><BarChart3 className="w-4 h-4" /> Prévia Pro</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3 py-1.5 text-xs font-bold text-accent"><BarChart3 className="w-4 h-4" /> Prévia Pro</span>
           </div>
           <div className="h-64 w-full mt-5">
             <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
@@ -52,25 +52,25 @@ export default function DemoExperience({ initialView, onClose, onStart }: {
                 <XAxis dataKey="label" stroke="#a1a1aa" fontSize={11} tickLine={false} axisLine={false} />
                 <YAxis stroke="#a1a1aa" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(value) => `R$ ${value / 1000} mil`} />
                 <Tooltip formatter={(value) => [`R$ ${Number(value).toLocaleString('pt-BR')}`, 'Faturamento']} contentStyle={{ background: '#18181b', border: '1px solid #3f3f46', borderRadius: 12 }} />
-                <Area type="monotone" dataKey="revenue" stroke="#fb923c" strokeWidth={3} fill="#fb923c" fillOpacity={0.12} />
+                <Area type="monotone" dataKey="revenue" stroke="#FF8A00" strokeWidth={3} fill="#FF8A00" fillOpacity={0.12} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
           <p className="text-xs text-zinc-500 mt-3">Dados ilustrativos. O Analytics completo está disponível nos planos Pro e Business.</p>
         </section>
-        <button onClick={() => setView('proposal')} className="w-full text-left p-5 rounded-2xl bg-zinc-900 border border-zinc-700 hover:border-orange-500 flex items-center gap-4">
-          <FileText className="text-orange-400 shrink-0" /><span><strong className="block">Marina — cliente fictícia</strong><span className="text-sm text-zinc-400">Projeto comercial · Abrir proposta →</span></span>
+        <button onClick={() => setView('proposal')} className="w-full text-left p-5 rounded-2xl bg-zinc-900 border border-zinc-700 hover:border-accent flex items-center gap-4">
+          <FileText className="text-accent shrink-0" /><span><strong className="block">Marina — cliente fictícia</strong><span className="text-sm text-zinc-400">Projeto comercial · Abrir proposta →</span></span>
         </button>
       </> : <article className="rounded-2xl border border-zinc-700 bg-zinc-900 p-5 sm:p-8 space-y-6">
-        <div><p className="text-orange-400 text-sm font-bold">EMPRESA MODELO · #DEMO-001</p><h2 className="text-2xl font-bold mt-2">Projeto comercial</h2><p className="text-zinc-400 mt-1">Para Marina — cliente fictícia</p></div>
-        <fieldset><legend className="text-sm text-zinc-400 mb-3">Experimente os tons de comunicação — sem IA</legend><div className="flex flex-wrap gap-2">{(Object.keys(COPY) as (keyof typeof COPY)[]).map(item => <button key={item} aria-pressed={tone === item} onClick={() => setTone(item)} className={`min-h-11 px-3 rounded-xl text-sm ${tone === item ? 'bg-orange-400 text-zinc-950' : 'bg-zinc-800 text-zinc-200'}`}>{item}</button>)}</div></fieldset>
+        <div><p className="text-accent text-sm font-bold">EMPRESA MODELO · #DEMO-001</p><h2 className="text-2xl font-bold mt-2">Projeto comercial</h2><p className="text-zinc-400 mt-1">Para Marina — cliente fictícia</p></div>
+        <fieldset><legend className="text-sm text-zinc-400 mb-3">Experimente os tons de comunicação — sem IA</legend><div className="flex flex-wrap gap-2">{(Object.keys(COPY) as (keyof typeof COPY)[]).map(item => <button key={item} aria-pressed={tone === item} onClick={() => setTone(item)} className={`min-h-11 px-3 rounded-xl text-sm ${tone === item ? 'bg-accent text-on-accent' : 'bg-zinc-800 text-zinc-200'}`}>{item}</button>)}</div></fieldset>
         <p aria-live="polite" className="leading-relaxed text-zinc-200">{COPY[tone]}</p>
         <dl className="space-y-3 border-y border-zinc-700 py-4"><div className="flex justify-between gap-4"><dt>Diagnóstico e planejamento</dt><dd>R$ 250,00</dd></div><div className="flex justify-between gap-4"><dt>Execução e acompanhamento</dt><dd>R$ 200,00</dd></div><div className="flex justify-between gap-4 text-xl font-bold"><dt>Total</dt><dd>R$ 450,00</dd></div></dl>
         <p className="text-sm text-zinc-400">Condições ilustrativas: pagamento na conclusão. Prazo: 1 dia útil. Validade: 7 dias.</p>
         <button onClick={() => setApproved(value => !value)} className="w-full min-h-12 px-4 py-3 rounded-xl bg-emerald-500 text-zinc-950 font-bold">{approved ? 'Desfazer simulação' : 'Simular aprovação'}</button>
         {approved && <p role="status" className="flex items-center gap-2 text-emerald-400"><CheckCircle2 size={20} /> Aprovação simulada. Nenhuma proposta real foi alterada.</p>}
       </article>}
-      <button onClick={onStart} className="w-full rounded-xl bg-orange-400 text-zinc-950 font-bold min-h-12 px-5 py-3">Criar minha conta grátis</button>
+      <button onClick={onStart} className="w-full rounded-xl bg-accent text-on-accent font-bold min-h-12 px-5 py-3">Criar minha conta grátis</button>
     </div>
   </main>;
 }
