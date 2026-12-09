@@ -9,6 +9,7 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import crypto from "crypto";
 import { resolveDemoLogin } from './lib/runtime-env.js';
+import { createDailyQuota } from './lib/daily-quota.js';
 import { decideWithWia } from './wiaos/wia-service.js';
 import { createT0ToolRegistry, SupabaseT0DataSource } from './wiaos/t0-tools.js';
 import {
@@ -964,10 +965,19 @@ app.post("/api/proposal/generate", authenticate, async (req, res) => {
 
 const sendQuoteEmailSchema = z.object({
   quoteId: z.string().uuid(),
-  to: z.string().email().max(320),
+  to: z.string().trim().email().max(320),
   subject: z.string().trim().min(1).max(180),
   message: z.string().trim().min(1).max(5000),
 });
+
+// S-02: best-effort daily cap per user for outgoing proposal e-mails (in-memory;
+// see the limitation documented in lib/daily-quota.ts).
+const quoteEmailQuota = createDailyQuota(() => {
+  const configured = Number.parseInt(process.env.QUOTE_EMAIL_DAILY_LIMIT || '', 10);
+  return Number.isFinite(configured) && configured > 0 ? configured : 20;
+});
+
+const sanitizeSubject = (value: string) => value.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 180);
 
 app.post("/api/quotes/:quoteId/email", authenticate, async (req, res) => {
   const resend = getResend();
@@ -979,15 +989,30 @@ app.post("/api/quotes/:quoteId/email", authenticate, async (req, res) => {
   const parsed = sendQuoteEmailSchema.safeParse({ ...req.body, quoteId: req.params.quoteId });
   if (!parsed.success) return res.status(400).json({ error: 'Revise o destinatário, assunto e mensagem.' });
 
+  const tenantContext = requireTenantContext(req);
+  let quotaKey: string | null = null;
   try {
-    const { quoteId, to, subject, message } = parsed.data;
-    const tenantContext = requireTenantContext(req);
+    const { quoteId, to, message } = parsed.data;
+    const subject = sanitizeSubject(parsed.data.subject);
     const { data: quote, error: quoteError } = await supabase.from('quotes')
-      .select('id, retention_expires_at, quote_number, client_name, client_vehicle_or_service, items, subtotal, discount_total, total, profiles!inner(company_name, company_logo, email, quote_color)')
+      .select('id, retention_expires_at, quote_number, client_name, client_email, client_vehicle_or_service, items, subtotal, discount_total, total, profiles!inner(company_name, company_logo, email, quote_color)')
       .eq('id', quoteId)
       .eq('user_id', tenantContext.tenantId)
       .maybeSingle();
     if (quoteError || !quote) return res.status(404).json({ error: 'Orçamento não encontrado.' });
+
+    // The recipient is bound to the e-mail registered on the quote so the route cannot be
+    // used as a generic relay. A quote without an e-mail binds it on its first successful send.
+    const registeredEmail = String(quote.client_email || '').trim().toLowerCase();
+    if (registeredEmail && registeredEmail !== to.toLowerCase()) {
+      return res.status(403).json({ error: 'O destinatário deve ser o e-mail do cliente cadastrado neste orçamento.', code: 'recipient_not_allowed' });
+    }
+
+    const quota = quoteEmailQuota.tryConsume(tenantContext.tenantId);
+    if (!quota.allowed) {
+      return res.status(429).json({ error: `Limite diário de ${quota.limit} e-mails de propostas atingido. Tente novamente amanhã.`, code: 'daily_email_limit' });
+    }
+    quotaKey = tenantContext.tenantId;
 
     await supabase.from('proposals').update({ is_active: false }).eq('quote_id', quoteId).eq('user_id', tenantContext.tenantId);
     const slug = generateSlug();
@@ -1018,7 +1043,7 @@ app.post("/api/quotes/:quoteId/email", authenticate, async (req, res) => {
       const unitPrice = Number(item?.unitPrice || 0);
       const discount = Number(item?.discount || 0);
       const itemTotal = quantity * unitPrice * (1 - discount / 100);
-      return `<tr><td style="padding:10px 6px;border-bottom:1px solid #eee"><strong>${escapeHtml(item?.name)}</strong></td><td style="padding:10px 6px;border-bottom:1px solid #eee;text-align:center">${quantity}</td><td style="padding:10px 6px;border-bottom:1px solid #eee;text-align:right">${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(itemTotal)}</td></tr>`;
+      return `<tr><td style="padding:10px 6px;border-bottom:1px solid #eee"><strong>${escapeHtml(item?.name)}</strong></td><td style="padding:10px 6px;border-bottom:1px solid #eee;text-align:center">${escapeHtml(quantity)}</td><td style="padding:10px 6px;border-bottom:1px solid #eee;text-align:right">${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(itemTotal)}</td></tr>`;
     }).join('');
 
     const { data, error } = await resend.emails.send({
@@ -1026,11 +1051,17 @@ app.post("/api/quotes/:quoteId/email", authenticate, async (req, res) => {
       to: [to],
       replyTo: profile?.email || undefined,
       subject,
-      html: `<div style="font-family:Arial,sans-serif;background:#f5f5f5;padding:28px 12px;color:#18181b"><div style="max-width:600px;margin:auto;background:#fff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden"><div style="height:6px;background:${color}"></div><div style="padding:28px"><h1 style="font-size:20px;margin:0 0 6px">${escapeHtml(profile?.company_name || 'ORKTO')}</h1><p style="color:#71717a;margin:0 0 24px">Proposta #${escapeHtml(quote.quote_number)}</p><div style="white-space:pre-line;line-height:1.6;background:#fafafa;border-left:3px solid ${color};padding:16px;margin-bottom:24px">${escapeHtml(message)}</div><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="text-align:left;padding:8px 6px">Item</th><th style="text-align:center;padding:8px 6px">Qtd.</th><th style="text-align:right;padding:8px 6px">Total</th></tr></thead><tbody>${itemRows}</tbody></table><p style="font-size:20px;font-weight:bold;text-align:right;margin:22px 0">Total: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(quote.total))}</p><p style="text-align:center;margin:28px 0"><a href="${proposalLink}" style="display:inline-block;background:#10b981;color:white;text-decoration:none;padding:14px 22px;border-radius:10px;font-weight:bold">Visualizar e aprovar proposta</a></p><p style="font-size:11px;color:#a1a1aa;text-align:center">Enviado com segurança pela ORKTO.</p></div></div></div>`,
+      html: `<div style="font-family:Arial,sans-serif;background:#f5f5f5;padding:28px 12px;color:#18181b"><div style="max-width:600px;margin:auto;background:#fff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden"><div style="height:6px;background:${color}"></div><div style="padding:28px"><h1 style="font-size:20px;margin:0 0 6px">${escapeHtml(profile?.company_name || 'ORKTO')}</h1><p style="color:#71717a;margin:0 0 24px">Proposta #${escapeHtml(quote.quote_number)}</p><div style="white-space:pre-line;line-height:1.6;background:#fafafa;border-left:3px solid ${color};padding:16px;margin-bottom:24px">${escapeHtml(message)}</div><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="text-align:left;padding:8px 6px">Item</th><th style="text-align:center;padding:8px 6px">Qtd.</th><th style="text-align:right;padding:8px 6px">Total</th></tr></thead><tbody>${itemRows}</tbody></table><p style="font-size:20px;font-weight:bold;text-align:right;margin:22px 0">Total: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(quote.total))}</p><p style="text-align:center;margin:28px 0"><a href="${escapeHtml(proposalLink)}" style="display:inline-block;background:#10b981;color:white;text-decoration:none;padding:14px 22px;border-radius:10px;font-weight:bold">Visualizar e aprovar proposta</a></p><p style="font-size:11px;color:#a1a1aa;text-align:center">Enviado com segurança pela ORKTO.</p></div></div></div>`,
     });
     if (error) throw new Error(error.message);
+    quotaKey = null; // the e-mail was accepted: the quota stays consumed
+    if (!registeredEmail) {
+      const { error: bindError } = await supabase.from('quotes').update({ client_email: to }).eq('id', quoteId).eq('user_id', tenantContext.tenantId);
+      if (bindError) console.error('[ERRO] Não foi possível registrar o e-mail do cliente no orçamento:', bindError.message);
+    }
     res.json({ success: true, id: data?.id, proposalLink, expiresAt });
   } catch (error) {
+    if (quotaKey) quoteEmailQuota.release(quotaKey);
     console.error(`[ERRO] ${req.method} ${req.path}:`, error);
     res.status(502).json({ error: 'Não foi possível enviar o e-mail agora.' });
   }
