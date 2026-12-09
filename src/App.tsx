@@ -1129,9 +1129,16 @@ export default function App() {
                     setCurrentView('create_quote');
                   }}
                    onDeleteQuote={async (quoteId) => {
-                     setQuotes(quotes.filter(q => q.id !== quoteId));
-                     const token = (await supabase.auth.getSession()).data.session?.access_token;
-                     await fetch('/api/quotes/' + quoteId, { method: 'DELETE', headers: { ...(token ? { 'Authorization': `Bearer ${token}` } : {}) } });
+                     // Só remove da tela depois que o servidor confirmar (F-04).
+                     try {
+                       const token = (await supabase.auth.getSession()).data.session?.access_token;
+                       if (!token) throw new Error('Entre novamente antes de arquivar o orçamento.');
+                       const response = await fetch('/api/quotes/' + quoteId, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+                       if (!response.ok) throw new Error('Não foi possível confirmar o arquivamento do orçamento.');
+                       setQuotes(current => current.filter(q => q.id !== quoteId));
+                     } catch (error) {
+                       showToast(error instanceof Error ? error.message : 'Não foi possível arquivar o orçamento.', 'error');
+                     }
                    }}
                 />
                 </Suspense>
