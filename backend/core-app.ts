@@ -12,6 +12,7 @@ import { resolveDemoLogin } from './lib/runtime-env.js';
 import { createDailyQuota } from './lib/daily-quota.js';
 import { buildAllowedOrigins, isOriginAllowed } from './lib/cors.js';
 import { safeEqualSecret } from './lib/secrets.js';
+import { buildSentryOptions, scrubSentryEvent } from './lib/sentry-config.js';
 import { decideWithWia } from './wiaos/wia-service.js';
 import { createT0ToolRegistry, SupabaseT0DataSource } from './wiaos/t0-tools.js';
 import {
@@ -24,10 +25,9 @@ import {
 dotenv.config();
 
 Sentry.init({
-  dsn: "https://a6c3c309574f8be78c252ea79aec2294@o4511734416605184.ingest.us.sentry.io/4511734426042368",
-  tracesSampleRate: 1.0,
-  environment: process.env.VERCEL_ENV || "development",
+  ...buildSentryOptions(process.env),
   integrations: [Sentry.expressIntegration()],
+  beforeSend: event => scrubSentryEvent(event),
 });
 
 // Resend is created on demand: a missing RESEND_API_KEY must disable e-mail
@@ -167,7 +167,7 @@ async function authenticate(req, res, next) {
   }
   const token = authHeader.split(' ')[1];
   if (!supabaseClient) {
-    return res.status(500).json({ error: 'Serviço de autenticação indisponível.' });
+    return res.status(503).json({ error: 'Serviço de autenticação indisponível.', code: 'service_unavailable' });
   }
   const { data: { user }, error } = await supabaseClient.auth.getUser(token);
   if (error || !user) {
@@ -279,9 +279,8 @@ app.put('/api/profile', authenticate, async (req, res) => {
 // ===== Protected quote routes =====
 const ALLOWED_UPDATE_FIELDS = new Set([
   'client_name', 'client_phone', 'client_email', 'client_company',
-  'client_vehicle_or_service', 'notes', 'items', 'subtotal',
-  'discount_total', 'taxes', 'total', 'valid_value_days',
-  'payment_instructions', 'status',
+  'client_vehicle_or_service', 'notes', 'items', 'taxes',
+  'valid_value_days', 'payment_instructions', 'status',
 ]);
 
 const FIELD_MAP_CAMEL_TO_SNAKE = {
@@ -350,127 +349,172 @@ function escapeHtml(value: unknown) {
   return String(value ?? '').replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]!));
 }
 
-if (supabase && supabaseClient) {
-  app.get("/api/quotes/list", authenticate, async (req, res) => {
-    try {
-      const offset = Math.max(0, Number.parseInt(String(req.query.offset || '0'), 10) || 0);
-      const limit = Math.min(500, Math.max(1, Number.parseInt(String(req.query.limit || '250'), 10) || 250));
-      const tenantContext = requireTenantContext(req);
-      const { data, error } = await supabase.from('quotes').select().eq('user_id', tenantContext.tenantId).or(`retention_expires_at.is.null,retention_expires_at.gt.${new Date().toISOString()}`).order('created_at', { ascending: false }).range(offset, offset + limit - 1);
-      if (error) throw error;
-      res.json(data);
-    } catch (error) {
-      console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-      res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
+// S-07: quote routes are always registered; without the Supabase env they answer 503
+// (instead of a misleading 404 from the SPA/API fallback).
+app.use('/api/quotes', (_req, res, next) => {
+  if (!supabase || !supabaseClient) {
+    return res.status(503).json({ error: 'Serviço de orçamentos indisponível. Tente novamente em instantes.', code: 'service_unavailable' });
+  }
+  next();
+});
+
+app.get("/api/quotes/list", authenticate, async (req, res) => {
+  try {
+    const offset = Math.max(0, Number.parseInt(String(req.query.offset || '0'), 10) || 0);
+    const limit = Math.min(500, Math.max(1, Number.parseInt(String(req.query.limit || '250'), 10) || 250));
+    const tenantContext = requireTenantContext(req);
+    const { data, error } = await supabase.from('quotes').select().eq('user_id', tenantContext.tenantId).or(`retention_expires_at.is.null,retention_expires_at.gt.${new Date().toISOString()}`).order('created_at', { ascending: false }).range(offset, offset + limit - 1);
+    if (error) throw error;
+    res.json(data);
+  } catch (error) {
+    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
+    res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
+  }
+});
+
+// S-09: the database trigger guard_quote_retention is the single authority for the
+// active-quote limit per plan. These numbers are only used to word the 403 message.
+const PLAN_QUOTE_LIMITS: Record<string, number> = { free: 5, pro: 50, business: 999 };
+const isPlanLimitError = (error: { message?: string } | null | undefined) =>
+  /limite de or[cç]amentos ativos/i.test(String(error?.message || ''));
+
+app.post("/api/quotes", authenticate, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const userId = requireTenantContext(req).tenantId;
+
+    const clientName = String(body.clientName || body.client_name || '').trim();
+    const clientPhone = String(body.clientPhone || body.client_phone || '').trim();
+    if (!clientName || !clientPhone) return res.status(400).json({ error: 'Nome e telefone do cliente são obrigatórios.' });
+
+    const money = calculateQuoteMoney(body.items, body.taxes);
+    const insertData: Record<string, any> = {
+      user_id: userId,
+      quote_number: makeQuoteNumber(),
+      client_name: clientName.slice(0, 160),
+      client_phone: clientPhone.slice(0, 40),
+      ...money,
+    };
+    for (const [camel, snake] of Object.entries(FIELD_MAP_CAMEL_TO_SNAKE)) {
+      if (['quoteNumber', 'items', 'subtotal', 'discountTotal', 'taxes', 'total'].includes(camel)) continue;
+      if (body[camel] !== undefined) insertData[snake] = body[camel];
     }
-  });
-
-  app.post("/api/quotes", authenticate, async (req, res) => {
-    try {
-      const body = req.body;
-      const userId = requireTenantContext(req).tenantId;
-
-      // Verificar limite do plano (Starter: 5 propostas ativas)
-      const { data: profile } = await supabase.from('profiles').select('active_plan').eq('id', userId).maybeSingle();
-      const plan = profile?.active_plan || 'free';
-      const planLimits = { free: 5, starter: 5, pro: 50, business: 999 };
-      const maxQuotes = planLimits[plan] || 5;
-
-      const { count } = await supabase.from('quotes').select('*', { count: 'exact', head: true })
-        .eq('user_id', userId)
-        .not('status', 'in', '(rejected,expired)');
-
-      if (count && count >= maxQuotes) {
+    insertData.created_at = new Date().toISOString();
+    insertData.updated_at = new Date().toISOString();
+    const { data, error } = await supabase.from('quotes').insert([insertData]).select().single();
+    if (error) {
+      if (isPlanLimitError(error)) {
+        const { data: profile } = await supabase.from('profiles').select('active_plan').eq('id', userId).maybeSingle();
+        const plan = profile?.active_plan || 'free';
+        const maxQuotes = PLAN_QUOTE_LIMITS[plan] || PLAN_QUOTE_LIMITS.free;
         return res.status(403).json({ error: `Limite de ${maxQuotes} propostas ativas atingido no plano ${plan}. Faça upgrade para criar mais.`, limitReached: true });
       }
-
-      const clientName = String(body.clientName || body.client_name || '').trim();
-      const clientPhone = String(body.clientPhone || body.client_phone || '').trim();
-      if (!clientName || !clientPhone) return res.status(400).json({ error: 'Nome e telefone do cliente são obrigatórios.' });
-
-      const money = calculateQuoteMoney(body.items, body.taxes);
-      const insertData: Record<string, any> = {
-        user_id: userId,
-        quote_number: makeQuoteNumber(),
-        client_name: clientName.slice(0, 160),
-        client_phone: clientPhone.slice(0, 40),
-        ...money,
-      };
-      for (const [camel, snake] of Object.entries(FIELD_MAP_CAMEL_TO_SNAKE)) {
-        if (['quoteNumber', 'items', 'subtotal', 'discountTotal', 'taxes', 'total'].includes(camel)) continue;
-        if (body[camel] !== undefined) insertData[snake] = body[camel];
-      }
-      insertData.created_at = new Date().toISOString();
-      insertData.updated_at = new Date().toISOString();
-      const { data, error } = await supabase.from('quotes').insert([insertData]).select().single();
-      if (error) throw error;
-      res.json(data);
-    } catch (error) {
-      console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-      const message = error instanceof Error ? error.message : '';
-      res.status(message.includes('item') || message.includes('Taxas') ? 400 : 500).json({ error: message || 'Erro interno do servidor. Tente novamente.' });
+      throw error;
     }
-  });
+    res.json(data);
+  } catch (error) {
+    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
+    const message = error instanceof Error ? error.message : '';
+    res.status(message.includes('item') || message.includes('Taxas') ? 400 : 500).json({ error: message || 'Erro interno do servidor. Tente novamente.' });
+  }
+});
 
-  app.get("/api/quotes/detail/:quoteId", authenticate, async (req, res) => {
+app.get("/api/quotes/detail/:quoteId", authenticate, async (req, res) => {
+  try {
+    const { quoteId } = req.params;
+    const tenantContext = requireTenantContext(req);
+    const { data, error } = await supabase.from('quotes').select().eq('id', quoteId).eq('user_id', tenantContext.tenantId).maybeSingle();
+    if (error || !data) return res.status(404).json({ error: 'Orçamento não encontrado' });
+    if (data.retention_expires_at && new Date(data.retention_expires_at).getTime() <= Date.now()) return res.status(410).json({ error: 'Orçamento expirado e indisponível.' });
+    res.json(data);
+  } catch (error) {
+    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
+    res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
+  }
+});
+
+// S-08: the client may never set monetary totals. subtotal/discount_total/total are
+// always recalculated on the server from `items` (+ `taxes`).
+const QUOTE_STATUSES = ['draft', 'sent', 'viewed', 'pending', 'approved', 'rejected', 'expired'] as const;
+const optionalText = (max: number) => z.string().trim().max(max).nullish();
+const quoteUpdateSchema = z.object({
+  client_name: z.string().trim().min(1).max(160).optional(),
+  client_phone: z.string().trim().min(1).max(40).optional(),
+  client_email: z.union([z.literal(''), z.string().trim().email().max(254)]).nullish(),
+  client_company: optionalText(160),
+  client_vehicle_or_service: optionalText(300),
+  notes: optionalText(5000),
+  items: z.array(z.unknown()).max(100).optional(),
+  taxes: z.union([z.number(), z.string().regex(/^\d+(\.\d+)?$/).transform(Number)]).optional(),
+  valid_value_days: z.union([z.number(), z.string().regex(/^\d+$/).transform(Number)]).pipe(z.number().int().min(1).max(365)).nullish(),
+  payment_instructions: optionalText(2000),
+  status: z.enum(QUOTE_STATUSES).optional(),
+});
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+app.put("/api/quotes/:quoteId", authenticate, async (req, res) => {
+  try {
+    const { quoteId } = req.params;
+    if (!UUID_RE.test(quoteId)) return res.status(404).json({ error: 'Orçamento não encontrado' });
+    const tenantContext = requireTenantContext(req);
+
+    // Accept camelCase and snake_case keys; derived money fields are never copied.
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const incoming: Record<string, unknown> = {};
+    for (const [camel, snake] of Object.entries(FIELD_MAP_CAMEL_TO_SNAKE)) {
+      if (body[camel] !== undefined) incoming[snake] = body[camel];
+    }
+    for (const key of ALLOWED_UPDATE_FIELDS) {
+      if (body[key] !== undefined) incoming[key] = body[key];
+    }
+    for (const derived of ['subtotal', 'discount_total', 'total']) delete incoming[derived];
+
+    const parsed = quoteUpdateSchema.safeParse(incoming);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dados do orçamento inválidos.' });
+    }
+
+    const { data: existing } = await supabase.from('quotes').select('user_id, items, taxes').eq('id', quoteId).eq('user_id', tenantContext.tenantId).maybeSingle();
+    if (!existing) return res.status(404).json({ error: 'Orçamento não encontrado' });
+
+    const updates: Record<string, any> = {};
+    for (const [key, value] of Object.entries(parsed.data)) {
+      if (value !== undefined) updates[key] = value;
+    }
+    if (Object.keys(updates).length === 0) return res.status(400).json({ error: 'Nenhum campo válido para atualização' });
+
     try {
-      const { quoteId } = req.params;
-      const tenantContext = requireTenantContext(req);
-      const { data, error } = await supabase.from('quotes').select().eq('id', quoteId).eq('user_id', tenantContext.tenantId).maybeSingle();
-      if (error || !data) return res.status(404).json({ error: 'Orçamento não encontrado' });
-      if (data.retention_expires_at && new Date(data.retention_expires_at).getTime() <= Date.now()) return res.status(410).json({ error: 'Orçamento expirado e indisponível.' });
-      res.json(data);
-    } catch (error) {
-      console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-      res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
+      Object.assign(updates, calculateQuoteMoney(parsed.data.items ?? existing.items, parsed.data.taxes ?? existing.taxes));
+    } catch (moneyError) {
+      // Invalid input is the caller's fault; invalid legacy data with no new items/taxes is left untouched.
+      if (parsed.data.items !== undefined || parsed.data.taxes !== undefined) {
+        return res.status(400).json({ error: moneyError instanceof Error ? moneyError.message : 'Itens do orçamento inválidos.' });
+      }
     }
-  });
+    updates.updated_at = new Date().toISOString();
+    const { data, error } = await supabase.from('quotes').update(updates).eq('id', quoteId).eq('user_id', tenantContext.tenantId).select();
+    if (error) throw error;
+    res.json(data?.[0]);
+  } catch (error) {
+    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
+    res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
+  }
+});
 
-  app.put("/api/quotes/:quoteId", authenticate, async (req, res) => {
-    try {
-      const { quoteId } = req.params;
-      const tenantContext = requireTenantContext(req);
-      const { data: existing } = await supabase.from('quotes').select('user_id, items, taxes').eq('id', quoteId).eq('user_id', tenantContext.tenantId).maybeSingle();
-      if (!existing) return res.status(404).json({ error: 'Orçamento não encontrado' });
-      const updates: Record<string, any> = {};
-      const body = req.body;
-      for (const [camel, snake] of Object.entries(FIELD_MAP_CAMEL_TO_SNAKE)) {
-        if (body[camel] !== undefined) updates[snake] = body[camel];
-      }
-      for (const key of ALLOWED_UPDATE_FIELDS) {
-        if (body[key] !== undefined) updates[key] = body[key];
-      }
-      delete updates.user_id; delete updates.id; delete updates.created_at;
-      delete updates.quote_number; delete updates.sequence_number;
-      if (body.items !== undefined || body.taxes !== undefined) {
-        Object.assign(updates, calculateQuoteMoney(body.items ?? existing.items, body.taxes ?? existing.taxes));
-      }
-      if (Object.keys(updates).length === 0) return res.status(400).json({ error: 'Nenhum campo válido para atualização' });
-      updates.updated_at = new Date().toISOString();
-      const { data, error } = await supabase.from('quotes').update(updates).eq('id', quoteId).eq('user_id', tenantContext.tenantId).select();
-      if (error) throw error;
-      res.json(data?.[0]);
-    } catch (error) {
-      console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-      res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
-    }
-  });
-
-  app.delete("/api/quotes/:quoteId", authenticate, async (req, res) => {
-    try {
-      const { quoteId } = req.params;
-      const tenantContext = requireTenantContext(req);
-      const { data: existing } = await supabase.from('quotes').select('user_id').eq('id', quoteId).eq('user_id', tenantContext.tenantId).maybeSingle();
-      if (!existing) return res.status(404).json({ error: 'Orçamento não encontrado' });
-      const { error } = await supabase.from('quotes').delete().eq('id', quoteId).eq('user_id', tenantContext.tenantId);
-      if (error) throw error;
-      res.json({ success: true });
-    } catch (error) {
-      console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-      res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
-    }
-  });
-}
+app.delete("/api/quotes/:quoteId", authenticate, async (req, res) => {
+  try {
+    const { quoteId } = req.params;
+    const tenantContext = requireTenantContext(req);
+    const { data: existing } = await supabase.from('quotes').select('user_id').eq('id', quoteId).eq('user_id', tenantContext.tenantId).maybeSingle();
+    if (!existing) return res.status(404).json({ error: 'Orçamento não encontrado' });
+    const { error } = await supabase.from('quotes').delete().eq('id', quoteId).eq('user_id', tenantContext.tenantId);
+    if (error) throw error;
+    res.json({ success: true });
+  } catch (error) {
+    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
+    res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
+  }
+});
 
 app.get("/api/quote/next-number", authenticate, async (req, res) => {
   res.json({ quoteNumber: makeQuoteNumber() });
