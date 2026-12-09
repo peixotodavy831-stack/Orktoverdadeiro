@@ -10,6 +10,8 @@ import rateLimit from "express-rate-limit";
 import crypto from "crypto";
 import { resolveDemoLogin } from './lib/runtime-env.js';
 import { createDailyQuota } from './lib/daily-quota.js';
+import { buildAllowedOrigins, isOriginAllowed } from './lib/cors.js';
+import { safeEqualSecret } from './lib/secrets.js';
 import { decideWithWia } from './wiaos/wia-service.js';
 import { createT0ToolRegistry, SupabaseT0DataSource } from './wiaos/t0-tools.js';
 import {
@@ -69,32 +71,60 @@ app.get("/api/hermes/health", (_req, res) => {
 // primeiro proxy mantém o rate limiter correto sem aceitar uma cadeia arbitrária.
 app.set('trust proxy', 1);
 
-app.use(express.json({ limit: '10mb' }));
-
-const allowedOrigins = [
-  'http://localhost:3000', 'http://localhost:4173', 'http://localhost:5173',
-  'https://orktoverdeiro.vercel.app', 'https://orkto.co', 'https://www.orkto.co',
-  'https://orkto.vercel.app', 'https://project-ao409.vercel.app',
-  ...(process.env.ALLOWED_ORIGINS || '').split(',').map(origin => origin.trim()).filter(Boolean),
-];
-
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) callback(null, true);
-    else callback(new Error('Não permitido por CORS'));
-  }, credentials: true,
-}));
+// S-03/I-03: same-origin and the configured domains (APP_URL, PUBLIC_SITE_URL,
+// ALLOWED_ORIGINS) are allowed; any other Origin gets a JSON 403 (never a 500).
+// The allow-list is evaluated per request so env changes need no rebuild.
+app.use('/api', (req, res, next) => {
+  const origin = req.get('origin');
+  if (origin && !isOriginAllowed(origin, req.get('host'), buildAllowedOrigins(process.env))) {
+    return res.status(403).json({ error: 'Origem não permitida.', code: 'CORS_ORIGIN_DENIED' });
+  }
+  next();
+});
+app.use('/api', cors({ origin: true, credentials: true }));
 
 app.use('/api', helmet());
 
+// S-04/S-05: rate limiting runs BEFORE any body parsing so oversized/abusive requests
+// are throttled before they cost CPU/memory. Webhooks (authenticated by shared secret)
+// are excluded from the global limiter and get their own, higher one.
+const WEBHOOK_PATHS = new Set(['/api/asaas/webhook', '/api/whatsapp/webhook']);
+const requestPathname = (req: express.Request) => req.originalUrl.split('?')[0].replace(/\/+$/, '');
+const positiveInt = (value: string | undefined, fallback: number) => {
+  const parsed = Number.parseInt(value || '', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+};
+
 const globalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, max: 200,
+  windowMs: 15 * 60 * 1000, max: positiveInt(process.env.API_RATE_LIMIT_MAX, 200),
   message: { error: 'Muitas requisições. Tente novamente em 15 minutos.' },
   standardHeaders: 'draft-7', legacyHeaders: false,
+  skip: req => WEBHOOK_PATHS.has(requestPathname(req)),
   // Na Vercel usamos req.ip, já normalizado a partir de X-Forwarded-For.
   validate: { forwardedHeader: false },
 });
 app.use('/api/', globalLimiter);
+
+const webhookLimiter = rateLimit({
+  windowMs: 60 * 1000, max: positiveInt(process.env.WEBHOOK_RATE_LIMIT_PER_MINUTE, 600),
+  message: { error: 'Muitas requisições de webhook.' },
+  standardHeaders: 'draft-7', legacyHeaders: false,
+  validate: { forwardedHeader: false },
+});
+app.use([...WEBHOOK_PATHS], webhookLimiter);
+
+// Body size tiers: 100kb for public (unauthenticated) endpoints, 10mb only for the
+// profile (logo/photo as data URLs), 1mb for the remaining authenticated routes.
+const publicJson = express.json({ limit: '100kb' });
+const profileJson = express.json({ limit: '10mb' });
+const defaultJson = express.json({ limit: '1mb' });
+const PUBLIC_PREFIXES = ['/api/proposal', '/api/waitlist', '/api/auth', '/api/asaas/webhook', '/api/whatsapp/webhook', '/api/quote/public'];
+app.use((req, res, next) => {
+  const pathname = requestPathname(req);
+  if (req.method === 'PUT' && pathname === '/api/profile') return profileJson(req, res, next);
+  if (PUBLIC_PREFIXES.some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`))) return publicJson(req, res, next);
+  return defaultJson(req, res, next);
+});
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY;
@@ -668,8 +698,7 @@ function sendAsaasError(res, error: unknown) {
 }
 
 function isMatchingWebhookToken(received: unknown, expected: string) {
-  if (typeof received !== 'string' || received.length !== expected.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(received), Buffer.from(expected));
+  return safeEqualSecret(received, expected);
 }
 
 async function requestAsaas(method, path, body = null, apiKey) {
@@ -1371,9 +1400,7 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
     if (!webhookSecret) {
       return res.status(503).json({ error: 'Webhook real desabilitado. Configure WHATSAPP_WEBHOOK_SECRET.' });
     }
-    const suppliedSecret = req.header('x-orkto-webhook-secret');
-    if (!suppliedSecret || suppliedSecret.length !== webhookSecret.length ||
-        !crypto.timingSafeEqual(Buffer.from(suppliedSecret), Buffer.from(webhookSecret))) {
+    if (!safeEqualSecret(req.header('x-orkto-webhook-secret'), webhookSecret)) {
       return res.status(401).json({ error: 'Assinatura do webhook inválida.' });
     }
 
@@ -1717,5 +1744,14 @@ app.post("/api/conversations/:conversationId/send", authenticate, async (req, re
 // ============================================================
 
 Sentry.setupExpressErrorHandler(app);
+
+// Always answer errors as JSON (body-parser failures used to surface as HTML pages).
+app.use((error: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (res.headersSent) return next(error);
+  if (error?.type === 'entity.too.large') return res.status(413).json({ error: 'Corpo da requisição grande demais.', code: 'payload_too_large' });
+  if (error?.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON inválido.', code: 'invalid_json' });
+  console.error('[ERRO] Falha não tratada:', error);
+  return res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
+});
 
 export default app;
