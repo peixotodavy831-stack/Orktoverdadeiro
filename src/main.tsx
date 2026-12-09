@@ -27,7 +27,8 @@ if (!isTodayPrototype && sentryDsn) Sentry.init({
     Sentry.browserTracingIntegration(),
     Sentry.replayIntegration(),
   ],
-  tracesSampleRate: 1.0,
+  // 100% das sessões gerava custo e ruído; a taxa vem do ambiente (padrão 5%).
+  tracesSampleRate: Number(import.meta.env.VITE_SENTRY_TRACES_SAMPLE_RATE ?? 0.05),
   tracePropagationTargets: ["localhost", /^https:\/\/orkto\.vercel\.app/],
   replaysSessionSampleRate: 0.1,
   replaysOnErrorSampleRate: 1.0,
