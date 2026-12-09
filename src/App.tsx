@@ -27,12 +27,14 @@ import {
   CreditCard,
   Coins,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  MessageSquare
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Quote, SavedClient, SavedService, UserProfile } from './types';
 import { formatBRL, formatPhone } from './utils/format';
 import { supabase } from './lib/supabase';
+import { useInbox } from './hooks/useInbox';
 
 // Core UI Modules (kept as static — always needed)
 import LandingPage from './components/LandingPage';
@@ -57,7 +59,7 @@ const BillingPage = lazy(() => import('./components/BillingPage'));
 const AnalyticsPage = lazy(() => import('./components/AnalyticsPage'));
 const QuotesPage = lazy(() => import('./components/QuotesPage'));
 const WiaContactPage = lazy(() => import('./components/wia/WiaContactPage'));
-const ConversationView = lazy(() => import('./components/inbox/ConversationView'));
+const InboxPage = lazy(() => import('./components/inbox/InboxPage'));
 
 function PageFallback() {
   return (
@@ -112,7 +114,7 @@ export default function App() {
   });
 
   // Navigation & Viewing states
-    const [currentView, setCurrentView] = useState<'landing' | 'auth' | 'dashboard' | 'quotes' | 'create_quote' | 'quote_detail' | 'clients' | 'services' | 'settings' | 'analytics' | 'billing' | 'conversations' | 'conversation'>('landing');
+    const [currentView, setCurrentView] = useState<'landing' | 'auth' | 'dashboard' | 'quotes' | 'create_quote' | 'quote_detail' | 'clients' | 'services' | 'settings' | 'analytics' | 'billing' | 'conversations' | 'inbox'>('landing');
   const [selectedQuoteId, setSelectedQuoteId] = useState<string | null>(null);
   const [duplicateQuoteSource, setDuplicateQuoteSource] = useState<Quote | null>(null);
   const [editQuoteSource, setEditQuoteSource] = useState<Quote | null>(null);
@@ -276,37 +278,11 @@ export default function App() {
                 updatedAt: s.updated_at ? Timestamp.fromDate(new Date(s.updated_at)) : Timestamp.now(),
               }));
             setServices(mappedServices);
-
-            // Load conversations for swarm features
-            await loadConversations(uid);
           } catch (err) {
             console.error('Error loading user data:', err);
           }
         };
 
-        // Load conversations and approval tasks for swarm features
-        const loadConversations = async (uid: string) => {
-          try {
-            const token = (await supabase.auth.getSession()).data.session?.access_token;
-            const authHeaders: Record<string, string> = token ? { 'Authorization': `Bearer ${token}` } : {};
-
-            // Fetch conversations
-            const convRes = await fetch('/api/conversations', { headers: authHeaders });
-            if (convRes.ok) {
-              const data = await convRes.json();
-              setConversations(data);
-            }
-
-            // Fetch approval tasks
-            const aptRes = await fetch('/api/approval-tasks', { headers: authHeaders });
-            if (aptRes.ok) {
-              const data = await aptRes.json();
-              setApprovalTasks(data);
-            }
-          } catch (err) {
-            console.error('Error loading conversations:', err);
-          }
-        };
 
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
 
@@ -324,9 +300,14 @@ export default function App() {
   }, []);
 
   // Conversation/Inbox tracking state
-  const [conversations, setConversations] = useState<import('./types').Conversation[]>([]);
+  // Fonte única de dados da Inbox (conversas/aprovações): useInbox. Aprovações pendentes
+  // alimentam o badge de "Conversas"; a lista de conversas só carrega com a tela aberta.
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
-  const [approvalTasks, setApprovalTasks] = useState<import('./types').ApprovalTask[]>([]);
+  const inbox = useInbox({
+    enabled: !!user,
+    conversationsEnabled: currentView === 'inbox',
+    selectedConversationId,
+  });
   const [proposalSlug, setProposalSlug] = useState<string | null>(null);
 
   useEffect(() => {
@@ -1480,6 +1461,22 @@ export default function App() {
                           <span>WIA</span>
                         </button>
 
+                        <button
+                          onClick={() => { setCurrentView('inbox'); setSelectedQuoteId(null); setIsSidebarOpen(false); }}
+                          className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${currentView === 'inbox' ? 'bg-orange-500 text-white shadow-xl shadow-orange-500/10' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900/40 dark:hover:text-white'}`}
+                        >
+                          <MessageSquare className="w-5 h-5" />
+                          <span>Conversas</span>
+                          {inbox.pendingApprovalCount > 0 && (
+                            <span
+                              className="ml-auto min-w-5 rounded-full bg-[#FF9F1C] px-1.5 py-0.5 text-center text-[10px] font-extrabold text-black"
+                              aria-label={`${inbox.pendingApprovalCount} aprovações pendentes`}
+                            >
+                              {inbox.pendingApprovalCount}
+                            </span>
+                          )}
+                        </button>
+
                         {!isSidebarCollapsed && <p className="px-4 pb-2 pt-4 text-[9px] font-bold uppercase tracking-[0.2em] text-zinc-400 dark:text-zinc-600">Ferramentas</p>}
 
                         <button
@@ -1910,28 +1907,17 @@ export default function App() {
                           </motion.div>
                         )}
 
-                        {currentView === 'conversation' && selectedConversationId && (
+                        {currentView === 'inbox' && (
                           <motion.div
-                            key="convDetail"
+                            key="inboxPage"
                             initial={{ opacity: 0, y: 5 }}
                             animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -5 }}
                           >
                             <Suspense fallback={<PageFallback />}>
-                            <ConversationView
-                              conversationId={selectedConversationId}
-                              onBack={() => {
-                                setSelectedConversationId(null);
-                                setCurrentView('conversations');
-                              }}
-                              onRefresh={async () => {
-                                const token = (await supabase.auth.getSession()).data.session?.access_token;
-                                const authHeaders: Record<string, string> = token ? { 'Authorization': `Bearer ${token}` } : {};
-                                const convRes = await fetch('/api/conversations', { headers: authHeaders });
-                                if (convRes.ok) setConversations(await convRes.json());
-                                const aptRes = await fetch('/api/approval-tasks', { headers: authHeaders });
-                                if (aptRes.ok) setApprovalTasks(await aptRes.json());
-                              }}
+                            <InboxPage
+                              inbox={inbox}
+                              selectedConversationId={selectedConversationId}
+                              onSelectConversation={setSelectedConversationId}
                             />
                             </Suspense>
                           </motion.div>
@@ -1956,6 +1942,7 @@ export default function App() {
             { label: 'Catálogo', active: currentView === 'services', onClick: () => { setSelectedQuoteId(null); setCurrentView('services'); } },
             { label: 'Analytics', active: currentView === 'analytics', onClick: () => { setSelectedQuoteId(null); setCurrentView('analytics'); } },
                         { label: 'WIA', active: currentView === 'conversations', onClick: () => { setSelectedQuoteId(null); setCurrentView('conversations'); } },
+                        { label: inbox.pendingApprovalCount > 0 ? `Conversas (${inbox.pendingApprovalCount})` : 'Conversas', active: currentView === 'inbox', onClick: () => { setSelectedQuoteId(null); setCurrentView('inbox'); } },
                         { label: 'Configurações', active: currentView === 'settings', onClick: () => { setSelectedQuoteId(null); setCurrentView('settings'); } },
             { label: 'Planos', active: currentView === 'billing', onClick: () => { setSelectedQuoteId(null); setCurrentView('billing'); } },
           ]}

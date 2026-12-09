@@ -2,7 +2,8 @@
 // Versao minimalista para desbloqueio do build; pode ser expandida posteriormente.
 
 import React from 'react';
-import { motion } from 'motion/react';
+import type { InboxApprovalTask } from '../../lib/inbox-api';
+import { conversationTitle, formatRelativeTime, taskTypeLabel } from '../../lib/inbox-state';
 
 // MoodRing: indicador visual do humor do contato
 interface MoodRingProps {
@@ -89,30 +90,31 @@ export function MessageBubble({ content, direction, sender = 'contact', sender_n
 
 // ConversationItem: item da lista de conversas
 interface ConversationItemProps {
-  id: string;
-  phone: string;
-  name?: string | null;
+  contactName: string;
+  contactPhone: string;
   lastMessage?: string | null;
-  lastMessageBy?: 'customer' | 'business';
-  lastMessageAt?: string;
+  lastMessageAt?: string | null;
   mood?: 'green' | 'yellow' | 'red' | 'blue' | 'neutral';
-  moodConfidence?: number;
   priorityScore?: number | null;
-  priorityReason?: string | null;
-  unread?: boolean;
+  unreadCount?: number;
+  selected?: boolean;
   onClick?: () => void;
 }
 
 export function ConversationItem({
-  id, phone, name, lastMessage, lastMessageBy, lastMessageAt,
-  mood = 'neutral', moodConfidence = 0, priorityScore, unread = false, onClick,
+  contactName, contactPhone, lastMessage, lastMessageAt,
+  mood = 'neutral', priorityScore, unreadCount = 0, selected = false, onClick,
 }: ConversationItemProps) {
-  const initials = (name || phone || '?').slice(0, 2).toUpperCase();
+  const title = conversationTitle({ contactName, contactPhone });
+  const initials = title.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '?';
+  const unread = unreadCount > 0;
   return (
     <button
+      type="button"
       onClick={onClick}
+      aria-current={selected ? 'true' : undefined}
       className={`w-full text-left p-3 border-b border-zinc-800/50 transition-colors hover:bg-zinc-800/30 ${
-        unread ? 'bg-amber-500/5' : ''
+        selected ? 'bg-zinc-800/50' : unread ? 'bg-amber-500/5' : ''
       }`}
     >
       <div className="flex items-center gap-3">
@@ -121,12 +123,10 @@ export function ConversationItem({
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-bold text-white truncate">
-              {name || phone.replace(/^\+?(\d{2})(\d{5})(\d{4})$/, '($1) $2-$3')}
-            </span>
+            <span className="text-sm font-bold text-white truncate">{title}</span>
             {lastMessageAt && (
               <span className="text-[10px] text-zinc-500 whitespace-nowrap ml-2">
-                {lastMessageAt}
+                {formatRelativeTime(lastMessageAt)}
               </span>
             )}
           </div>
@@ -136,11 +136,15 @@ export function ConversationItem({
           <div className="flex items-center gap-2 mt-1">
             <span className={`w-2 h-2 rounded-full ${
               mood === 'green' ? 'bg-emerald-400' : mood === 'yellow' ? 'bg-amber-400' : mood === 'red' ? 'bg-rose-400' : mood === 'blue' ? 'bg-sky-400' : 'bg-zinc-500'
-            } ${moodConfidence < 50 ? 'opacity-50' : ''}`} />
+            }`} />
             {priorityScore != null && (
               <span className="text-[9px] text-zinc-500 font-mono">P:{priorityScore}</span>
             )}
-            {unread && <span className="text-[9px] text-amber-400 font-bold">Novo</span>}
+            {unread && (
+              <span className="text-[9px] text-amber-400 font-bold">
+                {unreadCount > 1 ? `${unreadCount} novas` : 'Nova'}
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -148,56 +152,95 @@ export function ConversationItem({
   );
 }
 
-// ApprovalCard: tarjeta de tarefa de aprovacao
+// ApprovalCard: tarefa de aprovação. Mostra o que será enviado ao contato e por quê.
 interface ApprovalCardProps {
-  id: string;
-  title: string;
-  description: string;
-  priority?: number | null;
-  suggestedReply?: string | null;
+  task: InboxApprovalTask;
+  conversationLabel?: string | null;
+  /** Ação em andamento para esta tarefa (desabilita os dois botões). */
+  busyAction?: 'approve' | 'reject' | null;
   onApprove?: () => void;
   onReject?: () => void;
-  isLoading?: boolean;
+  onOpenConversation?: () => void;
 }
 
-export function ApprovalCard({ id, title, description, priority, suggestedReply, onApprove, onReject, isLoading }: ApprovalCardProps) {
-  const p = priority;
+export function ApprovalCard({ task, conversationLabel, busyAction = null, onApprove, onReject, onOpenConversation }: ApprovalCardProps) {
+  const busy = busyAction !== null;
   return (
-    <div className="bg-zinc-800/40 rounded-xl border border-zinc-700/50 p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <h4 className="text-sm font-bold text-white truncate">{title}</h4>
-        <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded-full ${
-          priority && p >= 80
-            ? 'bg-rose-500/10 text-rose-400'
-            : priority && p >= 50
-              ? 'bg-amber-500/10 text-amber-400'
-              : 'bg-zinc-500/10 text-zinc-400'
-        }`}>
-          {priority != null ? `P:${p}` : 'sem prioridade'}
+    <div className="bg-zinc-800/40 rounded-xl border border-zinc-700/50 p-4 space-y-3" data-testid="approval-card">
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-sm font-bold text-white truncate">
+          {taskTypeLabel(task.taskType)}
+        </h4>
+        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-zinc-500/10 text-zinc-300 whitespace-nowrap" title="Bot que propôs a ação">
+          {task.botName || 'bot'}
         </span>
       </div>
-      <p className="text-xs text-zinc-400">{description}</p>
-      {suggestedReply && (
-        <div className="bg-zinc-900/50 rounded-lg p-3 border-l-2 border-amber-500/50">
-          <p className="text-xs text-zinc-300 italic">"{suggestedReply}"</p>
-        </div>
+      {conversationLabel && (
+        onOpenConversation ? (
+          <button type="button" onClick={onOpenConversation} className="text-xs text-amber-400 hover:underline">
+            Conversa: {conversationLabel}
+          </button>
+        ) : (
+          <p className="text-xs text-zinc-400">Conversa: {conversationLabel}</p>
+        )
       )}
+      <div className="bg-zinc-900/50 rounded-lg p-3 border-l-2 border-amber-500/50">
+        <p className="text-[10px] uppercase tracking-wide text-zinc-500 mb-1">Mensagem proposta</p>
+        <p className="text-sm text-zinc-200 whitespace-pre-wrap break-words">
+          {task.proposedContent || <span className="italic text-zinc-500">(sem conteúdo)</span>}
+        </p>
+      </div>
+      <dl className="space-y-1 text-xs">
+        <div>
+          <dt className="inline text-zinc-500">Motivo: </dt>
+          <dd className="inline text-zinc-300">{task.reason || '—'}</dd>
+        </div>
+        <div>
+          <dt className="inline text-zinc-500">Política aplicada: </dt>
+          <dd className="inline text-zinc-300">{task.policyApplied || '—'}</dd>
+        </div>
+      </dl>
       <div className="flex items-center gap-2 pt-1">
         <button
+          type="button"
           onClick={onApprove}
-          disabled={isLoading || !onApprove}
+          disabled={busy || !onApprove}
+          aria-busy={busyAction === 'approve'}
           className="flex-1 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 disabled:bg-zinc-700 disabled:text-zinc-500 text-emerald-400 text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5"
         >
-          {isLoading ? 'Processando...' : 'Aprovar'}
+          {busyAction === 'approve' ? 'Aprovando...' : 'Aprovar e enviar'}
         </button>
         <button
+          type="button"
           onClick={onReject}
-          disabled={isLoading || !onReject}
+          disabled={busy || !onReject}
+          aria-busy={busyAction === 'reject'}
           className="py-1.5 px-3 bg-rose-500/10 hover:bg-rose-500/20 disabled:bg-zinc-700 disabled:text-zinc-500 text-rose-400 text-xs font-bold rounded-lg transition-colors border border-rose-500/20"
         >
-          Rejeitar
+          {busyAction === 'reject' ? 'Rejeitando...' : 'Rejeitar'}
         </button>
       </div>
+    </div>
+  );
+}
+
+// ErrorNotice: erro sempre visível (nunca silencioso), com ação opcional de nova tentativa
+interface ErrorNoticeProps {
+  message: string;
+  onRetry?: () => void;
+  onDismiss?: () => void;
+}
+
+export function ErrorNotice({ message, onRetry, onDismiss }: ErrorNoticeProps) {
+  return (
+    <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+      <span className="flex-1">{message}</span>
+      {onRetry && (
+        <button type="button" onClick={onRetry} className="font-bold underline">Tentar de novo</button>
+      )}
+      {onDismiss && (
+        <button type="button" onClick={onDismiss} aria-label="Fechar aviso" className="font-bold">×</button>
+      )}
     </div>
   );
 }
