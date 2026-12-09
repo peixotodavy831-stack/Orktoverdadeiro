@@ -14,6 +14,7 @@
     "test:t0": "tsx --test tests/t0-tools.test.ts",
     "test:app-factory": "tsx --test tests/app-factory.test.ts",
     "test:tenancy": "tsx --test tests/tenant-context.test.ts",
+    "test:front": "tsx --test tests/inbox-api.test.ts tests/inbox-state.test.ts",
     "test:smoke": "npm run build && node scripts/smoke.mjs",
     "start": "node dist/server.cjs",
     "clean": "rm -rf dist",
