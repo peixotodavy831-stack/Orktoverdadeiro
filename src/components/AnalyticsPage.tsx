@@ -126,7 +126,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
             Indicadores de Conversão & Performance
           </h1>
           <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-            Análise em tempo real do seu funil comercial e fechamento de propostas premium.
+            Acompanhe suas propostas por status e o valor fechado.
           </p>
         </div>
         
@@ -256,7 +256,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
           <div className="bg-white dark:bg-[#2B2B2B]/40 border border-zinc-200 dark:border-[#2B2B2B] rounded-2xl p-6 shadow-sm">
             <h3 className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-6 flex items-center gap-2">
               <PieIcon className="w-4 h-4 text-accent" />
-              Funil de Propostas & Status
+              Propostas por status
             </h3>
 
             <div style={{ width: '100%', height: 300 }} className="flex items-center justify-center relative">

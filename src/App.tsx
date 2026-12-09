@@ -366,7 +366,7 @@ export default function App() {
   const [onboardPhone, setOnboardPhone] = useState('');
   const [onboardAddress, setOnboardAddress] = useState('');
   const [onboardPix, setOnboardPix] = useState('');
-  const [onboardProfession, setOnboardProfession] = useState('Oficina');
+  const [onboardProfession, setOnboardProfession] = useState('Serviços Gerais');
   const [onboardBrandName, setOnboardBrandName] = useState('');
   const [onboardBrandTone, setOnboardBrandTone] = useState<'formal' | 'técnico' | 'comercial' | 'criativo'>('comercial');
   const [onboardQuoteColor, setOnboardQuoteColor] = useState('#FF8A00');
@@ -389,7 +389,7 @@ export default function App() {
       setOnboardPhone(userProfile.whatsappNumber || '');
       setOnboardAddress(userProfile.address || '');
       setOnboardPix(userProfile.paymentInfo || '');
-      setOnboardProfession(userProfile.profession || 'Oficina');
+      setOnboardProfession(userProfile.profession || 'Serviços Gerais');
       setOnboardBrandName(userProfile.brandName || userProfile.companyName || '');
       setOnboardBrandTone(userProfile.brandTone || 'comercial');
       setOnboardQuoteColor(userProfile.quoteColor || '#FF8A00');
@@ -674,7 +674,7 @@ export default function App() {
 
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Nome do Estabelecimento / Empresa *</label>
+                      <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Nome da empresa *</label>
                       <input
                         type="text"
                         value={onboardBusinessName}
@@ -682,7 +682,7 @@ export default function App() {
                           setOnboardBusinessName(e.target.value);
                           if (!onboardBrandName) setOnboardBrandName(e.target.value);
                         }}
-                        placeholder="Ex: Roberto Mecânica Autocenter"
+                        placeholder="Ex: Silva Reformas"
                         className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent"
                         required
                       />
@@ -747,7 +747,7 @@ export default function App() {
                       }}
                       className="w-full py-3.5 bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-accent dark:hover:bg-accent font-extrabold text-sm rounded-xl shadow-lg transition-all flex justify-center items-center gap-2 active:scale-95"
                     >
-                      Avançar para Estilo & Tom
+                      Continuar
                       <Sparkles className="w-4 h-4" />
                     </button>
                   </div>
@@ -769,7 +769,7 @@ export default function App() {
                           className="w-full px-3 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none"
                           required
                         >
-                          <option value="Oficina">🛞 Oficina Mecânica</option>
+                          <option value="Oficina">Oficina e mecânica</option>
                           <option value="Serviços Gerais">Serviços Gerais</option>
                           <option value="Advogado">Advogado</option>
                           <option value="Arquiteto">Arquiteto</option>
@@ -933,7 +933,7 @@ export default function App() {
                         disabled={oqCreating}
                         className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 font-extrabold text-sm text-white rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
                       >
-                        {oqCreating ? 'Criando...' : 'Criar Primeiro Orçamento 🚀'}
+                        {oqCreating ? 'Criando...' : 'Criar primeiro orçamento'}
                       </button>
                       <button
                         onClick={() => setOnboardStep(2)}

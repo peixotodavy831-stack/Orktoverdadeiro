@@ -860,8 +860,8 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                     className="space-y-6 text-center relative z-20 pointer-events-auto"
                   >
                     <div className="space-y-1">
-                      <h1 className="text-[2.5rem] font-bold leading-[1.1] tracking-tight">Oeste de Prontidão!</h1>
-                      <p className="text-[1.25rem] text-zinc-400 font-light">Acesso Liberado.</p>
+                      <h1 className="text-[2.5rem] font-bold leading-[1.1] tracking-tight">Tudo pronto.</h1>
+                      <p className="text-[1.25rem] text-zinc-400 font-light">Você já pode entrar.</p>
                     </div>
                     
                     <motion.div 

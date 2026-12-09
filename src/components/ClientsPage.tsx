@@ -207,7 +207,7 @@ export default function ClientsPage({
             Base de Clientes
           </h1>
           <p className="text-zinc-500 dark:text-zinc-400 text-sm">
-            Gerencie o histórico de vendas, carros contratados e aprovações de cada cliente.
+            Gerencie o histórico de conversas, propostas e aprovações de cada cliente.
           </p>
         </div>
 

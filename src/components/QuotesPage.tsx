@@ -301,7 +301,7 @@ export default function QuotesPage({
             </h1>
           </div>
           <p className="text-xs text-zinc-400">
-            Acompanhe o funil comercial de suas propostas, links digitais enviados e as taxas de fechamento em tempo real.
+            Acompanhe suas propostas, os links enviados e as taxas de fechamento.
           </p>
         </div>
 

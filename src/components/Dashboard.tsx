@@ -231,13 +231,13 @@ export default function Dashboard({
               {userProfile?.activePlan === 'pro' && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-sky-500/10 border border-sky-400/30 text-sky-400 text-xs font-extrabold uppercase rounded-full tracking-wide shadow-sm shadow-sky-500/10">
                   <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
-                  Premium Pro
+                  Plano Pro
                 </span>
               )}
               {userProfile?.activePlan === 'business' && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-purple-500/10 border border-purple-400/30 text-purple-400 text-xs font-extrabold uppercase rounded-full tracking-wide shadow-sm shadow-purple-500/10">
                   <Sparkles className="w-3 h-3 text-purple-400" />
-                  Business Corp
+                  Plano Business
                 </span>
               )}
               {(!userProfile?.activePlan || userProfile?.activePlan === 'free') && (
@@ -246,7 +246,7 @@ export default function Dashboard({
                   className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-accent/10 border border-accent/30 text-accent hover:bg-accent/25 text-xs font-extrabold uppercase rounded-full tracking-wide transition-all select-none hover:scale-105 active:scale-95 cursor-pointer"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-accent" />
-                  Testar Pro • Upgrade ↗
+                  Ver planos
                 </button>
               )}
             </div>
@@ -296,13 +296,13 @@ export default function Dashboard({
         <div className="space-y-2 relative z-10">
           <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/25 text-accent text-xs uppercase font-bold tracking-widest rounded-md">
             <Zap className="w-3 h-3" />
-            <span>Foco Comercial</span>
+            <span>Próximo passo</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white tracking-tight">
-            Seu orçamento virou sua <span className="text-accent">vitrine</span>.
+            Responda rápido. Acompanhe cada <span className="text-accent-ink dark:text-accent">conversa</span>.
           </h2>
           <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-xl">
-            Apresentações de alto impacto visual encantam mais e fecham propostas com velocidade recorde. Responda antes da concorrência comercial.
+            A ORKTO reúne conversas e propostas num só lugar. A WIA prepara as respostas; você revisa e aprova antes de qualquer envio.
           </p>
         </div>
 
@@ -311,7 +311,7 @@ export default function Dashboard({
           particleCount={8}
           className="px-5 py-3 min-w-0 h-auto bg-accent/10 hover:bg-accent/25 border border-accent/30 text-accent dark:bg-accent/10 dark:hover:bg-accent/25 dark:text-accent rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 active:scale-95 self-start sm:self-auto shrink-0 cursor-pointer"
         >
-          Criar em 60 segundos
+          Criar orçamento
           <ArrowRight className="w-4 h-4" />
         </MagnetizeButton>
       </div>
@@ -372,12 +372,12 @@ export default function Dashboard({
                       <BarChart3 className="w-4 h-4" />
                     </span>
                     <h3 className="text-sm font-extrabold text-zinc-900 dark:text-white uppercase tracking-wider font-display">
-                      Ativação do Funil de Conversão
+                      Primeiros passos
                     </h3>
                   </div>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400">
                     {checklistComplete 
-                      ? 'Sua máquina de vendas está 100% otimizada! Conversão projetada em +34%.' 
+                      ? 'Configuração concluída. Sua operação está pronta.' 
                       : 'Complete estes passos para calibrar seu SaaS comercial e fechar propostas velozes.'}
                   </p>
                 </div>
@@ -467,7 +467,7 @@ export default function Dashboard({
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-zinc-500 dark:text-zinc-400">Plano Comercial:</span>
                     <span className="font-bold text-accent uppercase font-mono tracking-wide">
-                      {userProfile?.activePlan || 'Starter (Grátis)'}
+                      {userProfile?.activePlan || 'Standard (grátis)'}
                     </span>
                   </div>
                   
@@ -489,7 +489,7 @@ export default function Dashboard({
                 {isStarter && (
                   <div className="p-3 bg-accent/5 border border-accent/10 rounded-2xl">
                     <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-normal">
-                      O plano <strong className="text-accent dark:text-accent">Starter</strong> limita sua empresa a <strong className="text-zinc-900 dark:text-white">5 propostas ativas</strong>. Evite bloqueios comerciais.
+                      O plano <strong className="text-accent-ink dark:text-accent">Standard</strong> limita sua empresa a <strong className="text-zinc-900 dark:text-white">5 propostas ativas</strong>. Evite bloqueios comerciais.
                     </p>
                     <div className="w-full bg-zinc-200 dark:bg-zinc-800 h-1.5 rounded-full mt-2.5 overflow-hidden">
                       <div 
@@ -642,7 +642,7 @@ export default function Dashboard({
           <div>
             <h3 className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest flex items-center gap-1.5 leading-none">
               <Zap className="w-4 h-4 text-accent" />
-              Fechamento Rápido Orko
+              Para fechar hoje
             </h3>
             <p className="text-xs text-zinc-400 dark:text-fg-3 mt-1">Gargalos comerciais e oportunidades de fechamento imediato</p>
           </div>
