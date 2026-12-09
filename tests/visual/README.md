@@ -10,7 +10,7 @@ Build the isolated visual-review page with `node_modules/.bin/vite build --confi
 - `?screen=deals&theme=dark`
 - `?screen=wia&theme=light`
 
-Set `theme=light` or `theme=dark`. Review at 390, 768, 1280 and 1440 CSS pixels. Saved captures belong in `tests/visual/artifacts/` and must include viewport and theme in the filename. These fixtures are for visual inspection only and must never be used as production fallback data.
+Set `theme=light` or `theme=dark`. Review at 390, 768, 1280 and 1440 CSS pixels. Saved captures go to `tests/visual/artifacts/` (git-ignored, regenerate locally) and must include viewport and theme in the filename. These fixtures are for visual inspection only and must never be used as production fallback data.
 
 ## Automated capture on the Windows review machine
 
