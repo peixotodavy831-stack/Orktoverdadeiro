@@ -100,7 +100,7 @@
 }
 
 /* Texto laranja em fundo claro usa a variante com contraste (6,3:1 sobre branco) */
-html:not(.dark) .text-accent {
+html:not(.dark) .text-accent:not([data-surface="dark"] *) {
   color: var(--color-accent-ink);
 }
 
@@ -164,6 +164,19 @@ html:not(.dark) .text-accent {
   background-image: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.06) 50%, transparent 100%);
   background-size: 200% 100%;
   animation: orkto-sweep 1.3s var(--ease-out) infinite;
+}
+
+/* Contagem do desfazer (barra que esvazia) e entrada da conversa no celular */
+@keyframes orkto-countdown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+@keyframes orkto-pane-in {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: none; }
+}
+.pane-in {
+  animation: orkto-pane-in var(--duration-base) var(--ease-out) both;
 }
 
 /*
