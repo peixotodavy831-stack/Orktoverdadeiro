@@ -3,15 +3,31 @@
 ## Pré-requisitos (fazer uma vez)
 
 ### 1. Supabase — rodar migrations
-No [SQL Editor do Supabase](https://supabase.com/dashboard/project/_/sql):
+No [SQL Editor do Supabase](https://supabase.com/dashboard/project/_/sql) (ou `psql -f`), **nesta ordem**.
+Nao use `supabase db push` do zero: ha tres migracoes com a versao `20260908` (ver `docs/MIGRACOES.md`).
+Habilite a extensao `pg_cron` antes do passo 5.
 
-```sql
--- 1) Schema base
--- Cole o conteúdo de supabase-schema.sql
-
--- 2) Propostas (links compartilháveis)
--- Cole o conteúdo de supabase/migrations/20260822_proposals.sql
+```text
+ 0) supabase-schema.sql                                   (rodar uma unica vez)
+ 1) supabase/migrations/20260822_proposals.sql
+ 2) supabase/migrations/20260905_harden_proposals.sql
+ 3) supabase/migrations/20260906_harden_billing_and_profiles.sql
+ 4) supabase/migrations/20260908_quote_retention.sql
+ 5) supabase/migrations/20260908_quote_retention_cleanup.sql
+ 6) supabase/migrations/20260908_launch_hardening.sql
+ 7) supabase/migrations/20260918_orkto_conversations_and_messages.sql
+ 8) supabase/migrations/202609250001_wiaos_model_usage.sql
+ 9) supabase/migrations/202612090001_drop_public_quotes_view.sql
+10) supabase/migrations/202612090002_harden_orkto_inbox_writes.sql
+11) supabase/migrations/202612090003_messages_external_event_per_conversation.sql
+12) supabase/migrations/202612090004_waitlist.sql
+13) supabase/migrations/202612090005_performance_indexes.sql
+14) supabase/migrations/202612090006_delivery_outbox_and_channel_connections.sql
 ```
+
+Banco que ja esta em producao: aplique apenas os passos 9 a 14 (idempotentes). Depois confira:
+`\dp public.orkto_messages` (authenticated so com `r`), `select to_regclass('public.public_quotes')` (nulo)
+e `select * from pg_policies where schemaname = 'public'`.
 
 ### 2. Criar conta Asaas (produção)
 1. Acesse https://www.asaas.com → Criar conta (CNPJ ou CPF)
@@ -50,7 +66,7 @@ Vercel → Settings → Environment Variables → adicione:
 ### Configurar webhook Asaas
 Asaas → Integrações → Webhooks → Adicionar:
 - URL: `https://orkto.com/api/asaas/webhook`
-- Eventos: `PAYMENT_RECEIVED`, `PAYMENT_CONFIRMED`, `PAYMENT_OVERDUE`, `SUBSCRIPTION_CANCELED`
+- Eventos: `CHECKOUT_PAID` (**obrigatorio**: e ele que concede o plano), `PAYMENT_RECEIVED`, `PAYMENT_CONFIRMED`, `PAYMENT_OVERDUE`, `PAYMENT_DELETED`, `SUBSCRIPTION_CANCELED`
 - Copie o secret para `ASAAS_WEBHOOK_SECRET`
 
 ### Subir para produção
