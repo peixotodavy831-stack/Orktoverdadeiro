@@ -176,6 +176,11 @@ app.use('/api/proposal', technicalLimiter(15 * 60 * 1000, 60, 'proposal_token_ab
 app.use('/api/public', technicalLimiter(15 * 60 * 1000, 60, 'public_token_abuse_protection'));
 
 // Bound unauthenticated work before allocating/parsing request bodies.
+// Public, unauthenticated routes only ever receive small JSON bodies (S-05);
+// the first parser that runs marks the body as parsed, so the 10 MB parser
+// below is skipped for them.
+const publicJson = express.json({ limit: '100kb' });
+app.use(['/api/public', '/api/proposal', '/api/waitlist'], publicJson);
 app.use(express.json({ limit: '10mb' }));
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL;
@@ -1944,5 +1949,13 @@ app.post("/api/conversations/:conversationId/send", authenticate, async (req, re
 registerOperationalRoutes(app, authenticate, supabase);
 
 Sentry.setupExpressErrorHandler(app);
+
+// Body-parser errors answer in JSON instead of Express' HTML error page (S-05).
+app.use((error: { type?: string; status?: number } | undefined, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (res.headersSent) return next(error);
+  if (error?.type === 'entity.too.large') return res.status(413).json({ error: 'Corpo da requisição grande demais.', category: 'payload_too_large' });
+  if (error?.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON inválido.', category: 'invalid_json' });
+  return next(error);
+});
 
 export default app;
