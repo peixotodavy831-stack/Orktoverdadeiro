@@ -1,3 +1,8 @@
+> **OBSOLETO (D-08).** Este documento descreve um schema antigo (`quotes.user_id TEXT`, status `accepted`,
+> `supabaseQuotes`) que nao corresponde ao banco real (UUID, status `approved`, tenant por `user_id`).
+> **Nao execute o SQL abaixo.** Use `supabase-schema.sql` e as migracoes na ordem de `docs/MIGRACOES.md` e
+> `docs/CHECKLIST-DEPLOY.md`. Mantido apenas como historico das variaveis de ambiente (secao 2 e 4).
+
 # Configuração Supabase para Orkto
 
 ## Passos para configurar o Supabase
