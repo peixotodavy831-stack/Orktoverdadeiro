@@ -275,7 +275,7 @@ const AnimatedNavLink = ({ href, children }: { href: string; children: React.Rea
   return (
     <a href={href} className="group relative inline-block overflow-hidden h-5 flex items-center text-sm whitespace-nowrap shrink-0">
       <div className="flex flex-col transition-transform duration-400 ease-out transform group-hover:-translate-y-1/2 whitespace-nowrap">
-        <span className="text-zinc-500 whitespace-nowrap leading-none">{children}</span>
+        <span className="text-fg-3 whitespace-nowrap leading-none">{children}</span>
         <span className="text-accent whitespace-nowrap leading-none">{children}</span>
       </div>
     </a>
@@ -557,14 +557,14 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                           <span>Entrar com Google</span>
                         </button>
 
-                      <p className="text-[10px] text-zinc-600 pt-2">
+                      <p className="text-xs text-fg-3 pt-2">
                         Precisa de ajuda? <a href="mailto:ola@orkto.co" className="text-zinc-400 hover:text-accent transition-colors">ola@orkto.co</a>
                       </p>
 
                       <button
                         onClick={() => { setStep("forgot"); setResetEmail(email || ""); }}
                         type="button"
-                        className="text-xs font-semibold text-zinc-500 hover:text-accent transition-all cursor-pointer block mx-auto pt-2 hover:underline relative z-30"
+                        className="text-xs font-semibold text-fg-3 hover:text-accent transition-all cursor-pointer block mx-auto pt-2 hover:underline relative z-30"
                       >
                         Esqueci minha senha / código de acesso
                       </button>
@@ -574,7 +574,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                           <div className="w-full border-t border-zinc-800"></div>
                         </div>
                         <div className="relative flex justify-center text-xs">
-                          <span className="bg-[#111111] px-4 text-zinc-500">ou</span>
+                          <span className="bg-[#111111] px-4 text-fg-3">ou</span>
                         </div>
                       </div>
 
@@ -587,7 +587,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                       </button>
                     </div>
                     
-                    <p className="text-[10px] text-zinc-500 pt-10">
+                    <p className="text-xs text-fg-3 pt-10">
                       Ao acessar, você concorda com nossos <a href="/termos.html" target="_blank" className="underline text-zinc-400 hover:text-white transition-colors">Termos</a> e <a href="/privacidade.html" target="_blank" className="underline text-zinc-400 hover:text-white transition-colors">Privacidade</a>.
                     </p>
                   </motion.div>
@@ -606,7 +606,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                     </div>
 
                     {resetSent ? (
-                      <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-3xl text-sm font-semibold leading-normal animate-pulse">
+                      <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-3xl text-sm font-semibold leading-normal">
                         Link enviado! Verifique sua caixa de entrada nos próximos instantes. Redirecionando...
                       </div>
                     ) : (
@@ -734,7 +734,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                           className={`flex-1 rounded-full font-medium py-3.5 border transition-all duration-300 ${
                             email && password && signupName && !isSubmitting
                             ? "bg-accent text-on-accent border-transparent hover:bg-accent/90"
-                            : "bg-zinc-900 text-zinc-500 border-zinc-800 cursor-not-allowed"
+                            : "bg-zinc-900 text-fg-3 border-zinc-800 cursor-not-allowed"
                           }`}
                         >
                           {isSubmitting ? 'Criando...' : 'Criar Conta'}
@@ -747,7 +747,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                           <div className="w-full border-t border-zinc-800"></div>
                         </div>
                         <div className="relative flex justify-center text-xs">
-                          <span className="bg-[#111111] px-4 text-zinc-500">ou</span>
+                          <span className="bg-[#111111] px-4 text-fg-3">ou</span>
                         </div>
                       </div>
 
@@ -779,11 +779,11 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                           <span>Cadastrar com Google</span>
                         </button>
 
-                    <p className="text-[10px] text-zinc-500">
+                    <p className="text-xs text-fg-3">
                       Ao criar uma conta, você concorda com nossos <a href="/termos.html" target="_blank" className="underline text-zinc-400 hover:text-white transition-colors">Termos</a> e <a href="/privacidade.html" target="_blank" className="underline text-zinc-400 hover:text-white transition-colors">Privacidade</a>.
                     </p>
 
-                    <p className="text-[10px] text-zinc-600">
+                    <p className="text-xs text-fg-3">
                       Precisa de ajuda? <a href="mailto:ola@orkto.co" className="text-zinc-400 hover:text-accent transition-colors">ola@orkto.co</a>
                     </p>
                   </motion.div>
@@ -835,7 +835,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                           className={`flex-1 rounded-full font-medium py-3.5 border transition-all duration-300 ${
                             password && !isSubmitting
                             ? "bg-accent text-on-accent border-transparent hover:bg-accent/90" 
-                            : "bg-zinc-900 text-zinc-500 border-zinc-800 cursor-not-allowed"
+                            : "bg-zinc-900 text-fg-3 border-zinc-800 cursor-not-allowed"
                           }`}
                         >
                           {isSubmitting ? 'Entrando...' : 'Entrar'}
@@ -846,7 +846,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                     <button
                       onClick={() => { setStep("forgot"); setResetEmail(email || ""); }}
                       type="button"
-                      className="text-xs font-semibold text-zinc-500 hover:text-accent transition-all cursor-pointer block mx-auto pt-2 hover:underline relative z-30"
+                      className="text-xs font-semibold text-fg-3 hover:text-accent transition-all cursor-pointer block mx-auto pt-2 hover:underline relative z-30"
                     >
                       Esqueci minha senha
                     </button>

@@ -139,6 +139,21 @@ html:not(.dark) .text-accent {
   }
 }
 
+/*
+ * Alvos de toque >= 44 px abaixo de lg (celular/tablet). Especificidade zero (:where): qualquer classe
+ * do componente ainda pode sobrescrever. Exceção explícita: data-compact (ex.: controles dentro de um
+ * alvo maior). Checkbox/radio nativos ficam fora; o rótulo é que recebe o toque.
+ */
+@media (max-width: 1023px) {
+  :where(button, [role="button"], [role="menuitem"], [role="tab"], summary, select):not([data-compact]) {
+    min-height: var(--spacing-touch);
+    min-width: var(--spacing-touch);
+  }
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"])):not([data-compact]) {
+    min-height: var(--spacing-touch);
+  }
+}
+
 /* Skeleton: varredura curta de luz; parada em "reduzir movimento" */
 @keyframes orkto-sweep {
   from { background-position: 200% 0; }

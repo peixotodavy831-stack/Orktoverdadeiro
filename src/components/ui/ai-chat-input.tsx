@@ -245,20 +245,20 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(fu
           expanded ? 'rounded-2xl' : 'rounded-full',
         )}>
           {!expanded ? (
-            <button type="button" onClick={() => { setExpanded(true); requestAnimationFrame(() => textareaRef.current?.focus()); }} className="flex h-12 w-full items-center gap-3 px-3 text-left text-sm text-zinc-500">
+            <button type="button" onClick={() => { setExpanded(true); requestAnimationFrame(() => textareaRef.current?.focus()); }} className="flex h-12 w-full items-center gap-3 px-3 text-left text-sm text-fg-3">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent">
                 <Sparkles className="h-4 w-4" />
               </span>
               <span className="min-w-0 flex-1 truncate">{placeholder}</span>
-              <span className="rounded-full border border-accent/20 bg-accent/5 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-accent">WIA</span>
+              <span className="rounded-full border border-accent/20 bg-accent/5 px-2 py-1 text-xs font-bold uppercase tracking-[0.18em] text-accent">WIA</span>
             </button>
           ) : (
             <>
-              <div className="flex flex-wrap items-center gap-2 px-4 pt-3 text-[9px] font-bold uppercase tracking-[0.18em] text-zinc-500">
+              <div className="flex flex-wrap items-center gap-2 px-4 pt-3 text-xs font-bold uppercase tracking-[0.18em] text-fg-3">
                 <Sparkles className="h-3.5 w-3.5 text-accent" />
                 <span>WIA ativa</span>
                 <span className="h-1 w-1 rounded-full bg-emerald-400" />
-                <span className="font-medium normal-case tracking-normal text-zinc-600">assistência com controle humano</span>
+                <span className="font-medium normal-case tracking-normal text-fg-3">assistência com controle humano</span>
               </div>
               <textarea
                 ref={textareaRef}

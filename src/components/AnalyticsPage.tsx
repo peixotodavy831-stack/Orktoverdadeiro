@@ -113,12 +113,12 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
     .slice(0, 6);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8 text-zinc-900 dark:text-white min-h-screen">
+    <div className="max-w-6xl mx-auto px-4 py-8 text-zinc-900 dark:text-white">
       
       {/* Top Header */}
       <header className="mb-10 pb-6 border-b border-zinc-200 dark:border-[#2B2B2B] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-accent/15 text-accent border border-accent/20 text-[10px] uppercase font-bold tracking-widest rounded-md mb-2">
+          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-accent/15 text-accent border border-accent/20 text-xs uppercase font-bold tracking-widest rounded-md mb-2">
             <BarChart3 className="w-3.5 h-3.5" />
             <span>ORKTO ENGINE ANALYTICS</span>
           </div>
@@ -130,7 +130,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
           </p>
         </div>
         
-        <div className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 font-bold bg-white dark:bg-[#2B2B2B]/40 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800">
+        <div className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 font-bold bg-white dark:bg-[#2B2B2B]/40 px-3 py-2 rounded-xl border border-zinc-200 dark:border-line">
           <Calendar className="w-4 h-4 text-accent" />
           <span>Últimos 30 dias</span>
         </div>
@@ -140,59 +140,59 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
         
         {/* Potencial Acumulado */}
-        <div className="bg-white dark:bg-[#2B2B2B] p-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm flex flex-col justify-between h-36 relative overflow-hidden group">
+        <div className="bg-white dark:bg-[#2B2B2B] p-6 rounded-2xl border border-zinc-200 dark:border-line shadow-sm flex flex-col justify-between h-36 relative overflow-hidden group">
           <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
             <DollarSign className="w-16 h-16 text-zinc-900 dark:text-white" />
           </div>
           <div>
-            <span className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest block mb-1">Receita Potencial</span>
+            <span className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest block mb-1">Receita Potencial</span>
             <span className="text-2xl font-mono font-extrabold tracking-tight block mt-1">
               {formatBRL(metrics.potentialRevenue)}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 text-[10px] text-zinc-500 font-bold">
+          <div className="flex items-center gap-1.5 text-xs text-zinc-500 font-bold">
             <span className="w-1.5 h-1.5 rounded-full bg-accent"></span>
             <span>Inclui todas as propostas enviadas</span>
           </div>
         </div>
 
         {/* Taxa de Aprovação */}
-        <div className="bg-white dark:bg-[#2B2B2B] p-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm flex flex-col justify-between h-36 relative overflow-hidden">
+        <div className="bg-white dark:bg-[#2B2B2B] p-6 rounded-2xl border border-zinc-200 dark:border-line shadow-sm flex flex-col justify-between h-36 relative overflow-hidden">
           <div>
-            <span className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest block mb-1">Taxa de Aprovação</span>
+            <span className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest block mb-1">Taxa de Aprovação</span>
             <span className="text-3xl font-extrabold tracking-tight block mt-1 text-emerald-400">
               {metrics.approvalRate}%
             </span>
           </div>
-          <div className="flex items-center gap-1 px-1.5 py-0.5 bg-emerald-500/10 text-emerald-400 text-[9px] font-bold tracking-widest uppercase rounded self-start">
+          <div className="flex items-center gap-1 px-1.5 py-0.5 bg-emerald-500/10 text-emerald-400 text-xs font-bold tracking-widest uppercase rounded self-start">
             <TrendingUp className="w-3 h-3" />
             <span>Excelente desempenho</span>
           </div>
         </div>
 
         {/* Ticket Médio */}
-        <div className="bg-white dark:bg-[#2B2B2B] p-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm flex flex-col justify-between h-36 relative overflow-hidden">
+        <div className="bg-white dark:bg-[#2B2B2B] p-6 rounded-2xl border border-zinc-200 dark:border-line shadow-sm flex flex-col justify-between h-36 relative overflow-hidden">
           <div>
-            <span className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest block mb-1">Ticket Médio</span>
+            <span className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest block mb-1">Ticket Médio</span>
             <span className="text-2xl font-mono font-extrabold tracking-tight block mt-1">
               {formatBRL(metrics.averageTicket)}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 text-[10px] text-zinc-500 font-bold">
+          <div className="flex items-center gap-1.5 text-xs text-zinc-500 font-bold">
             <span className="w-1.5 h-1.5 rounded-full bg-accent"></span>
             <span>Por proposta aprovada</span>
           </div>
         </div>
 
         {/* Tempo de Fechamento */}
-        <div className="bg-white dark:bg-[#2B2B2B] p-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm flex flex-col justify-between h-36 relative overflow-hidden">
+        <div className="bg-white dark:bg-[#2B2B2B] p-6 rounded-2xl border border-zinc-200 dark:border-line shadow-sm flex flex-col justify-between h-36 relative overflow-hidden">
           <div>
-            <span className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest block mb-1">Tempo Médio de Fechamento</span>
+            <span className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest block mb-1">Tempo Médio de Fechamento</span>
             <span className="text-2xl font-extrabold tracking-tight block mt-1 text-accent">
               {metrics.averageClosingTimeHours}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 text-[10px] text-zinc-500 font-bold">
+          <div className="flex items-center gap-1.5 text-xs text-zinc-500 font-bold">
             <Clock className="w-3.5 h-3.5 text-accent" />
             <span>Resposta instantânea via Whatsapp</span>
           </div>
@@ -205,7 +205,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
         {/* Left column graphs */}
         <div className="lg:col-span-8 space-y-6">
           
-          <div className="bg-white dark:bg-[#2B2B2B]/40 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-sm">
+          <div className="bg-white dark:bg-[#2B2B2B]/40 border border-zinc-200 dark:border-line rounded-3xl p-6 shadow-sm">
             <h3 className="text-sm font-bold text-zinc-900 dark:text-white mb-4 flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-accent" />
               Faturamento Distribuído por Verticais (R$)
@@ -236,7 +236,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
           {/* Core Business Advice */}
           <div className="p-6 bg-gradient-to-r from-accent/10 to-transparent border border-accent/10 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <span className="text-[10px] font-bold text-accent uppercase tracking-widest flex items-center gap-1.5">
+              <span className="text-xs font-bold text-accent uppercase tracking-widest flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5" />
                 Dica Orkto
               </span>
@@ -280,12 +280,12 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
               </ResponsiveContainer>
               <div className="absolute text-center">
                 <span className="text-xl font-mono font-extrabold text-zinc-900 dark:text-white block leading-none">{metrics.totalQuotes}</span>
-                <span className="text-[8px] font-bold text-zinc-500 uppercase tracking-widest mt-1 block">Total Enviados</span>
+                <span className="text-xs font-bold text-zinc-500 uppercase tracking-widest mt-1 block">Total Enviados</span>
               </div>
             </div>
 
             {/* Legends list */}
-            <div className="space-y-2 mt-4 pt-4 border-t border-zinc-200 dark:border-zinc-800 text-xs">
+            <div className="space-y-2 mt-4 pt-4 border-t border-zinc-200 dark:border-line text-xs">
               <div className="flex justify-between items-center text-zinc-700 dark:text-zinc-300 font-semibold p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800/10 rounded">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded bg-emerald-500"></span>
@@ -311,7 +311,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
           </div>
 
           {/* Quick Stats Funnel percentages */}
-          <div className="bg-white dark:bg-[#2B2B2B]/20 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 text-zinc-700 dark:text-zinc-300 space-y-4 shadow-sm">
+          <div className="bg-white dark:bg-[#2B2B2B]/20 border border-zinc-200 dark:border-line rounded-2xl p-6 text-zinc-700 dark:text-zinc-300 space-y-4 shadow-sm">
             <div>
               <div className="flex justify-between text-xs font-bold text-zinc-400 mb-1.5 uppercase">
                 <span>Taxa de Abertura</span>
@@ -320,7 +320,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
               <div className="w-full bg-zinc-200 dark:bg-[#111111] h-1.5 rounded-full overflow-hidden">
                 <div className="h-full bg-cyan-400 rounded-full" style={{ width: `${metrics.openRate}%` }} />
               </div>
-              <p className="text-[10px] text-zinc-500 mt-1">Percentual de propostas visualizadas pelo cliente final.</p>
+              <p className="text-xs text-zinc-500 mt-1">Percentual de propostas visualizadas pelo cliente final.</p>
             </div>
 
             <div>
@@ -331,7 +331,7 @@ export default function AnalyticsPage({ quotes, plan }: AnalyticsPageProps) {
               <div className="w-full bg-zinc-200 dark:bg-[#111111] h-1.5 rounded-full overflow-hidden">
                 <div className="h-full bg-accent rounded-full" style={{ width: `${metrics.approvalRate}%` }} />
               </div>
-              <p className="text-[10px] text-zinc-500 mt-1">Percentual de propostas fechadas/assinadas digitalmente.</p>
+              <p className="text-xs text-zinc-500 mt-1">Percentual de propostas fechadas/assinadas digitalmente.</p>
             </div>
           </div>
 

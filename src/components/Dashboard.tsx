@@ -104,7 +104,7 @@ export default function Dashboard({
           <p className="text-sm font-extrabold text-accent font-mono">
             {formatBRL(payload[0].value)}
           </p>
-          <p className="text-[10px] text-zinc-500">
+          <p className="text-xs text-zinc-500">
             {payload[0].payload.count} aprovados
           </p>
         </div>
@@ -170,11 +170,11 @@ export default function Dashboard({
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'approved':
-        return <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded text-[10px] uppercase font-bold tracking-wider">Aprovado</span>;
+        return <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded text-xs uppercase font-bold tracking-wider">Aprovado</span>;
       case 'rejected':
-        return <span className="px-2 py-0.5 bg-red-500/10 text-red-400 border border-red-500/20 rounded text-[10px] uppercase font-bold tracking-wider">Recusado</span>;
+        return <span className="px-2 py-0.5 bg-red-500/10 text-red-400 border border-red-500/20 rounded text-xs uppercase font-bold tracking-wider">Recusado</span>;
       default:
-        return <span className="px-2 py-0.5 bg-accent/10 text-accent border border-accent/20 rounded text-[10px] uppercase font-bold tracking-wider">Pendente</span>;
+        return <span className="px-2 py-0.5 bg-accent/10 text-accent border border-accent/20 rounded text-xs uppercase font-bold tracking-wider">Pendente</span>;
     }
   };
 
@@ -216,10 +216,10 @@ export default function Dashboard({
   const followUps = getFollowUpQuotes();
 
   return (
-    <div className="orkto-dashboard max-w-6xl mx-auto px-4 py-8 bg-transparent text-zinc-900 dark:text-zinc-50 min-h-screen">
+    <div className="orkto-dashboard max-w-6xl mx-auto px-4 py-8 bg-transparent text-zinc-900 dark:text-zinc-50">
       
       {/* Top action header */}
-      <header className="mb-10 flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-zinc-200 dark:border-zinc-800">
+      <header className="mb-10 flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-zinc-200 dark:border-line">
         <div className="flex items-center gap-4">
           <OrktoLogo size="md" showSlogan={false} darkMode={darkMode} />
           <div className="h-6 w-[1px] bg-zinc-200 dark:bg-zinc-800 hidden sm:block" />
@@ -229,23 +229,23 @@ export default function Dashboard({
                 Olá, {userProfile?.displayName?.split(' ')[0] || 'gestor'} <span className="text-zinc-500 dark:text-zinc-400 font-medium">— {userProfile?.companyName || 'Meu Negócio'}</span>
               </h1>
               {userProfile?.activePlan === 'pro' && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-sky-500/10 border border-sky-400/30 text-sky-400 text-[10px] font-extrabold uppercase rounded-full animate-pulse tracking-wide shadow-sm shadow-sky-500/10">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-sky-500/10 border border-sky-400/30 text-sky-400 text-xs font-extrabold uppercase rounded-full tracking-wide shadow-sm shadow-sky-500/10">
                   <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
                   Premium Pro
                 </span>
               )}
               {userProfile?.activePlan === 'business' && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-purple-500/10 border border-purple-400/30 text-purple-400 text-[10px] font-extrabold uppercase rounded-full animate-pulse tracking-wide shadow-sm shadow-purple-500/10">
-                  <Sparkles className="w-3 h-3 text-purple-400 animate-spin-slow" />
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-purple-500/10 border border-purple-400/30 text-purple-400 text-xs font-extrabold uppercase rounded-full tracking-wide shadow-sm shadow-purple-500/10">
+                  <Sparkles className="w-3 h-3 text-purple-400" />
                   Business Corp
                 </span>
               )}
               {(!userProfile?.activePlan || userProfile?.activePlan === 'free') && (
                 <button
                   onClick={() => onNavigateToTab?.('billing')}
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-accent/10 border border-accent/30 text-accent hover:bg-accent/25 text-[9px] font-extrabold uppercase rounded-full tracking-wide transition-all select-none hover:scale-105 active:scale-95 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-accent/10 border border-accent/30 text-accent hover:bg-accent/25 text-xs font-extrabold uppercase rounded-full tracking-wide transition-all select-none hover:scale-105 active:scale-95 cursor-pointer"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-accent animate-ping" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-accent" />
                   Testar Pro • Upgrade ↗
                 </button>
               )}
@@ -264,7 +264,7 @@ export default function Dashboard({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar orçamento..."
-              className="pl-9 pr-4 py-2 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs focus:outline-none focus:border-accent w-48 text-zinc-900 dark:text-white transition-colors"
+              className="pl-9 pr-4 py-2 bg-zinc-100 dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-lg text-xs focus:outline-none focus:border-accent w-48 text-zinc-900 dark:text-white transition-colors"
             />
           </div>
 
@@ -290,11 +290,11 @@ export default function Dashboard({
       </div>
 
       {/* Primary showcase banner: "Seu orçamento virou sua vitrine." */}
-      <div className="mb-10 bg-gradient-to-r from-zinc-100 to-white dark:from-zinc-900 dark:to-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-6 shadow-xl dark:shadow-2xl transition-colors">
+      <div className="mb-10 bg-gradient-to-r from-zinc-100 to-white dark:from-zinc-900 dark:to-zinc-950 border border-zinc-200 dark:border-line rounded-3xl p-6 relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-6 shadow-xl dark:shadow-2xl transition-colors">
         <div className="absolute top-0 right-0 w-32 h-32 bg-accent/5 rounded-full -mr-16 -mt-16 pointer-events-none blur-xl" />
         
         <div className="space-y-2 relative z-10">
-          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/25 text-accent text-[9px] uppercase font-bold tracking-widest rounded-md">
+          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/25 text-accent text-xs uppercase font-bold tracking-widest rounded-md">
             <Zap className="w-3 h-3" />
             <span>Foco Comercial</span>
           </div>
@@ -364,7 +364,7 @@ export default function Dashboard({
         return (
           <div className="mb-10 grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Onboarding progress card */}
-            <div className={`col-span-1 lg:col-span-2 bg-white dark:bg-zinc-900 border ${checklistComplete ? 'border-emerald-500/20' : 'border-zinc-200 dark:border-zinc-800'} rounded-3xl p-6 shadow-md dark:shadow-xl relative overflow-hidden transition-all duration-300`}>
+            <div className={`col-span-1 lg:col-span-2 bg-white dark:bg-surface-2 border ${checklistComplete ? 'border-emerald-500/20' : 'border-zinc-200 dark:border-line'} rounded-3xl p-6 shadow-md dark:shadow-xl relative overflow-hidden transition-all duration-300`}>
               <div className="flex items-center justify-between gap-4 mb-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
@@ -375,7 +375,7 @@ export default function Dashboard({
                       Ativação do Funil de Conversão
                     </h3>
                   </div>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
                     {checklistComplete 
                       ? 'Sua máquina de vendas está 100% otimizada! Conversão projetada em +34%.' 
                       : 'Complete estes passos para calibrar seu SaaS comercial e fechar propostas velozes.'}
@@ -385,7 +385,7 @@ export default function Dashboard({
                 <button
                   type="button"
                   onClick={() => setIsChecklistCollapsed(!isChecklistCollapsed)}
-                  className="text-xs text-accent hover:underline font-bold px-3 py-1 bg-zinc-100 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 rounded-lg select-none cursor-pointer"
+                  className="text-xs text-accent hover:underline font-bold px-3 py-1 bg-zinc-100 dark:bg-zinc-800/40 border border-zinc-200 dark:border-line rounded-lg select-none cursor-pointer"
                 >
                   {isChecklistCollapsed ? 'Ver Tarefas' : 'Recolher'}
                 </button>
@@ -410,7 +410,7 @@ export default function Dashboard({
                   {checklistSteps.map((step, idx) => (
                     <div 
                       key={step.id} 
-                      className={`p-3 rounded-2xl border ${step.completed ? 'bg-emerald-500/5 border-emerald-500/10 text-zinc-600 dark:text-zinc-300' : 'bg-zinc-50 dark:bg-zinc-950/40 border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white'} flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors`}
+                      className={`p-3 rounded-2xl border ${step.completed ? 'bg-emerald-500/5 border-emerald-500/10 text-zinc-600 dark:text-zinc-300' : 'bg-zinc-50 dark:bg-bg/40 border-zinc-200 dark:border-line text-zinc-900 dark:text-white'} flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors`}
                     >
                       <div className="flex items-start gap-3">
                         <div className="mt-0.5 shrink-0">
@@ -419,17 +419,17 @@ export default function Dashboard({
                               <CheckCircle className="w-3.5 h-3.5" />
                             </div>
                           ) : (
-                            <div className="w-5 h-5 rounded-full border border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-[10px] font-bold text-zinc-400 dark:text-zinc-500">
+                            <div className="w-5 h-5 rounded-full border border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-xs font-bold text-zinc-400 dark:text-fg-3">
                               {idx + 1}
                             </div>
                           )}
                         </div>
 
                         <div>
-                          <p className={`text-xs font-bold ${step.completed ? 'text-zinc-400 dark:text-zinc-500 line-through' : 'text-zinc-900 dark:text-zinc-100'}`}>
+                          <p className={`text-xs font-bold ${step.completed ? 'text-zinc-400 dark:text-fg-3 line-through' : 'text-zinc-900 dark:text-zinc-100'}`}>
                             {step.title}
                           </p>
-                          <p className="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5 leading-relaxed">{step.desc}</p>
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 leading-relaxed">{step.desc}</p>
                         </div>
                       </div>
 
@@ -437,7 +437,7 @@ export default function Dashboard({
                         <button
                           type="button"
                           onClick={step.onClick}
-                          className="px-3 py-1.5 bg-accent hover:bg-accent/90 text-on-accent font-extrabold text-[10px] uppercase rounded-lg transition-all cursor-pointer"
+                          className="px-3 py-1.5 bg-accent hover:bg-accent/90 text-on-accent font-extrabold text-xs uppercase rounded-lg transition-all cursor-pointer"
                         >
                           {step.actionLabel}
                         </button>
@@ -449,7 +449,7 @@ export default function Dashboard({
             </div>
 
             {/* Quota & Retention card (Loss Aversion & Trust triggers) */}
-            <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-md dark:shadow-xl flex flex-col justify-between relative overflow-hidden transition-all duration-300">
+            <div className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-3xl p-6 shadow-md dark:shadow-xl flex flex-col justify-between relative overflow-hidden transition-all duration-300">
               {/* Background abstract texture */}
               <div className="absolute top-0 right-0 w-24 h-24 bg-accent/5 rounded-full blur-xl pointer-events-none" />
 
@@ -463,7 +463,7 @@ export default function Dashboard({
                   </h3>
                 </div>
 
-                <div className="p-4 bg-zinc-50 dark:bg-zinc-950 rounded-2xl border border-zinc-200 dark:border-zinc-800 space-y-2">
+                <div className="p-4 bg-zinc-50 dark:bg-bg rounded-2xl border border-zinc-200 dark:border-line space-y-2">
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-zinc-500 dark:text-zinc-400">Plano Comercial:</span>
                     <span className="font-bold text-accent uppercase font-mono tracking-wide">
@@ -471,12 +471,12 @@ export default function Dashboard({
                     </span>
                   </div>
                   
-                  <div className="flex justify-between items-center text-xs border-t border-zinc-100 dark:border-zinc-900 pt-2">
+                  <div className="flex justify-between items-center text-xs border-t border-zinc-100 dark:border-line pt-2">
                     <span className="text-zinc-500 dark:text-zinc-400">Total de Orçamentos:</span>
                     <span className="font-bold text-zinc-800 dark:text-white font-mono">{usedQuotes} enviados</span>
                   </div>
 
-                  <div className="flex justify-between items-center text-xs border-t border-zinc-100 dark:border-zinc-900 pt-2">
+                  <div className="flex justify-between items-center text-xs border-t border-zinc-100 dark:border-line pt-2">
                     <span className="text-zinc-500 dark:text-zinc-400">Conversão Média:</span>
                     <span className="font-bold text-emerald-500 dark:text-emerald-400 font-mono">
                       {quotes.length > 0 
@@ -488,23 +488,23 @@ export default function Dashboard({
 
                 {isStarter && (
                   <div className="p-3 bg-accent/5 border border-accent/10 rounded-2xl">
-                    <p className="text-[10px] text-zinc-500 dark:text-zinc-400 leading-normal">
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-normal">
                       O plano <strong className="text-accent dark:text-accent">Starter</strong> limita sua empresa a <strong className="text-zinc-900 dark:text-white">5 propostas ativas</strong>. Evite bloqueios comerciais.
                     </p>
                     <div className="w-full bg-zinc-200 dark:bg-zinc-800 h-1.5 rounded-full mt-2.5 overflow-hidden">
                       <div 
-                        className={`h-full ${usedQuotes >= 4 ? 'bg-red-500 animate-pulse' : 'bg-accent'}`} 
+                        className={`h-full ${usedQuotes >= 4 ? 'bg-red-500' : 'bg-accent'}`} 
                         style={{ width: `${Math.min(100, (usedQuotes / maxStarterQuotes) * 100)}%` }}
                       />
                     </div>
-                    <p className="text-[9px] text-right text-zinc-400 dark:text-zinc-500 font-mono mt-1">{usedQuotes} de 5 utilizados</p>
+                    <p className="text-xs text-right text-zinc-400 dark:text-fg-3 font-mono mt-1">{usedQuotes} de 5 utilizados</p>
                   </div>
                 )}
 
                 {!isStarter && (
                   <div className="p-3 bg-emerald-500/5 border border-emerald-500/10 rounded-2xl flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0" />
-                    <p className="text-[10px] text-emerald-400 font-bold">
+                    <div className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                    <p className="text-xs text-emerald-400 font-bold">
                       Limites Comerciais Estendidos • Propostas Ilimitadas
                     </p>
                   </div>
@@ -535,7 +535,7 @@ export default function Dashboard({
                 <button 
                   type="button"
                   onClick={() => onSelectQuote(alert.quote.id)}
-                  className="ml-2.5 underline hover:text-zinc-800 dark:hover:text-white transition-colors text-[11px] cursor-pointer"
+                  className="ml-2.5 underline hover:text-zinc-800 dark:hover:text-white transition-colors text-xs cursor-pointer"
                 >
                   Abrir Proposta
                 </button>
@@ -566,7 +566,7 @@ export default function Dashboard({
                     href={getWhatsAppReminderLink(alert.quote)} 
                     target="_blank" 
                     referrerPolicy="no-referrer"
-                    className={`px-3 py-1.5 rounded-lg text-[10px] uppercase font-bold tracking-widest flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg text-xs uppercase font-bold tracking-widest flex items-center gap-1.5 transition-colors cursor-pointer ${
                       alert.isExpired ? 'bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400' : 'bg-accent/10 hover:bg-accent/20 text-accent-ink dark:text-accent'
                     }`}
                   >
@@ -575,7 +575,7 @@ export default function Dashboard({
                   <button 
                     type="button"
                     onClick={() => onSelectQuote(alert.quote.id)}
-                    className="underline hover:opacity-80 transition-opacity text-[11px] cursor-pointer"
+                    className="underline hover:opacity-80 transition-opacity text-xs cursor-pointer"
                   >
                     Detalhes
                   </button>
@@ -590,63 +590,63 @@ export default function Dashboard({
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4 mb-10">
         
         {/* Receita potencial */}
-        <div className="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm dark:shadow-md relative overflow-hidden flex flex-col justify-between transition-all duration-300">
+        <div className="bg-white dark:bg-surface-2 p-5 rounded-2xl border border-zinc-200 dark:border-line shadow-sm dark:shadow-md relative overflow-hidden flex flex-col justify-between transition-all duration-300">
           <div>
-            <p className="text-[9px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-1">Receita Potencial</p>
+            <p className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-1">Receita Potencial</p>
             <p className="text-lg font-bold font-mono text-zinc-900 dark:text-white tracking-tight mt-1">{formatBRL(stats.totalPotential)}</p>
           </div>
-          <span className="text-[10px] text-zinc-400 dark:text-zinc-500 self-end mt-4">Todos os envios</span>
+          <span className="text-xs text-zinc-400 dark:text-fg-3 self-end mt-4">Todos os envios</span>
         </div>
 
         {/* Enviados */}
-        <div className="bg-white/80 dark:bg-zinc-900/60 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800/80 shadow-sm relative overflow-hidden flex flex-col justify-between transition-all duration-300">
+        <div className="bg-white/80 dark:bg-surface-2/60 p-5 rounded-2xl border border-zinc-200 dark:border-line/80 shadow-sm relative overflow-hidden flex flex-col justify-between transition-all duration-300">
           <div>
-            <p className="text-[9px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-1 font-sans">Enviados</p>
+            <p className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-1 font-sans">Enviados</p>
             <p className="text-lg font-bold font-mono text-zinc-900 dark:text-white mt-1">{stats.sentCount} propostas</p>
           </div>
-          <span className="text-[10px] text-zinc-400 dark:text-zinc-500 self-end mt-4">Digital pipeline</span>
+          <span className="text-xs text-zinc-400 dark:text-fg-3 self-end mt-4">Digital pipeline</span>
         </div>
 
         {/* Aprovados */}
         <div className="bg-emerald-500/10 dark:bg-emerald-600/10 p-5 rounded-2xl border border-emerald-500/20 shadow-sm dark:shadow-md relative overflow-hidden flex flex-col justify-between transition-all duration-300">
           <div>
-            <p className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest mb-1">Aprovados</p>
+            <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest mb-1">Aprovados</p>
             <p className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">{formatBRL(stats.approvedTotal)}</p>
           </div>
-          <span className="text-[10px] text-emerald-500/80 dark:text-emerald-450 self-end mt-4">{stats.approvedCount} fechados</span>
+          <span className="text-xs text-emerald-500/80 dark:text-emerald-450 self-end mt-4">{stats.approvedCount} fechados</span>
         </div>
 
         {/* Pendentes */}
         <div className="bg-accent/10 p-5 rounded-2xl border border-accent/20 shadow-sm dark:shadow-md relative overflow-hidden flex flex-col justify-between transition-all duration-300">
           <div>
-            <p className="text-[9px] font-bold text-accent uppercase tracking-widest mb-1">Pendentes</p>
+            <p className="text-xs font-bold text-accent uppercase tracking-widest mb-1">Pendentes</p>
             <p className="text-lg font-bold font-mono text-accent mt-1">{formatBRL(stats.pendingTotal)}</p>
           </div>
-          <span className="text-[10px] text-accent/80 self-end mt-4">{stats.pendingCount} pendentes</span>
+          <span className="text-xs text-accent/80 self-end mt-4">{stats.pendingCount} pendentes</span>
         </div>
 
         {/* Taxa de Conversão */}
-        <div className="bg-white/60 dark:bg-zinc-900/40 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800/60 shadow-sm relative overflow-hidden flex flex-col justify-between transition-all duration-300">
+        <div className="bg-white/60 dark:bg-surface-2/40 p-5 rounded-2xl border border-zinc-200 dark:border-line/60 shadow-sm relative overflow-hidden flex flex-col justify-between transition-all duration-300">
           <div>
-            <p className="text-[9px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-1">Conversão</p>
+            <p className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-1">Conversão</p>
             <p className="text-2xl font-black mt-1 text-zinc-900 dark:text-white">{stats.conversionRate}%</p>
           </div>
-          <span className="text-[10px] text-zinc-500 self-end mt-4">Propostas aceitas</span>
+          <span className="text-xs text-zinc-500 self-end mt-4">Propostas aceitas</span>
         </div>
 
       </div>
 
       {/* Seção Fechamento Rápido */}
-      <div className="mb-10 p-6 bg-zinc-100/50 dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800 rounded-3xl transition-colors">
+      <div className="mb-10 p-6 bg-zinc-100/50 dark:bg-surface-2/30 border border-zinc-200 dark:border-line rounded-3xl transition-colors">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest flex items-center gap-1.5 leading-none">
-              <Zap className="w-4 h-4 text-accent animate-pulse" />
+              <Zap className="w-4 h-4 text-accent" />
               Fechamento Rápido Orko
             </h3>
-            <p className="text-[10px] text-zinc-400 dark:text-zinc-500 mt-1">Gargalos comerciais e oportunidades de fechamento imediato</p>
+            <p className="text-xs text-zinc-400 dark:text-fg-3 mt-1">Gargalos comerciais e oportunidades de fechamento imediato</p>
           </div>
-          <span className="text-[9px] uppercase tracking-widest font-extrabold bg-accent/15 text-accent border border-accent/25 px-2 py-0.5 rounded">
+          <span className="text-xs uppercase tracking-widest font-extrabold bg-accent/15 text-accent border border-accent/25 px-2 py-0.5 rounded">
             Foco Conversão
           </span>
         </div>
@@ -664,24 +664,24 @@ export default function Dashboard({
 
             return (<>
               {/* Card 1: Cliente Visualizou */}
-              <div className="bg-white dark:bg-zinc-900/60 p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800/80 flex flex-col justify-between hover:border-cyan-500/35 transition-all group shadow-sm">
+              <div className="bg-white dark:bg-surface-2/60 p-4 rounded-2xl border border-zinc-200 dark:border-line/80 flex flex-col justify-between hover:border-cyan-500/35 transition-all group shadow-sm">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="px-2 py-0.5 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 text-[8px] font-extrabold uppercase tracking-widest rounded">
+                    <span className="px-2 py-0.5 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 text-xs font-extrabold uppercase tracking-widest rounded">
                       {viewed ? 'Cliente Visualizou' : 'Nenhum Orçamento'}
                     </span>
                   </div>
                   <p className="text-xs font-bold text-zinc-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition-colors">
                     {viewed ? viewed.clientName || 'Cliente' : '—'}
                   </p>
-                  <p className="text-[10px] text-zinc-500 dark:text-zinc-400 line-clamp-2">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 line-clamp-2">
                     {viewed ? `Visualizou orçamento de ${formatBRL(viewed.total)}` : hasQuotes ? 'Nenhum cliente visualizou ainda' : 'Crie seu primeiro orçamento'}
                   </p>
                 </div>
                 {viewed && (
                   <button
                     onClick={() => onSelectQuote(viewed.id)}
-                    className="mt-3 py-1.5 bg-cyan-100 hover:bg-cyan-200 dark:bg-cyan-950/40 text-cyan-600 dark:text-cyan-400 dark:hover:bg-cyan-900/30 border border-cyan-300 dark:border-cyan-800/35 text-[9px] font-bold uppercase tracking-widest rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                    className="mt-3 py-1.5 bg-cyan-100 hover:bg-cyan-200 dark:bg-cyan-950/40 text-cyan-600 dark:text-cyan-400 dark:hover:bg-cyan-900/30 border border-cyan-300 dark:border-cyan-800/35 text-xs font-bold uppercase tracking-widest rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <span>Ver Detalhes</span>
                     <ChevronRight className="w-3 h-3" />
@@ -690,17 +690,17 @@ export default function Dashboard({
               </div>
 
               {/* Card 2: Follow-up Sugerido */}
-              <div className="bg-white dark:bg-zinc-900/60 p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800/80 flex flex-col justify-between hover:border-accent/35 transition-all group shadow-sm">
+              <div className="bg-white dark:bg-surface-2/60 p-4 rounded-2xl border border-zinc-200 dark:border-line/80 flex flex-col justify-between hover:border-accent/35 transition-all group shadow-sm">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="px-2 py-0.5 bg-accent/10 text-accent text-[8px] font-extrabold uppercase tracking-widest rounded">
+                    <span className="px-2 py-0.5 bg-accent/10 text-accent text-xs font-extrabold uppercase tracking-widest rounded">
                       {oldestPending ? 'Follow-up Sugerido' : 'Nenhum Pendente'}
                     </span>
                   </div>
                   <p className="text-xs font-bold text-zinc-900 dark:text-white group-hover:text-accent transition-colors">
                     {oldestPending ? (oldestPending.clientName || 'Cliente') : '—'}
                   </p>
-                  <p className="text-[10px] text-zinc-500 dark:text-zinc-400 line-clamp-2">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 line-clamp-2">
                     {oldestPending ? `Aguardando resposta — ${formatBRL(oldestPending.total)}` : hasQuotes ? 'Todas as propostas foram respondidas' : 'Crie seu primeiro orçamento'}
                   </p>
                 </div>
@@ -709,7 +709,7 @@ export default function Dashboard({
                     href={getWhatsAppReminderLink(oldestPending)}
                     target="_blank"
                     referrerPolicy="no-referrer"
-                    className="mt-3 py-1.5 bg-accent/10 text-accent hover:bg-accent/20 border border-accent/25 text-[9px] font-bold uppercase tracking-widest rounded-lg transition-colors flex items-center justify-center gap-1 text-center cursor-pointer"
+                    className="mt-3 py-1.5 bg-accent/10 text-accent hover:bg-accent/20 border border-accent/25 text-xs font-bold uppercase tracking-widest rounded-lg transition-colors flex items-center justify-center gap-1 text-center cursor-pointer"
                   >
                     <Send className="w-3 h-3" />
                     <span>Enviar Cobrança</span>
@@ -717,7 +717,7 @@ export default function Dashboard({
                 ) : !hasQuotes ? (
                   <button
                     onClick={onCreateQuoteClick}
-                    className="mt-3 py-1.5 bg-accent/10 text-accent text-[9px] font-bold uppercase tracking-widest rounded-lg cursor-pointer"
+                    className="mt-3 py-1.5 bg-accent/10 text-accent text-xs font-bold uppercase tracking-widest rounded-lg cursor-pointer"
                   >
                     <span>Criar Proposta</span>
                   </button>
@@ -725,24 +725,24 @@ export default function Dashboard({
               </div>
 
               {/* Card 3: Proposta Aprovada */}
-              <div className="bg-white dark:bg-zinc-900/60 p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800/80 flex flex-col justify-between hover:border-emerald-500/35 transition-all group shadow-sm">
+              <div className="bg-white dark:bg-surface-2/60 p-4 rounded-2xl border border-zinc-200 dark:border-line/80 flex flex-col justify-between hover:border-emerald-500/35 transition-all group shadow-sm">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[8px] font-extrabold uppercase tracking-widest rounded">
+                    <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-extrabold uppercase tracking-widest rounded">
                       {recentApproved ? 'Proposta Aprovada' : 'Nenhuma Aprovação'}
                     </span>
                   </div>
                   <p className="text-xs font-bold text-zinc-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                     {recentApproved ? (recentApproved.clientName || 'Cliente') : '—'}
                   </p>
-                  <p className="text-[10px] text-zinc-500 dark:text-zinc-400 line-clamp-2">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 line-clamp-2">
                     {recentApproved ? `Proposta de ${formatBRL(recentApproved.total)} aprovada` : hasQuotes ? 'Nenhuma proposta foi aprovada ainda' : 'Crie e envie seu primeiro orçamento'}
                   </p>
                 </div>
                 {recentApproved && (
                   <button
                     onClick={() => onSelectQuote(recentApproved.id)}
-                    className="mt-3 py-1.5 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 dark:hover:bg-emerald-900/30 border border-emerald-300 dark:border-emerald-800/35 text-[9px] font-bold uppercase tracking-widest rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                    className="mt-3 py-1.5 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 dark:hover:bg-emerald-900/30 border border-emerald-300 dark:border-emerald-800/35 text-xs font-bold uppercase tracking-widest rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <span>Ver Proposta</span>
                     <CheckCircle className="w-3 h-3 text-emerald-500 dark:text-emerald-400" />
@@ -751,27 +751,27 @@ export default function Dashboard({
               </div>
 
               {/* Card 4: Último Orçamento */}
-              <div className="bg-white dark:bg-zinc-900/60 p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800/80 flex flex-col justify-between hover:border-accent/35 transition-all group shadow-sm">
+              <div className="bg-white dark:bg-surface-2/60 p-4 rounded-2xl border border-zinc-200 dark:border-line/80 flex flex-col justify-between hover:border-accent/35 transition-all group shadow-sm">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="px-2 py-0.5 bg-accent/10 text-accent-ink dark:text-accent text-[8px] font-extrabold uppercase tracking-widest rounded">
+                    <span className="px-2 py-0.5 bg-accent/10 text-accent-ink dark:text-accent text-xs font-extrabold uppercase tracking-widest rounded">
                       {hasQuotes ? 'Último Orçamento' : 'Comece Agora'}
                     </span>
                     {hasQuotes && (
-                      <span className="text-[9px] text-zinc-400 dark:text-zinc-500 font-bold">{formatBRL(quotes[quotes.length - 1].total)}</span>
+                      <span className="text-xs text-zinc-400 dark:text-fg-3 font-bold">{formatBRL(quotes[quotes.length - 1].total)}</span>
                     )}
                   </div>
                   <p className="text-xs font-bold text-zinc-900 dark:text-white group-hover:text-accent-ink dark:group-hover:text-accent transition-colors">
                     {hasQuotes ? (quotes[quotes.length - 1].clientName || 'Cliente') : 'Bem-vindo!'}
                   </p>
-                  <p className="text-[10px] text-zinc-500 dark:text-zinc-400 line-clamp-2">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 line-clamp-2">
                     {hasQuotes ? `${quotes.length} orçamento${quotes.length === 1 ? '' : 's'} criado${quotes.length === 1 ? '' : 's'} no total` : 'Crie seu primeiro orçamento profissional'}
                   </p>
                 </div>
                 {hasQuotes ? (
                   <button
                     onClick={() => onSelectQuote(quotes[quotes.length - 1].id)}
-                    className="mt-3 py-1.5 bg-accent/10 hover:bg-accent/10 dark:bg-accent/40 text-accent-ink dark:text-accent dark:hover:bg-accent/30 border border-accent/30 dark:border-accent/35 text-[9px] font-bold uppercase tracking-widest rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                    className="mt-3 py-1.5 bg-accent/10 hover:bg-accent/10 dark:bg-accent/40 text-accent-ink dark:text-accent dark:hover:bg-accent/30 border border-accent/30 dark:border-accent/35 text-xs font-bold uppercase tracking-widest rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <span>Ver Orçamento</span>
                     <TrendingUp className="w-3 h-3 text-accent dark:text-accent" />
@@ -779,7 +779,7 @@ export default function Dashboard({
                 ) : (
                   <button
                     onClick={onCreateQuoteClick}
-                    className="mt-3 py-1.5 bg-accent/10 hover:bg-accent/10 dark:bg-accent/40 text-accent-ink dark:text-accent dark:hover:bg-accent/30 border border-accent/30 dark:border-accent/35 text-[9px] font-bold uppercase tracking-widest rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                    className="mt-3 py-1.5 bg-accent/10 hover:bg-accent/10 dark:bg-accent/40 text-accent-ink dark:text-accent dark:hover:bg-accent/30 border border-accent/30 dark:border-accent/35 text-xs font-bold uppercase tracking-widest rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <span>Criar Orçamento</span>
                     <Plus className="w-3 h-3" />
@@ -798,14 +798,14 @@ export default function Dashboard({
         <div className="lg:col-span-8 space-y-6">
           
           {/* Revenue chart */}
-          <div className="bg-white dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-sm transition-colors">
-            <div className="flex justify-between items-center mb-4 pb-4 border-b border-zinc-100 dark:border-zinc-800">
+          <div className="bg-white dark:bg-surface-2/40 border border-zinc-200 dark:border-line rounded-3xl p-6 shadow-sm transition-colors">
+            <div className="flex justify-between items-center mb-4 pb-4 border-b border-zinc-100 dark:border-line">
               <div>
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-1.5">
                   <TrendingUp className="w-4 h-4 text-accent" />
                   Faturamento Comercial Realizado
                 </h3>
-                <p className="text-[10px] text-zinc-500 mt-1">Evolução do caixa consolidado</p>
+                <p className="text-xs text-zinc-500 mt-1">Evolução do caixa consolidado</p>
               </div>
             </div>
 
@@ -829,13 +829,13 @@ export default function Dashboard({
           </div>
 
           {/* Proposals List Card */}
-          <section className="bg-white dark:bg-[#2B2B2B]/40 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm transition-colors">
-            <div className="p-5 border-b border-zinc-200 dark:border-zinc-800 space-y-4">
+          <section className="bg-white dark:bg-[#2B2B2B]/40 border border-zinc-200 dark:border-line rounded-2xl overflow-hidden shadow-sm transition-colors">
+            <div className="p-5 border-b border-zinc-200 dark:border-line space-y-4">
               <div className="flex justify-between items-center">
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Propostas Recentes</h3>
                 
                 {/* Status tabs */}
-                <div className="flex bg-zinc-100 dark:bg-[#111111] p-1 rounded-lg text-[10px] font-bold gap-1">
+                <div className="flex bg-zinc-100 dark:bg-[#111111] p-1 rounded-lg text-xs font-bold gap-1">
                   <button
                     onClick={() => setStatusFilter('all')}
                     className={`px-2.5 py-1 rounded transition-colors ${statusFilter === 'all' ? 'bg-accent text-on-accent' : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'}`}
@@ -865,7 +865,7 @@ export default function Dashboard({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filtrar por nome, escopo ou número..."
-                  className="w-full pl-9 pr-4 py-2 bg-zinc-50 dark:bg-[#111111] border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-accent"
+                  className="w-full pl-9 pr-4 py-2 bg-zinc-50 dark:bg-[#111111] border border-zinc-200 dark:border-line rounded-lg text-xs text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-accent"
                 />
               </div>
             </div>
@@ -880,12 +880,12 @@ export default function Dashboard({
                 {filteredQuotes.map(quote => (
                   <div key={quote.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-zinc-50 dark:hover:bg-[#2B2B2B]/60 transition-all group">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-zinc-100 dark:bg-[#111111] rounded-xl flex items-center justify-center text-zinc-500 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-800 shrink-0">
+                      <div className="w-10 h-10 bg-zinc-100 dark:bg-[#111111] rounded-xl flex items-center justify-center text-zinc-500 dark:text-zinc-400 border border-zinc-200 dark:border-line shrink-0">
                         <Receipt className="w-4.5 h-4.5 text-accent" />
                       </div>
                       <div className="min-w-0 space-y-1">
                         <p className="font-extrabold text-sm text-zinc-900 dark:text-white truncate">{quote.clientName}</p>
-                        <div className="flex flex-wrap items-center gap-2 text-[10px] text-zinc-500">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
                           <span className="font-mono bg-zinc-100 dark:bg-[#111111] text-zinc-600 dark:text-zinc-400 px-1.5 py-0.5 rounded font-bold">#{quote.quoteNumber}</span>
                           {quote.clientVehicleOrService && (
                             <span className="bg-accent/10 text-accent px-1.5 py-0.5 rounded font-bold">{quote.clientVehicleOrService}</span>
@@ -896,17 +896,19 @@ export default function Dashboard({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between sm:justify-end gap-4 border-t border-zinc-200 dark:border-zinc-800 sm:border-0 pt-3 sm:pt-0 shrink-0">
+                    <div className="flex items-center justify-between sm:justify-end gap-4 border-t border-zinc-200 dark:border-line sm:border-0 pt-3 sm:pt-0 shrink-0">
                       <div className="text-left sm:text-right">
                         <p className="text-base font-bold font-mono text-zinc-900 dark:text-white">{formatBRL(quote.total)}</p>
                         <div className="mt-1">{getStatusBadge(quote.status)}</div>
                       </div>
 
                       <button
+                        type="button"
                         onClick={() => onSelectQuote(quote.id)}
-                        className="p-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-[#111111] dark:hover:bg-[#2B2B2B] border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white rounded-xl transition-all"
+                        aria-label={`Abrir orçamento de ${quote.clientName}`}
+                        className="p-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-surface dark:hover:bg-surface-2 border border-zinc-200 dark:border-line text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white rounded-xl transition-all"
                       >
-                        <ChevronRight className="w-4 h-4" />
+                        <ChevronRight className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -921,8 +923,8 @@ export default function Dashboard({
         <div className="lg:col-span-4 space-y-6">
 
           {/* Pending Alerts cobra */}
-          <div className="bg-white dark:bg-[#2B2B2B]/40 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
-            <h3 className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-4 flex items-center gap-1.5">
+          <div className="bg-white dark:bg-[#2B2B2B]/40 border border-zinc-200 dark:border-line rounded-2xl p-5 shadow-sm">
+            <h3 className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-4 flex items-center gap-1.5">
               <Bell className="w-4 h-4 text-accent" />
               Notificar / Cobrar Pendentes ({followUps.length})
             </h3>
@@ -935,16 +937,16 @@ export default function Dashboard({
             ) : (
               <div className="space-y-2.5">
                 {followUps.slice(0, 3).map(q => (
-                  <div key={q.id} className="p-3 bg-zinc-50 dark:bg-[#111111]/40 border border-zinc-200 dark:border-zinc-800 rounded-xl flex flex-col gap-2.5 text-xs text-zinc-700 dark:text-zinc-300">
+                  <div key={q.id} className="p-3 bg-zinc-50 dark:bg-[#111111]/40 border border-zinc-200 dark:border-line rounded-xl flex flex-col gap-2.5 text-xs text-zinc-700 dark:text-zinc-300">
                     <div>
                       <p className="font-extrabold text-zinc-900 dark:text-white truncate">{q.clientName}</p>
-                      <p className="text-[10px] text-zinc-500 mt-0.5">#{q.quoteNumber} • {formatBRL(q.total)}</p>
+                      <p className="text-xs text-zinc-500 mt-0.5">#{q.quoteNumber} • {formatBRL(q.total)}</p>
                     </div>
                     <a
                       href={getWhatsAppReminderLink(q)}
                       target="_blank"
                       referrerPolicy="no-referrer"
-                      className="py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[10px] uppercase tracking-wider rounded-lg text-center transition-all flex items-center justify-center gap-1 shrink-0"
+                      className="py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase tracking-wider rounded-lg text-center transition-all flex items-center justify-center gap-1 shrink-0"
                     >
                       <Send className="w-3 h-3" />
                       Cobrar no WhatsApp
@@ -956,8 +958,8 @@ export default function Dashboard({
           </div>
 
           {/* Premium Advice */}
-          <div className="bg-white dark:bg-[#2B2B2B]/20 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300">
-            <p className="text-[10px] font-bold text-accent uppercase tracking-widest mb-2 flex items-center gap-1">
+          <div className="bg-white dark:bg-[#2B2B2B]/20 p-5 rounded-2xl border border-zinc-200 dark:border-line text-zinc-700 dark:text-zinc-300">
+            <p className="text-xs font-bold text-accent uppercase tracking-widest mb-2 flex items-center gap-1">
               <Zap className="w-3 h-3" />
               Upgrade Comercial
             </p>
@@ -970,7 +972,7 @@ export default function Dashboard({
 
         {/* Support */}
         <div className="text-center pt-6 pb-4">
-          <p className="text-[10px] text-zinc-600">
+          <p className="text-xs text-zinc-600">
             Precisa de ajuda? <a href="mailto:ola@orkto.co" className="text-zinc-400 hover:text-accent transition-colors">ola@orkto.co</a>
           </p>
         </div>

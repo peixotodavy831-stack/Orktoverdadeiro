@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 
 const ease = [0.22, 1, 0.36, 1] as const;
@@ -7,6 +7,8 @@ export type FloatingMenuItem = {
   label: string;
   onClick: () => void;
   active?: boolean;
+  /** quiet = ação secundária/rara (ex.: Sair), sem destaque. */
+  tone?: 'default' | 'quiet';
 };
 
 type FloatingMenuProps = {
@@ -21,6 +23,13 @@ export default function LiquidMorphFloatingMenu({
   items,
 }: FloatingMenuProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [viewportH, setViewportH] = useState(() => (typeof window === 'undefined' ? 800 : window.innerHeight));
+
+  useEffect(() => {
+    const onResize = () => setViewportH(window.innerHeight);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -34,6 +43,8 @@ export default function LiquidMorphFloatingMenu({
   return (
     <motion.div
       ref={containerRef}
+      id="menu-completo"
+      inert={!isOpen}
       aria-hidden={!isOpen}
       className={`fixed inset-x-0 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.3rem)] z-[120] flex justify-center px-4 lg:hidden ${isOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}
       initial={false}
@@ -44,7 +55,7 @@ export default function LiquidMorphFloatingMenu({
         className="relative flex w-full max-w-[340px] flex-col overflow-hidden border border-accent/60 shadow-[0_24px_70px_rgba(0,0,0,0.4)]"
         initial={false}
         animate={{
-          height: isOpen ? Math.min(390, 72 + items.length * 39) : 48,
+          height: isOpen ? Math.min(Math.round(viewportH * 0.78), 72 + items.length * 46) : 48,
           borderRadius: isOpen ? 30 : 999,
         }}
         transition={{ duration: 0.3, ease }}
@@ -73,10 +84,13 @@ export default function LiquidMorphFloatingMenu({
               initial={false}
               animate={{ opacity: isOpen ? 1 : 0, y: isOpen ? 0 : 8 }}
               transition={{ duration: 0.18, delay: isOpen ? index * 0.012 : 0, ease }}
-              className={`rounded-xl px-4 py-2 text-left text-sm font-extrabold uppercase tracking-tight transition-colors ${
+              aria-current={item.active ? 'page' : undefined}
+              className={`min-h-11 rounded-control px-4 py-2.5 text-left text-sm font-semibold transition-colors ${
                 item.active
                   ? 'bg-accent text-on-accent'
-                  : 'text-zinc-100 hover:bg-white/10 active:bg-white/15'
+                  : item.tone === 'quiet'
+                    ? 'mt-1 border-t border-white/10 text-zinc-400 hover:bg-white/10 active:bg-white/15'
+                    : 'text-zinc-100 hover:bg-white/10 active:bg-white/15'
               }`}
             >
               {item.label}

@@ -156,7 +156,7 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
               <item.icon size={16} />
               <span>{item.label}</span>
               {item.badge > 0 && (
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                <span className={`text-xs px-1.5 py-0.5 rounded-full ${
                   activeView === item.id ? 'bg-accent text-on-accent' : 'bg-zinc-700 text-zinc-400'
                 }`}>
                   {item.badge}
@@ -183,7 +183,7 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
                   `}
                 >
                   <span>{FILTER_LABELS[id]}</span>
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                  <span className={`text-xs px-1.5 py-0.5 rounded-full ${
                     effectiveFilter === id ? 'bg-accent/20 text-accent' : 'bg-zinc-800 text-zinc-500'
                   }`}>
                     {counts[id]}
@@ -195,7 +195,7 @@ export default function InboxPage({ inbox, selectedConversationId, onSelectConve
         )}
 
         <div className="p-3 border-t border-zinc-800 mt-auto">
-          <p className="text-[11px] leading-snug text-zinc-500">
+          <p className="text-xs leading-snug text-zinc-500">
             Aprovar ou responder registra a mensagem na conversa. A entrega ao canal do contato (WhatsApp) depende da integração do canal, que ainda não confirma o envio.
           </p>
         </div>

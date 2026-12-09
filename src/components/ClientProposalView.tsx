@@ -192,7 +192,7 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
           )}
           <div>
             <p className="text-sm font-bold text-white">{brand.company_name || 'Profissional'}</p>
-            {brand.address && <p className="text-[10px] text-zinc-500">{brand.address}</p>}
+            {brand.address && <p className="text-xs text-zinc-500">{brand.address}</p>}
           </div>
         </div>
       </div>
@@ -213,7 +213,7 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
           <div className="p-6 space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest">Proposta</p>
+                <p className="text-xs text-zinc-500 font-bold uppercase tracking-widest">Proposta</p>
                 <p className="text-lg font-mono font-bold text-white">#{quote.quote_number}</p>
               </div>
               {approved && <span className="px-3 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 rounded-md text-xs font-bold flex items-center gap-1"><CheckCircle className="w-3.5 h-3.5" /> Aprovada</span>}
@@ -223,13 +223,13 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
 
             {quote.client_vehicle_or_service && (
               <div className="bg-zinc-950 rounded-2xl p-4 border border-zinc-800">
-                <p className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest mb-1">Servico / Escopo</p>
+                <p className="text-xs text-zinc-500 font-bold uppercase tracking-widest mb-1">Servico / Escopo</p>
                 <p className="text-sm font-bold text-white">{quote.client_vehicle_or_service}</p>
               </div>
             )}
 
             <div>
-              <p className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest mb-3">Detalhamento</p>
+              <p className="text-xs text-zinc-500 font-bold uppercase tracking-widest mb-3">Detalhamento</p>
               <div className="divide-y divide-zinc-800">
                 {quote.items.map((item, idx) => {
                   const itemTotal = item.quantity * item.unitPrice * (1 - item.discount / 100);
@@ -238,7 +238,7 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-bold text-white truncate">{item.name}</p>
                         {item.description && <p className="text-xs text-zinc-500 mt-0.5 line-clamp-2">{item.description}</p>}
-                        <p className="text-[11px] text-zinc-500 mt-0.5">
+                        <p className="text-xs text-zinc-500 mt-0.5">
                           {item.quantity}un x {formatBRL(item.unitPrice)}
                           {item.discount > 0 && <span className="text-emerald-500 ml-1 font-bold">-{item.discount}%</span>}
                         </p>
@@ -252,7 +252,7 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
 
             {quote.notes && (
               <div className="bg-accent/5 border border-accent/10 rounded-2xl p-4">
-                <p className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest mb-1">Observacoes</p>
+                <p className="text-xs text-zinc-500 font-bold uppercase tracking-widest mb-1">Observacoes</p>
                 <p className="text-xs text-zinc-400 leading-relaxed whitespace-pre-line">{quote.notes}</p>
               </div>
             )}
@@ -269,7 +269,7 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
 
             {quote.payment_instructions && (
               <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4">
-                <p className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5">
+                <p className="text-xs text-zinc-500 font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5">
                   <DollarSign className="w-3.5 h-3.5 text-accent" /> Pagamento
                 </p>
                 <p className="text-xs text-zinc-400 whitespace-pre-line">{quote.payment_instructions}</p>
@@ -327,7 +327,7 @@ export default function ClientProposalView({ slug }: ClientProposalViewProps) {
 
         <div className="flex items-center justify-center gap-2 pt-4 pb-8">
           <Shield className="w-3.5 h-3.5 text-zinc-600" />
-          <p className="text-[10px] text-zinc-600">Proposta segura e verificada via ORKTO</p>
+          <p className="text-xs text-zinc-600">Proposta segura e verificada via ORKTO</p>
         </div>
       </div>
     </div>

@@ -28,7 +28,7 @@ export function MoodRing({ mood = 'neutral', confidence = 0, size = 'md' }: Mood
   return (
     <div className={`flex items-center gap-1.5 ${c.bg} ${c.border} border rounded-full px-2 py-0.5`}>
       <span className={`w-2 h-2 rounded-full ${c.dot} ${confidence < 50 ? 'opacity-50' : ''}`} />
-      <span className={`text-[10px] font-bold uppercase ${c.text}`}>
+      <span className={`text-xs font-bold uppercase ${c.text}`}>
         {mood === 'green' ? 'Ativo' : mood === 'yellow' ? 'Atenção' : mood === 'red' ? 'Urgente' : mood === 'blue' ? 'Fidelidade' : 'Neutro'}
       </span>
     </div>
@@ -55,7 +55,7 @@ export function PriorityBadge({ score = 0, reason = null, size = 'sm' }: Priorit
       : 'bg-zinc-500/10 text-zinc-500 border-zinc-500/20';
 
   return (
-    <span className={`px-2 py-0.5 text-[10px] font-mono font-bold rounded-full border ${cls}`}>
+    <span className={`px-2 py-0.5 text-xs font-mono font-bold rounded-full border ${cls}`}>
       {label}
     </span>
   );
@@ -125,7 +125,7 @@ export function ConversationItem({
           <div className="flex items-center justify-between">
             <span className="text-sm font-bold text-white truncate">{title}</span>
             {lastMessageAt && (
-              <span className="text-[10px] text-zinc-500 whitespace-nowrap ml-2">
+              <span className="text-xs text-zinc-500 whitespace-nowrap ml-2">
                 {formatRelativeTime(lastMessageAt)}
               </span>
             )}
@@ -138,10 +138,10 @@ export function ConversationItem({
               mood === 'green' ? 'bg-emerald-400' : mood === 'yellow' ? 'bg-accent' : mood === 'red' ? 'bg-rose-400' : mood === 'blue' ? 'bg-sky-400' : 'bg-zinc-500'
             }`} />
             {priorityScore != null && (
-              <span className="text-[9px] text-zinc-500 font-mono">P:{priorityScore}</span>
+              <span className="text-xs text-zinc-500 font-mono">P:{priorityScore}</span>
             )}
             {unread && (
-              <span className="text-[9px] text-accent font-bold">
+              <span className="text-xs text-accent font-bold">
                 {unreadCount > 1 ? `${unreadCount} novas` : 'Nova'}
               </span>
             )}
@@ -171,7 +171,7 @@ export function ApprovalCard({ task, conversationLabel, busyAction = null, onApp
         <h4 className="text-sm font-bold text-white truncate">
           {taskTypeLabel(task.taskType)}
         </h4>
-        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-zinc-500/10 text-zinc-300 whitespace-nowrap" title="Bot que propôs a ação">
+        <span className="text-xs font-mono px-1.5 py-0.5 rounded-full bg-zinc-500/10 text-zinc-300 whitespace-nowrap" title="Bot que propôs a ação">
           {task.botName || 'bot'}
         </span>
       </div>
@@ -185,7 +185,7 @@ export function ApprovalCard({ task, conversationLabel, busyAction = null, onApp
         )
       )}
       <div className="bg-zinc-900/50 rounded-lg p-3 border-l-2 border-accent/50">
-        <p className="text-[10px] uppercase tracking-wide text-zinc-500 mb-1">Mensagem proposta</p>
+        <p className="text-xs uppercase tracking-wide text-zinc-500 mb-1">Mensagem proposta</p>
         <p className="text-sm text-zinc-200 whitespace-pre-wrap break-words">
           {task.proposedContent || <span className="italic text-zinc-500">(sem conteúdo)</span>}
         </p>

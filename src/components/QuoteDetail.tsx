@@ -176,13 +176,13 @@ export default function QuoteDetail({
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6">
-      <section className="mb-5 rounded-xl border border-accent/30 bg-accent/10 p-4 text-zinc-900 dark:bg-zinc-900 dark:text-white">
+      <section className="mb-5 rounded-xl border border-accent/30 bg-accent/10 p-4 text-zinc-900 dark:bg-surface-2 dark:text-white">
         <p>{expiresAt ? `Exclusão programada: ${new Date(expiresAt).toLocaleString('pt-BR')}. Baixe seu orçamento antes dessa data.` : 'Ao gerar o link de envio, começa o prazo de 14 dias. Depois o orçamento e seus dados serão excluídos.'}</p>
         {expiresAt && new Date(expiresAt).getTime() - Date.now() < 3 * 86400000 && <p role="alert" className="font-bold">Atenção: faltam menos de 3 dias para a exclusão.</p>}
         <button onClick={extendDeadline} disabled={!canExtend || !expiresAt || extending || new Date(expiresAt).getTime() <= Date.now()} className="mt-3 rounded-lg bg-accent px-4 py-2 text-on-accent disabled:opacity-50">{extending ? 'Prorrogando...' : canExtend ? 'Prorrogar por 14 dias' : 'Prorrogação: Pro ou Business'}</button>
       </section>
       {/* Back button & quick bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-4 border-b border-zinc-200 dark:border-zinc-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-4 border-b border-zinc-200 dark:border-line">
         <button
           onClick={onBack}
           className="flex items-center gap-2 text-sm font-bold text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-white px-3 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-xl transition-all w-fit"
@@ -252,7 +252,7 @@ export default function QuoteDetail({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
         {/* Core Invoice Card Detail View (2 cols) */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-xl relative overflow-hidden">
+          <div className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-3xl p-6 shadow-xl relative overflow-hidden">
             <div className="absolute top-0 left-0 right-0 h-2" style={{ backgroundColor: userProfile?.quoteColor || '#f97316' }} />
             
             {/* Header branding */}
@@ -273,7 +273,7 @@ export default function QuoteDetail({
               </div>
               <div className="text-left sm:text-right">
                 <div className="flex sm:justify-end items-center gap-2 mb-2">
-                  <span className="text-[10px] font-mono text-zinc-400 font-bold uppercase">Orçamento</span>
+                  <span className="text-xs font-mono text-zinc-400 font-bold uppercase">Orçamento</span>
                   {getStatusBadge(quote.status)}
                 </div>
                 <p className="text-lg font-bold font-mono text-zinc-700 dark:text-zinc-300">#{quote.quoteNumber}</p>
@@ -282,9 +282,9 @@ export default function QuoteDetail({
             </div>
 
             {/* Client data box */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-4 bg-zinc-50 dark:bg-zinc-950 rounded-2xl border border-zinc-100 dark:border-zinc-850 mb-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-4 bg-zinc-50 dark:bg-bg rounded-2xl border border-zinc-100 dark:border-zinc-850 mb-8">
               <div>
-                <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">Cliente</span>
+                <span className="text-xs text-zinc-400 font-bold uppercase tracking-wider">Cliente</span>
                 <p className="font-extrabold text-base text-zinc-900 dark:text-white mt-1">{quote.clientName}</p>
                 <div className="flex items-center gap-1.5 text-zinc-550 dark:text-zinc-400 text-sm mt-1.5 font-medium">
                   <Phone className="w-4 h-4 text-accent" />
@@ -293,7 +293,7 @@ export default function QuoteDetail({
               </div>
 
               <div>
-                <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">Projeto / Escopo</span>
+                <span className="text-xs text-zinc-400 font-bold uppercase tracking-wider">Projeto / Escopo</span>
                 <p className="font-bold text-zinc-800 dark:text-zinc-200 mt-1">{quote.clientVehicleOrService || 'Não especificado'}</p>
                 <div className="flex items-center gap-1.5 text-zinc-500 text-xs mt-1.5">
                   <Calendar className="w-4 h-4 text-zinc-400" />
@@ -304,7 +304,7 @@ export default function QuoteDetail({
 
             {/* Quote details and itemizations */}
             <div className="space-y-4 mb-8">
-              <h3 className="text-xs font-bold uppercase text-zinc-400 border-b pb-2 dark:border-zinc-800 tracking-widest">Detalhamento dos Itens & Escopos</h3>
+              <h3 className="text-xs font-bold uppercase text-zinc-400 border-b pb-2 dark:border-line tracking-widest">Detalhamento dos Itens & Escopos</h3>
               <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
                 {quote.items.map((item, index) => {
                   const itemSub = item.quantity * item.unitPrice;
@@ -316,11 +316,11 @@ export default function QuoteDetail({
                       <div>
                         <p className="font-bold text-sm text-zinc-900 dark:text-zinc-100">{item.name}</p>
                         {item.description && <p className="text-xs text-zinc-400 mt-0.5">{item.description}</p>}
-                        <span className="text-[11px] text-zinc-400 font-medium">
+                        <span className="text-xs text-zinc-400 font-medium">
                           {item.quantity}un x {formatBRL(item.unitPrice)}
                         </span>
                         {item.discount > 0 && (
-                          <span className="text-[10px] font-bold text-emerald-500 ml-2 bg-emerald-500/10 px-1 py-0.5 rounded">
+                          <span className="text-xs font-bold text-emerald-500 ml-2 bg-emerald-500/10 px-1 py-0.5 rounded">
                             -{item.discount}%
                           </span>
                         )}
@@ -344,7 +344,7 @@ export default function QuoteDetail({
 
             {/* Bill Pix instructions */}
             {quote.paymentInstructions && (
-              <div className="p-4 bg-zinc-50 dark:bg-zinc-950 rounded-2xl text-xs text-zinc-500 dark:text-zinc-400 border border-zinc-150 dark:border-zinc-850 mb-8 leading-relaxed">
+              <div className="p-4 bg-zinc-50 dark:bg-bg rounded-2xl text-xs text-zinc-500 dark:text-zinc-400 border border-zinc-150 dark:border-zinc-850 mb-8 leading-relaxed">
                 <p className="font-bold text-zinc-700 dark:text-zinc-300 mb-1 flex items-center gap-1.5">
                   <DollarSign className="w-4 h-4 text-accent" />
                   Termos e Pagamento:
@@ -354,7 +354,7 @@ export default function QuoteDetail({
             )}
 
             {/* Subtotal list sum */}
-            <div className="border-t border-zinc-200 dark:border-zinc-800 pt-4 space-y-2 text-sm">
+            <div className="border-t border-zinc-200 dark:border-line pt-4 space-y-2 text-sm">
               <div className="flex justify-between text-zinc-400 text-xs">
                 <span>Subtotal de Serviços & Itens</span>
                 <span className="font-mono">{formatBRL(quote.subtotal)}</span>
@@ -374,9 +374,9 @@ export default function QuoteDetail({
                 </div>
               )}
 
-              <div className="flex justify-between items-center font-display font-extrabold text-base border-t border-zinc-200 dark:border-zinc-800 pt-3" style={{ color: userProfile?.quoteColor || '#f97316' }}>
+              <div className="flex justify-between items-center font-display font-extrabold text-base border-t border-zinc-200 dark:border-line pt-3" style={{ color: userProfile?.quoteColor || '#f97316' }}>
                 <span>Valor Final Estimado</span>
-                <span className="font-display font-bold font-mono text-lg bg-zinc-50 dark:bg-zinc-950 border rounded-xl py-1 px-4">{formatBRL(quote.total)}</span>
+                <span className="font-display font-bold font-mono text-lg bg-zinc-50 dark:bg-bg border rounded-xl py-1 px-4">{formatBRL(quote.total)}</span>
               </div>
             </div>
           </div>
@@ -427,7 +427,7 @@ export default function QuoteDetail({
                 <a
                   href={proposalLink}
                   target="_blank"
-                  className="py-2.5 bg-zinc-800 hover:bg-zinc-700 rounded-xl font-bold flex items-center justify-center gap-1 transition-colors text-center text-[10px] sm:text-xs"
+                  className="py-2.5 bg-zinc-800 hover:bg-zinc-700 rounded-xl font-bold flex items-center justify-center gap-1 transition-colors text-center text-xs sm:text-xs"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   <span>Abrir Proposta</span>
@@ -435,7 +435,7 @@ export default function QuoteDetail({
               )}
               <button
                 onClick={printArchive}
-                className="py-2.5 bg-zinc-800 hover:bg-zinc-700 rounded-xl font-bold flex items-center justify-center gap-1 transition-colors text-center text-[10px] sm:text-xs"
+                className="py-2.5 bg-zinc-800 hover:bg-zinc-700 rounded-xl font-bold flex items-center justify-center gap-1 transition-colors text-center text-xs sm:text-xs"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Imprimir / salvar PDF</span>
@@ -445,36 +445,36 @@ export default function QuoteDetail({
           </div>
 
           {/* Customer approval dynamic tracking timeline */}
-          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-6 rounded-3xl shadow-md">
+          <div className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line p-6 rounded-3xl shadow-md">
             <h3 className="text-xs font-bold uppercase text-zinc-400 mb-6 tracking-widest">Timeline de Acompanhamento</h3>
 
-            <div className="relative border-l-2 border-zinc-200 dark:border-zinc-800 pl-4 py-1 space-y-6">
+            <div className="relative border-l-2 border-zinc-200 dark:border-line pl-4 py-1 space-y-6">
               {/* Step 1: Created */}
               <div className="relative">
-                <span className="w-4 h-4 bg-accent rounded-full border-4 border-white dark:border-zinc-900 absolute -left-[23px] top-1" />
+                <span className="w-4 h-4 bg-accent rounded-full border-4 border-white dark:border-line absolute -left-[23px] top-1" />
                 <p className="text-xs font-bold text-zinc-900 dark:text-white">Orçamento Criado</p>
-                <p className="text-[10px] text-zinc-400 font-mono">{formatDate(quote.createdAt)}</p>
+                <p className="text-xs text-zinc-400 font-mono">{formatDate(quote.createdAt)}</p>
               </div>
 
               {/* Step 2: Sent */}
               <div className="relative">
-                <span className="w-4 h-4 bg-accent rounded-full border-4 border-white dark:border-zinc-900 absolute -left-[23px] top-1" />
+                <span className="w-4 h-4 bg-accent rounded-full border-4 border-white dark:border-line absolute -left-[23px] top-1" />
                 <p className="text-xs font-bold text-zinc-900 dark:text-white">Enviado por Link</p>
-                <p className="text-[10px] text-zinc-400 font-mono mt-0.5">{quote.sentAt ? formatDate(quote.sentAt) : 'Enviado hoje'}</p>
+                <p className="text-xs text-zinc-400 font-mono mt-0.5">{quote.sentAt ? formatDate(quote.sentAt) : 'Enviado hoje'}</p>
               </div>
 
               {/* Step 3: Viewed */}
               <div className="relative">
-                <span className="w-4 h-4 bg-emerald-500 rounded-full border-4 border-white dark:border-zinc-900 absolute -left-[23px] top-1" />
+                <span className="w-4 h-4 bg-emerald-500 rounded-full border-4 border-white dark:border-line absolute -left-[23px] top-1" />
                 <p className="text-xs font-bold text-zinc-900 dark:text-white">Visualizado pelo Cliente</p>
-                <p className="text-[10px] text-zinc-400 font-mono mt-0.5">Visualizado na web</p>
+                <p className="text-xs text-zinc-400 font-mono mt-0.5">Visualizado na web</p>
               </div>
 
               {/* Step 4: Approved / Rejected */}
               <div className="relative">
-                <span className={`w-4 h-4 rounded-full border-4 border-white dark:border-zinc-900 absolute -left-[23px] top-1 ${quote.status === 'approved' ? 'bg-emerald-500' : quote.status === 'rejected' ? 'bg-red-500' : 'bg-zinc-300 dark:bg-zinc-700'}`} />
+                <span className={`w-4 h-4 rounded-full border-4 border-white dark:border-line absolute -left-[23px] top-1 ${quote.status === 'approved' ? 'bg-emerald-500' : quote.status === 'rejected' ? 'bg-red-500' : 'bg-zinc-300 dark:bg-zinc-700'}`} />
                 <p className="text-xs font-bold text-zinc-900 dark:text-white">Retorno do Cliente</p>
-                <p className="text-[10px] text-zinc-400 font-mono mt-0.5">
+                <p className="text-xs text-zinc-400 font-mono mt-0.5">
                   {quote.status === 'approved' 
                     ? `Aprovado em ${formatDate(quote.approvedAt || quote.updatedAt)}` 
                     : quote.status === 'rejected' 

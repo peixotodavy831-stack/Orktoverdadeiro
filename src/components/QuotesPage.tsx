@@ -1,3 +1,4 @@
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -54,6 +55,7 @@ export default function QuotesPage({
 
   // E-mail states (Resend)
   const [activeEmailQuote, setActiveEmailQuote] = useState<Quote | null>(null);
+  useEscapeKey(!!activeEmailQuote, () => setActiveEmailQuote(null));
   const [clientEmailInput, setClientEmailInput] = useState('');
   const [emailSubject, setEmailSubject] = useState('');
   const [emailMessageText, setEmailMessageText] = useState('');
@@ -84,28 +86,28 @@ export default function QuotesPage({
     switch (status) {
       case 'approved':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 uppercase tracking-wider">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 uppercase tracking-wider">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
             Aprovado
           </span>
         );
       case 'rejected':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-red-500/10 border border-red-500/20 text-red-400 uppercase tracking-wider">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-red-500/10 border border-red-500/20 text-red-400 uppercase tracking-wider">
             <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
             Recusado
           </span>
         );
       case 'expired':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-zinc-800 border border-zinc-700 text-zinc-400 uppercase tracking-wider">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-zinc-800 border border-zinc-700 text-zinc-400 uppercase tracking-wider">
             Expirado
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-accent/10 border border-accent/20 text-accent uppercase tracking-wider">
-            <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-accent/10 border border-accent/20 text-accent uppercase tracking-wider">
+            <span className="w-1.5 h-1.5 rounded-full bg-accent" />
             Pendente
           </span>
         );
@@ -284,7 +286,7 @@ export default function QuotesPage({
   };
 
   return (
-    <div className="space-y-8 select-none">
+    <div className="space-y-8 px-4 py-4 sm:px-6 lg:px-8">
       <p className="rounded-xl border border-accent/30 p-4 text-sm text-accent-ink dark:text-accent">Os orçamentos são excluídos 14 dias após o primeiro envio. Abra cada orçamento para baixar os dados ou prorrogar no Pro e Business.</p>
       {quotes.some(q => q.retentionExpiresAt && new Date(q.retentionExpiresAt).getTime() - Date.now() < 3 * 86400000) && <p role="alert" className="font-bold text-accent-ink">Há orçamentos com exclusão prevista nos próximos 3 dias. Baixe os arquivos para guardá-los.</p>}
       {/* Header section with top stats and new button */}
@@ -327,14 +329,14 @@ export default function QuotesPage({
       {/* Strategic Statistics cards in minimalist dark glass style */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Total & values */}
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-colors duration-300">
-          <div className="flex items-center justify-between text-[10px] font-extrabold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest">
+        <div className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-colors duration-300">
+          <div className="flex items-center justify-between text-xs font-extrabold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest">
             <span>Todos Enviados</span>
-            <span className="p-1 bg-zinc-100 dark:bg-zinc-950 text-zinc-500 dark:text-zinc-400 rounded-lg"><FileText className="w-3.5 h-3.5" /></span>
+            <span className="p-1 bg-zinc-100 dark:bg-bg text-zinc-500 dark:text-zinc-400 rounded-lg"><FileText className="w-3.5 h-3.5" /></span>
           </div>
           <div className="mt-3.5">
             <span className="text-2xl font-black text-zinc-900 dark:text-white font-mono">{totalCount}</span>
-            <div className="text-[10px] text-zinc-550 dark:text-zinc-400 mt-1 flex items-center gap-1">
+            <div className="text-xs text-zinc-550 dark:text-zinc-400 mt-1 flex items-center gap-1">
               <span>Faturamento Potencial de</span>
               <strong className="text-accent dark:text-accent font-bold">{formatBRL(totalValue)}</strong>
             </div>
@@ -342,14 +344,14 @@ export default function QuotesPage({
         </div>
 
         {/* Card 2: Approved revenue */}
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-colors duration-300">
-          <div className="flex items-center justify-between text-[10px] font-extrabold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest">
+        <div className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-colors duration-300">
+          <div className="flex items-center justify-between text-xs font-extrabold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest">
             <span>Volume Aprovado</span>
             <span className="p-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-lg"><CheckCircle className="w-3.5 h-3.5" /></span>
           </div>
           <div className="mt-3.5">
             <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400 font-mono">{formatBRL(approvedValue)}</span>
-            <div className="text-[10px] text-zinc-550 dark:text-zinc-400 mt-1 flex items-center gap-1">
+            <div className="text-xs text-zinc-550 dark:text-zinc-400 mt-1 flex items-center gap-1">
               <span>Do total de</span>
               <strong className="text-zinc-700 dark:text-zinc-300 font-mono">{approvedCount} de {totalCount}</strong>
             </div>
@@ -357,28 +359,28 @@ export default function QuotesPage({
         </div>
 
         {/* Card 3: Pending & follow ups */}
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-colors duration-300">
-          <div className="flex items-center justify-between text-[10px] font-extrabold text-accent uppercase tracking-widest">
+        <div className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-colors duration-300">
+          <div className="flex items-center justify-between text-xs font-extrabold text-accent uppercase tracking-widest">
             <span>Pendentes</span>
             <span className="p-1 bg-accent/10 text-accent rounded-lg"><Clock className="w-3.5 h-3.5" /></span>
           </div>
           <div className="mt-3.5">
             <span className="text-2xl font-black text-zinc-900 dark:text-white font-mono">{pendingCount}</span>
-            <div className="text-[10px] text-zinc-550 dark:text-zinc-400 mt-1 flex items-center gap-1">
+            <div className="text-xs text-zinc-550 dark:text-zinc-400 mt-1 flex items-center gap-1">
               <span>Pendente de retorno comercial</span>
             </div>
           </div>
         </div>
 
         {/* Card 4: Average ticket / conversion */}
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-colors duration-300">
-          <div className="flex items-center justify-between text-[10px] font-extrabold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest">
+        <div className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-colors duration-300">
+          <div className="flex items-center justify-between text-xs font-extrabold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest">
             <span>Ticket & Conversão</span>
             <span className="p-1 bg-purple-500/10 text-purple-600 dark:text-purple-400 rounded-lg"><TrendingUp className="w-3.5 h-3.5" /></span>
           </div>
           <div className="mt-3.5">
             <span className="text-2xl font-black text-zinc-900 dark:text-white font-mono">{conversionRate}%</span>
-            <div className="text-[10px] text-zinc-550 dark:text-zinc-400 mt-1">
+            <div className="text-xs text-zinc-550 dark:text-zinc-400 mt-1">
               <span>Ticket Médio: </span>
               <strong className="text-zinc-700 dark:text-zinc-200 font-mono">{formatBRL(ticketMedio)}</strong>
             </div>
@@ -387,7 +389,7 @@ export default function QuotesPage({
       </div>
 
       {/* Structured visual search, sorting and list area */}
-      <div className="bg-white dark:bg-[#111111] border border-zinc-200 dark:border-zinc-800 p-6 rounded-3xl space-y-6 transition-colors shadow-sm dark:shadow-none">
+      <div className="bg-white dark:bg-[#111111] border border-zinc-200 dark:border-line p-6 rounded-3xl space-y-6 transition-colors shadow-sm dark:shadow-none">
         
         {/* Controls: Search input & Status Filtering pills */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -398,11 +400,11 @@ export default function QuotesPage({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar orçamento por cliente, escopo ou número..."
-              className="w-full pl-10 pr-4 py-3 bg-zinc-50 dark:bg-[#1A1A1A] border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs text-zinc-900 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent transition-colors"
+              className="w-full pl-10 pr-4 py-3 bg-zinc-50 dark:bg-[#1A1A1A] border border-zinc-200 dark:border-line rounded-xl text-xs text-zinc-900 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent transition-colors"
             />
           </div>
 
-          <div className="flex flex-wrap items-center bg-zinc-100 dark:bg-[#1A1A1A] border border-zinc-200 dark:border-zinc-800/80 p-1 rounded-xl text-[11px] font-bold gap-1 self-start select-none transition-colors">
+          <div className="flex flex-wrap items-center bg-zinc-100 dark:bg-[#1A1A1A] border border-zinc-200 dark:border-line/80 p-1 rounded-xl text-xs font-bold gap-1 self-start select-none transition-colors">
             <button
               onClick={() => setStatusFilter('all')}
               className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${statusFilter === 'all' ? 'bg-accent text-on-accent shadow' : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50'}`}
@@ -452,7 +454,7 @@ export default function QuotesPage({
                   className="p-4 bg-zinc-950 border border-zinc-900 rounded-2xl hover:border-zinc-800 transition-all cursor-pointer relative"
                 >
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-bold text-accent font-mono px-2 py-0.5 bg-zinc-900 border border-zinc-850/80 rounded">
+                    <span className="text-xs font-bold text-accent font-mono px-2 py-0.5 bg-zinc-900 border border-zinc-850/80 rounded">
                       #{quote.quoteNumber}
                     </span>
                     <div>{getStatusBadge(quote.status)}</div>
@@ -460,7 +462,7 @@ export default function QuotesPage({
                   
                   <div className="space-y-1 mb-3">
                     <h4 className="text-sm font-bold text-white transition-colors">{quote.clientName}</h4>
-                    <p className="text-[10px] text-zinc-400 font-mono">{formatPhone(quote.clientPhone)}</p>
+                    <p className="text-xs text-zinc-400 font-mono">{formatPhone(quote.clientPhone)}</p>
                     <p className="text-xs text-zinc-300 font-medium truncate">
                       {quote.clientVehicleOrService || 'Serviços Personalizados'}
                     </p>
@@ -469,7 +471,7 @@ export default function QuotesPage({
                   <div className="flex items-center justify-between pt-2 border-t border-zinc-900/60">
                     <div>
                       <p className="text-xs font-black font-mono text-zinc-100">{formatBRL(quote.total)}</p>
-                      <p className="text-[9px] text-zinc-500">{quote.items.length} {quote.items.length === 1 ? 'item' : 'itens'}</p>
+                      <p className="text-xs text-zinc-500">{quote.items.length} {quote.items.length === 1 ? 'item' : 'itens'}</p>
                     </div>
 
                     <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
@@ -504,9 +506,12 @@ export default function QuotesPage({
                         <button
                           type="button"
                           onClick={() => setActiveDropdownId(activeDropdownId === quote.id ? null : quote.id)}
+                          aria-label={`Mais ações do orçamento ${quote.quoteNumber}`}
+                          aria-haspopup="menu"
+                          aria-expanded={activeDropdownId === quote.id}
                           className="p-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-white rounded-lg transition-all"
                         >
-                          <MoreVertical className="w-3.5 h-3.5" />
+                          <MoreVertical className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
 
                         <AnimatePresence>
@@ -521,9 +526,13 @@ export default function QuotesPage({
                                 animate={{ opacity: 1, scale: 1, y: 0 }}
                                 exit={{ opacity: 0, scale: 0.95, y: -5 }}
                                 transition={{ duration: 0.15 }}
-                                className="absolute right-0 bottom-full mb-2 w-40 bg-zinc-950 border border-zinc-850 rounded-xl shadow-2xl z-20 py-1.5 text-left text-xs text-zinc-300 font-bold overflow-hidden"
+                                role="menu"
+                                aria-label={`Ações do orçamento ${quote.quoteNumber}`}
+                                onKeyDown={(e) => { if (e.key === 'Escape') setActiveDropdownId(null); }}
+                                className="absolute right-0 bottom-full mb-2 w-44 bg-zinc-950 border border-zinc-850 rounded-xl shadow-2xl z-20 py-1.5 text-left text-sm text-zinc-300 font-semibold overflow-hidden"
                               >
                                 <button
+                                  role="menuitem"
                                   type="button"
                                   onClick={(e) => handleTriggerAction(e, () => onSelectQuote(quote.id))}
                                   className="w-full px-3 py-2 text-zinc-300 hover:bg-zinc-900 hover:text-white flex items-center justify-between"
@@ -534,6 +543,7 @@ export default function QuotesPage({
                                 
                                 {onEditQuote && (
                                   <button
+                                  role="menuitem"
                                     type="button"
                                     onClick={(e) => handleTriggerAction(e, () => onEditQuote(quote))}
                                     className="w-full px-3 py-2 text-zinc-300 hover:bg-zinc-900 hover:text-white flex items-center justify-between"
@@ -544,6 +554,7 @@ export default function QuotesPage({
 
                                 {onDuplicateQuote && (
                                   <button
+                                  role="menuitem"
                                     type="button"
                                     onClick={(e) => handleTriggerAction(e, () => onDuplicateQuote(quote))}
                                     className="w-full px-3 py-2 text-zinc-300 hover:bg-zinc-900 hover:text-accent flex items-center justify-between"
@@ -554,6 +565,7 @@ export default function QuotesPage({
 
                                 {onDeleteQuote && (
                                   <button
+                                  role="menuitem"
                                     type="button"
                                     onClick={(e) => handleTriggerAction(e, () => {
                                       if (window.confirm(`Tem certeza que quer remover permanentemente o orçamento #${quote.quoteNumber}?`)) {
@@ -582,7 +594,7 @@ export default function QuotesPage({
             <div className="hidden md:block overflow-x-auto min-w-full">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-zinc-850 text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+                  <tr className="border-b border-zinc-850 text-xs font-bold text-zinc-500 uppercase tracking-widest">
                     <th className="pb-3.5 font-bold">Nº / Cliente</th>
                     <th className="pb-3.5 font-bold">Serviço/Escopo</th>
                     <th className="pb-3.5 font-bold">Valor Est.</th>
@@ -601,11 +613,11 @@ export default function QuotesPage({
                       <td className="py-4 pr-3">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 bg-zinc-900 rounded-lg border border-zinc-800 flex items-center justify-center text-zinc-400 group-hover:border-accent/40 transition-colors shrink-0">
-                            <span className="text-[10px] font-bold text-accent font-mono">#{quote.quoteNumber}</span>
+                            <span className="text-xs font-bold text-accent font-mono">#{quote.quoteNumber}</span>
                           </div>
                           <div className="min-w-0">
                             <p className="text-xs font-bold text-white group-hover:text-accent transition-colors truncate">{quote.clientName}</p>
-                            <p className="text-[10px] text-zinc-500 font-mono mt-0.5">{formatPhone(quote.clientPhone)}</p>
+                            <p className="text-xs text-zinc-500 font-mono mt-0.5">{formatPhone(quote.clientPhone)}</p>
                           </div>
                         </div>
                       </td>
@@ -615,7 +627,7 @@ export default function QuotesPage({
                         <div className="truncate text-xs font-semibold text-zinc-300">
                           {quote.clientVehicleOrService || 'Serviços Personalizados'}
                         </div>
-                        <div className="text-[10px] text-zinc-500 mt-0.5 truncate">
+                        <div className="text-xs text-zinc-500 mt-0.5 truncate">
                           {quote.items.length} {quote.items.length === 1 ? 'item cadastrado' : 'itens cadastrados'}
                         </div>
                       </td>
@@ -624,7 +636,7 @@ export default function QuotesPage({
                       <td className="py-4 pr-3">
                         <p className="text-xs font-black font-mono text-zinc-100">{formatBRL(quote.total)}</p>
                         {quote.taxes > 0 && (
-                          <p className="text-[9px] text-zinc-500 font-mono mt-0.5">+ {formatBRL(quote.taxes)} taxas</p>
+                          <p className="text-xs text-zinc-500 font-mono mt-0.5">+ {formatBRL(quote.taxes)} taxas</p>
                         )}
                       </td>
 
@@ -691,6 +703,7 @@ export default function QuotesPage({
                                     className="absolute right-0 mt-2 w-40 bg-zinc-950 border border-zinc-850 rounded-xl shadow-2xl z-20 py-1.5 text-left text-xs text-zinc-300 font-bold overflow-hidden"
                                   >
                                     <button
+                                  role="menuitem"
                                       type="button"
                                       onClick={(e) => handleTriggerAction(e, () => onSelectQuote(quote.id))}
                                       className="w-full px-3 py-2 text-zinc-300 hover:bg-zinc-900 hover:text-white flex items-center justify-between"
@@ -701,6 +714,7 @@ export default function QuotesPage({
                                     
                                     {onEditQuote && (
                                       <button
+                                  role="menuitem"
                                         type="button"
                                         onClick={(e) => handleTriggerAction(e, () => onEditQuote(quote))}
                                         className="w-full px-3 py-2 text-zinc-300 hover:bg-zinc-900 hover:text-white flex items-center justify-between"
@@ -711,6 +725,7 @@ export default function QuotesPage({
 
                                     {onDuplicateQuote && (
                                       <button
+                                  role="menuitem"
                                         type="button"
                                         onClick={(e) => handleTriggerAction(e, () => onDuplicateQuote(quote))}
                                         className="w-full px-3 py-2 text-zinc-300 hover:bg-zinc-900 hover:text-accent flex items-center justify-between"
@@ -721,6 +736,7 @@ export default function QuotesPage({
 
                                     {onDeleteQuote && (
                                       <button
+                                  role="menuitem"
                                         type="button"
                                         onClick={(e) => handleTriggerAction(e, () => {
                                           if (window.confirm(`Tem certeza que quer remover permanentemente o orçamento #${quote.quoteNumber} para ${quote.clientName}?`)) {
@@ -757,17 +773,20 @@ export default function QuotesPage({
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Enviar orçamento por e-mail"
+              className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col"
             >
               {/* Header */}
-              <div className="px-6 py-4 border-b border-zinc-100 dark:border-zinc-800 flex justify-between items-center bg-zinc-50 dark:bg-zinc-950/30">
+              <div className="px-6 py-4 border-b border-zinc-100 dark:border-line flex justify-between items-center bg-zinc-50 dark:bg-bg/30">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-full bg-red-500/10 flex items-center justify-center text-red-500">
                     <Mail className="w-4 h-4" />
                   </div>
                   <div>
                     <h3 className="font-bold text-sm text-zinc-900 dark:text-white leading-none">Enviar proposta por e-mail</h3>
-                    <p className="text-[10px] text-zinc-500 mt-1">Orçamento #{activeEmailQuote.quoteNumber}</p>
+                    <p className="text-xs text-zinc-500 mt-1">Orçamento #{activeEmailQuote.quoteNumber}</p>
                   </div>
                 </div>
                 <button
@@ -781,46 +800,46 @@ export default function QuotesPage({
               {/* Composer Body */}
               <div className="p-6 space-y-4 overflow-y-auto max-h-[70vh]">
                 <div>
-                  <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Destinatário (E-mail do Cliente)</label>
+                  <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Destinatário (E-mail do Cliente)</label>
                   <input
                     type="email"
                     value={clientEmailInput}
                     onChange={(e) => setClientEmailInput(e.target.value)}
                     placeholder="Ex: cliente@empresa.com"
-                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent text-zinc-900 dark:text-zinc-100"
+                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent text-zinc-900 dark:text-zinc-100"
                   />
-                  <p className="text-[10px] text-zinc-400 mt-1">Certifique-se de digitar o e-mail correto para recebimento.</p>
+                  <p className="text-xs text-zinc-400 mt-1">Certifique-se de digitar o e-mail correto para recebimento.</p>
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1.5 font-bold">Assunto do E-mail</label>
+                  <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5 font-bold">Assunto do E-mail</label>
                   <input
                     type="text"
                     value={emailSubject}
                     onChange={(e) => setEmailSubject(e.target.value)}
                     placeholder="Assunto da proposta..."
-                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent text-zinc-900 dark:text-zinc-100 font-bold"
+                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent text-zinc-900 dark:text-zinc-100 font-bold"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Mensagem do E-mail</label>
+                  <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Mensagem do E-mail</label>
                   <textarea
                     rows={6}
                     value={emailMessageText}
                     onChange={(e) => setEmailMessageText(e.target.value)}
                     placeholder="Escreva a mensagem personalizada..."
-                    className="w-full p-4 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent text-zinc-900 dark:text-zinc-100 leading-relaxed font-sans"
+                    className="w-full p-4 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent text-zinc-900 dark:text-zinc-100 leading-relaxed font-sans"
                   />
-                  <div className="p-3 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-100 dark:border-zinc-800 text-[10px] text-zinc-400 font-bold">
+                  <div className="p-3 bg-zinc-50 dark:bg-bg rounded-xl border border-zinc-100 dark:border-line text-xs text-zinc-400 font-bold">
                     💡 O sistema anexa de forma automática um elegante detalhamento comercial e o link para aprovação digital do cliente na parte inferior.
                   </div>
                 </div>
               </div>
 
               {/* Action Buttons */}
-              <div className="px-6 py-4 bg-zinc-50 dark:bg-zinc-950/30 border-t border-zinc-100 dark:border-zinc-800 flex justify-between gap-3 items-center">
-                <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 font-bold">
+              <div className="px-6 py-4 bg-zinc-50 dark:bg-bg/30 border-t border-zinc-100 dark:border-line flex justify-between gap-3 items-center">
+                <div className="flex items-center gap-1.5 text-xs text-zinc-400 font-bold">
                   <Lock className="w-3.5 h-3.5 text-zinc-400" />
                   Conexão Google Criptografada
                 </div>

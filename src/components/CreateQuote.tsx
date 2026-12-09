@@ -413,7 +413,7 @@ export default function CreateQuote({
   return (
     <div className="max-w-7xl mx-auto px-4 py-6">
       {/* Header Bar */}
-      <div className="flex items-center justify-between mb-8 pb-4 border-b border-zinc-200 dark:border-zinc-800">
+      <div className="flex items-center justify-between mb-8 pb-4 border-b border-zinc-200 dark:border-line">
         <div>
           <h1 className="text-2xl font-display font-extrabold text-zinc-900 dark:text-white">
             {step === 4 ? 'Proposta Comercial Pronta!' : 'Criar Nova Proposta'}
@@ -452,7 +452,7 @@ export default function CreateQuote({
                 initial={{ opacity: 0, x: -10 }} 
                 animate={{ opacity: 1, x: 0 }} 
                 exit={{ opacity: 0, x: 10 }}
-                className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-xl space-y-6"
+                className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-3xl p-6 shadow-xl space-y-6"
               >
                 <h3 className="text-lg font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                   <User className="w-5 h-5 text-accent" />
@@ -471,12 +471,12 @@ export default function CreateQuote({
                     }}
                     onFocus={() => setShowClientSuggested(true)}
                     placeholder="Ex: Carlos Santos de Souza"
-                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/35"
+                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/35"
                     required
                   />
                   {showClientSuggested && savedClients.length > 0 && (
-                    <div className="absolute left-0 right-0 z-20 mt-1.5 max-h-48 overflow-y-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-xl divide-y divide-zinc-100 dark:divide-zinc-800">
-                      <div className="p-2 text-[10px] uppercase tracking-wider text-zinc-400 font-bold bg-zinc-50 dark:bg-zinc-950">Selecione cliente cadastrado</div>
+                    <div className="absolute left-0 right-0 z-20 mt-1.5 max-h-48 overflow-y-auto bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-2xl shadow-xl divide-y divide-zinc-100 dark:divide-zinc-800">
+                      <div className="p-2 text-xs uppercase tracking-wider text-zinc-400 font-bold bg-zinc-50 dark:bg-bg">Selecione cliente cadastrado</div>
                       {savedClients
                         .filter(c => c.name.toLowerCase().includes(clientName.toLowerCase()))
                         .map(client => (
@@ -488,15 +488,15 @@ export default function CreateQuote({
                           >
                             <div>
                               <span className="font-bold">{client.name}</span>
-                              <span className="text-zinc-400 dark:text-zinc-500 ml-1">({client.phone})</span>
+                              <span className="text-zinc-400 dark:text-fg-3 ml-1">({client.phone})</span>
                             </div>
-                            <span className="text-[9px] text-zinc-400 italic">{client.vehicleOrService}</span>
+                            <span className="text-xs text-zinc-400 italic">{client.vehicleOrService}</span>
                           </button>
                         ))}
                       <button
                         type="button"
                         onClick={() => setShowClientSuggested(false)}
-                        className="w-full text-center py-2 text-[10px] text-zinc-400 hover:text-accent font-bold bg-zinc-50 dark:bg-zinc-950"
+                        className="w-full text-center py-2 text-xs text-zinc-400 hover:text-accent font-bold bg-zinc-50 dark:bg-bg"
                       >
                         Fechar Sugestões
                       </button>
@@ -514,7 +514,7 @@ export default function CreateQuote({
                         value={clientPhone}
                         onChange={(e) => setClientPhone(e.target.value)}
                         placeholder="Ex: (11) 98765-4321"
-                        className="w-full pl-12 pr-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/35"
+                        className="w-full pl-12 pr-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/35"
                         required
                       />
                     </div>
@@ -529,7 +529,7 @@ export default function CreateQuote({
                         value={clientEmail}
                         onChange={(e) => setClientEmail(e.target.value)}
                         placeholder="Ex: felipe@empresa.com"
-                        className="w-full pl-12 pr-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none"
+                        className="w-full pl-12 pr-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-2xl text-sm focus:outline-none"
                       />
                     </div>
                   </div>
@@ -545,7 +545,7 @@ export default function CreateQuote({
                         value={clientVehicleOrService}
                         onChange={(e) => setClientVehicleOrService(e.target.value)}
                         placeholder="Ex: Desenvolvimento Landing Page Premium & Branding"
-                        className="w-full pl-12 pr-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-accent"
+                        className="w-full pl-12 pr-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-2xl text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-accent"
                       />
                     </div>
                   </div>
@@ -560,7 +560,7 @@ export default function CreateQuote({
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                       placeholder="Ex: Inclusos 3 meses de suporte e manutenção após a entrega das interfaces digitais de alta fidelidade."
-                      className="w-full pl-12 pr-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none"
+                      className="w-full pl-12 pr-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-2xl text-sm focus:outline-none"
                     />
                   </div>
                 </div>
@@ -584,7 +584,7 @@ export default function CreateQuote({
                 initial={{ opacity: 0, x: -10 }} 
                 animate={{ opacity: 1, x: 0 }} 
                 exit={{ opacity: 0, x: 10 }}
-                className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-xl space-y-6"
+                className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-3xl p-6 shadow-xl space-y-6"
               >
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-bold text-zinc-900 dark:text-white flex items-center gap-2">
@@ -604,8 +604,8 @@ export default function CreateQuote({
                 <div className="p-4 rounded-2xl border border-accent/20 bg-accent/5 space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-end gap-3">
                     <div className="flex-1">
-                      <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5">Tom do orçamento</label>
-                      <select value={quoteTone} onChange={(event) => setQuoteTone(event.target.value as QuoteTone)} className="w-full px-3 py-2.5 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm focus:outline-none focus:ring-1 focus:ring-accent">
+                      <label className="block text-xs font-bold text-zinc-500 uppercase tracking-widest mb-1.5">Tom do orçamento</label>
+                      <select value={quoteTone} onChange={(event) => setQuoteTone(event.target.value as QuoteTone)} className="w-full px-3 py-2.5 bg-white dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-sm focus:outline-none focus:ring-1 focus:ring-accent">
                         <option value="comercial">Comercial — direto para fechar</option>
                         <option value="técnico">Técnico — preciso e detalhado</option>
                         <option value="formal">Formal — sóbrio e institucional</option>
@@ -616,14 +616,14 @@ export default function CreateQuote({
                       <Sparkles className="w-4 h-4" /> Aplicar ao orçamento
                     </button>
                   </div>
-                  <p className="text-[10px] text-zinc-500">Reescrita local por modelos de texto prontos. Sem IA, sem envio de dados e totalmente editável.</p>
+                  <p className="text-xs text-zinc-500">Reescrita local por modelos de texto prontos. Sem IA, sem envio de dados e totalmente editável.</p>
                 </div>
 
                 <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
                   {items.map((item, index) => (
                     <div 
                       key={item.id} 
-                      className="p-4 bg-zinc-50 dark:bg-zinc-950 rounded-2xl border border-zinc-200 dark:border-zinc-800/80 space-y-3 relative group"
+                      className="p-4 bg-zinc-50 dark:bg-bg rounded-2xl border border-zinc-200 dark:border-line/80 space-y-3 relative group"
                     >
                       {/* Search Catalog Widget popup anchor */}
                       <div className="flex items-center justify-between gap-4">
@@ -649,14 +649,14 @@ export default function CreateQuote({
                             onChange={(e) => handleUpdateItemField(index, 'name', e.target.value)}
                             onFocus={() => setActiveItemIndexForServiceSearch(index)}
                             placeholder="Nome (Ex: Landing Page Premium ou Consultoria UX)"
-                            className="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent"
+                            className="w-full px-3 py-2 bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent"
                             required
                           />
                           
                           {/* Service catalog suggestions list */}
                           {activeItemIndexForServiceSearch === index && savedServices.length > 0 && (
-                            <div className="absolute left-0 right-0 z-30 mt-1 max-h-36 overflow-y-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-xl scrollbar-thin">
-                              <div className="p-2 text-[10px] uppercase tracking-wider text-zinc-400 font-bold bg-zinc-50 dark:bg-zinc-950 flex justify-between items-center">
+                            <div className="absolute left-0 right-0 z-30 mt-1 max-h-36 overflow-y-auto bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-xl shadow-xl scrollbar-thin">
+                              <div className="p-2 text-xs uppercase tracking-wider text-zinc-400 font-bold bg-zinc-50 dark:bg-bg flex justify-between items-center">
                                 <span>Importar do Catálogo</span>
                                 <button type="button" onClick={() => setActiveItemIndexForServiceSearch(null)} className="text-red-500 hover:underline">Fechar</button>
                               </div>
@@ -667,7 +667,7 @@ export default function CreateQuote({
                                     key={service.id}
                                     type="button"
                                     onClick={() => handleQuickInsertService(index, service)}
-                                    className="w-full text-left px-3 py-2 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-accent/10 dark:hover:bg-accent/20 hover:text-accent-ink transition-colors flex justify-between items-center border-t border-zinc-100 dark:border-zinc-800"
+                                    className="w-full text-left px-3 py-2 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-accent/10 dark:hover:bg-accent/20 hover:text-accent-ink transition-colors flex justify-between items-center border-t border-zinc-100 dark:border-line"
                                   >
                                     <span className="font-bold">{service.name}</span>
                                     <span className="font-mono text-zinc-500">{formatBRL(service.unitPrice)}</span>
@@ -683,39 +683,39 @@ export default function CreateQuote({
                             value={item.description}
                             onChange={(e) => handleUpdateItemField(index, 'description', e.target.value)}
                             placeholder="Descritivo do escopo / entregas"
-                            className="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none"
+                            className="w-full px-3 py-2 bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none"
                           />
                         </div>
                       </div>
 
                       {/* Local deterministic copy action */}
-                      <div className="flex items-center justify-between gap-2 border-t border-zinc-100 dark:border-zinc-800/60 pt-2 text-xs">
+                      <div className="flex items-center justify-between gap-2 border-t border-zinc-100 dark:border-line/60 pt-2 text-xs">
                         <button
                           type="button"
                           onClick={() => handleImproveItem(index)}
                           disabled={isEnhancingIndex === index}
-                          className="px-3 py-1.5 bg-accent/10 text-accent hover:bg-accent/20 border border-accent/20 rounded-xl text-[10px] font-bold flex items-center gap-1.5 transition-all disabled:opacity-40"
+                          className="px-3 py-1.5 bg-accent/10 text-accent hover:bg-accent/20 border border-accent/20 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all disabled:opacity-40"
                         >
-                          <Sparkles className="w-3.5 h-3.5 text-accent animate-pulse" />
+                          <Sparkles className="w-3.5 h-3.5 text-accent" />
                           {isEnhancingIndex === index ? 'Aprimorando texto...' : 'Aprimorar este item'}
                         </button>
-                        <span className="text-[10px] text-zinc-400 italic">Conversão baseada em copy de alta relevância</span>
+                        <span className="text-xs text-zinc-400 italic">Conversão baseada em copy de alta relevância</span>
                       </div>
 
                       <div className="grid grid-cols-3 gap-3">
                         <div>
-                          <label className="block text-[10px] text-zinc-400 font-bold tracking-wider mb-1">Quantidade</label>
+                          <label className="block text-xs text-zinc-400 font-bold tracking-wider mb-1">Quantidade</label>
                           <input
                             type="number"
                             min="1"
                             value={item.quantity}
                             onChange={(e) => handleUpdateItemField(index, 'quantity', parseInt(e.target.value) || 1)}
-                            className="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none"
+                            className="w-full px-3 py-2 bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-[10px] text-zinc-400 font-bold tracking-wider mb-1">Valor Unitário (R$)</label>
+                          <label className="block text-xs text-zinc-400 font-bold tracking-wider mb-1">Valor Unitário (R$)</label>
                           <input
                             type="number"
                             min="0"
@@ -723,12 +723,12 @@ export default function CreateQuote({
                             value={item.unitPrice || ''}
                             onChange={(e) => handleUpdateItemField(index, 'unitPrice', parseFloat(e.target.value) || 0)}
                             placeholder="0,00"
-                            className="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none text-right font-mono"
+                            className="w-full px-3 py-2 bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none text-right font-mono"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-[10px] text-zinc-400 font-bold tracking-wider mb-1">Desconto (%)</label>
+                          <label className="block text-xs text-zinc-400 font-bold tracking-wider mb-1">Desconto (%)</label>
                           <input
                             type="number"
                             min="0"
@@ -736,7 +736,7 @@ export default function CreateQuote({
                             value={item.discount || ''}
                             onChange={(e) => handleUpdateItemField(index, 'discount', Math.min(100, Math.max(0, parseInt(e.target.value) || 0)))}
                             placeholder="Ex: 5"
-                            className="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none text-right"
+                            className="w-full px-3 py-2 bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none text-right"
                           />
                         </div>
                       </div>
@@ -744,7 +744,7 @@ export default function CreateQuote({
                   ))}
                 </div>
 
-                <div className="pt-4 flex justify-between border-t border-zinc-100 dark:border-zinc-800">
+                <div className="pt-4 flex justify-between border-t border-zinc-100 dark:border-line">
                   <button
                     type="button"
                     onClick={handlePrevStep}
@@ -771,7 +771,7 @@ export default function CreateQuote({
                 initial={{ opacity: 0, x: -10 }} 
                 animate={{ opacity: 1, x: 0 }} 
                 exit={{ opacity: 0, x: 10 }}
-                className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-xl space-y-6"
+                className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-3xl p-6 shadow-xl space-y-6"
               >
                 <h3 className="text-lg font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                   <Clock className="w-5 h-5 text-accent" />
@@ -784,7 +784,7 @@ export default function CreateQuote({
                     <select
                       value={validValueDays}
                       onChange={(e) => setValidValueDays(parseInt(e.target.value) || 10)}
-                      className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/35"
+                      className="w-full px-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/35"
                     >
                       <option value={3}>3 Dias (Urgente)</option>
                       <option value={5}>5 Dias</option>
@@ -792,7 +792,7 @@ export default function CreateQuote({
                       <option value={15}>15 Dias</option>
                       <option value={30}>30 Dias</option>
                     </select>
-                    <p className="text-[10px] text-zinc-400 mt-1">Válido até o dia: {getValidityDateStr()}</p>
+                    <p className="text-xs text-zinc-400 mt-1">Válido até o dia: {getValidityDateStr()}</p>
                   </div>
 
                   <div>
@@ -806,7 +806,7 @@ export default function CreateQuote({
                         value={taxes || ''}
                         onChange={(e) => setTaxes(parseFloat(e.target.value) || 0)}
                         placeholder="0,00"
-                        className="w-full pl-11 pr-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/35 text-right font-mono"
+                        className="w-full pl-11 pr-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/35 text-right font-mono"
                       />
                     </div>
                   </div>
@@ -819,11 +819,11 @@ export default function CreateQuote({
                     value={paymentInstructions}
                     onChange={(e) => setPaymentInstructions(e.target.value)}
                     placeholder="Instruções de pagamento para o cliente..."
-                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/35"
+                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/35"
                   />
                 </div>
 
-                <div className="pt-4 flex justify-between border-t border-zinc-100 dark:border-zinc-800">
+                <div className="pt-4 flex justify-between border-t border-zinc-100 dark:border-line">
                   <button
                     type="button"
                     onClick={handlePrevStep}
@@ -862,7 +862,7 @@ export default function CreateQuote({
                 </div>
 
                 <div className="bg-zinc-950 p-4 border border-zinc-800 rounded-2xl font-mono text-xs break-all space-y-2">
-                  <p className="font-bold text-zinc-500 uppercase tracking-widest text-[9px] mb-2">LINK DO ORÇAMENTO PARA O CLIENTE</p>
+                  <p className="font-bold text-zinc-500 uppercase tracking-widest text-xs mb-2">LINK DO ORÇAMENTO PARA O CLIENTE</p>
                   <p className="text-accent select-all underline">{proposalLink || 'Link seguro disponível na tela de detalhes'}</p>
                 </div>
 
@@ -881,7 +881,7 @@ export default function CreateQuote({
                     <a
                     href={proposalLink || '#'}
                       target="_blank"
-                      className="py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold text-[10px] sm:text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5"
+                      className="py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold text-xs sm:text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5"
                     >
                       <ExternalLink className="w-4 h-4" />
                       Tela Cheia
@@ -895,7 +895,7 @@ export default function CreateQuote({
                         setLinkCopied(true);
                         setTimeout(() => setLinkCopied(false), 2000);
                       }}
-                      className={`py-3 font-bold text-[10px] sm:text-xs rounded-xl transition-all flex items-center justify-center gap-1.5 ${linkCopied ? 'bg-emerald-600 text-white animate-pulse' : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-100'}`}
+                      className={`py-3 font-bold text-xs sm:text-xs rounded-xl transition-all flex items-center justify-center gap-1.5 ${linkCopied ? 'bg-emerald-600 text-white' : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-100'}`}
                     >
                       <Copy className="w-4 h-4" />
                       {linkCopied ? 'Copiado!' : 'Copiar Link'}
@@ -903,7 +903,7 @@ export default function CreateQuote({
                     <button
                       type="button"
                       onClick={() => window.print()}
-                      className="py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold text-[10px] sm:text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5"
+                      className="py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold text-xs sm:text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5"
                     >
                       <Printer className="w-4 h-4" />
                       Imprimir
@@ -929,39 +929,39 @@ export default function CreateQuote({
         <div className="lg:col-span-5 lg:sticky lg:top-24">
           <div className="flex items-center justify-between mb-3 px-1">
             <span className="text-xs font-extrabold uppercase tracking-widest text-zinc-400 flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-accent" />
               Live Preview do Cliente
             </span>
-            <span className="text-[10px] text-zinc-400 font-mono font-bold bg-zinc-200 dark:bg-zinc-800 px-2 py-0.5 rounded">PDF-Ready</span>
+            <span className="text-xs text-zinc-400 font-mono font-bold bg-zinc-200 dark:bg-zinc-800 px-2 py-0.5 rounded">PDF-Ready</span>
           </div>
 
           {/* Quote Bill Mock Container */}
-          <div className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-5 shadow-2xl relative text-zinc-950 dark:text-zinc-50 overflow-hidden font-sans border-t-[8px]" style={{ borderColor: userProfile?.quoteColor || '#f97316' }}>
+          <div className="bg-white dark:bg-bg border border-zinc-200 dark:border-line rounded-3xl p-5 shadow-2xl relative text-zinc-950 dark:text-zinc-50 overflow-hidden font-sans border-t-[8px]" style={{ borderColor: userProfile?.quoteColor || '#f97316' }}>
             {/* Mock Header */}
             <div className="flex justify-between items-start gap-3 mb-6">
               <div>
                 <h4 className="font-display font-extrabold text-base tracking-tight leading-tight uppercase">
                   {userProfile?.companyName || 'Sua Empresa'}
                 </h4>
-                <p className="text-[9px] text-zinc-400 font-mono mt-0.5">
+                <p className="text-xs text-zinc-400 font-mono mt-0.5">
                   {userProfile?.address || 'Seu Endereço de Negócio'}
                 </p>
-                <p className="text-[9px] text-zinc-400 font-mono">
+                <p className="text-xs text-zinc-400 font-mono">
                   WhatsApp: {formatPhone(userProfile?.whatsappNumber || '11999999999')}
                 </p>
               </div>
               <div className="text-right">
-                <span className="text-[8px] font-bold px-1.5 py-0.5 bg-accent/10 text-accent-ink dark:bg-accent/20 dark:text-accent rounded-md uppercase">ORÇAMENTO</span>
+                <span className="text-xs font-bold px-1.5 py-0.5 bg-accent/10 text-accent-ink dark:bg-accent/20 dark:text-accent rounded-md uppercase">ORÇAMENTO</span>
                 <p className="text-xs font-bold font-mono text-zinc-500 dark:text-zinc-400 mt-1">#1040</p>
-                <p className="text-[8px] text-zinc-400 font-mono">{new Date().toLocaleDateString('pt-BR')}</p>
+                <p className="text-xs text-zinc-400 font-mono">{new Date().toLocaleDateString('pt-BR')}</p>
               </div>
             </div>
 
             {/* Mock Client Box */}
-            <div className="p-3 bg-zinc-50 dark:bg-zinc-900 rounded-2xl mb-5 text-[10px] sm:text-xs">
-              <p className="text-[8px] font-bold text-zinc-400 uppercase tracking-widest">CLIENTE</p>
+            <div className="p-3 bg-zinc-50 dark:bg-surface-2 rounded-2xl mb-5 text-xs sm:text-xs">
+              <p className="text-xs font-bold text-zinc-400 uppercase tracking-widest">CLIENTE</p>
               <p className="font-bold text-zinc-900 dark:text-zinc-50 mt-0.5">{clientName || 'Nome do Cliente'}</p>
-              <div className="flex justify-between items-center text-zinc-500 mt-1 text-[9px]">
+              <div className="flex justify-between items-center text-zinc-500 mt-1 text-xs">
                 <span>Contatos: {clientPhone ? formatPhone(clientPhone) : '(00) 00000-0000'}</span>
                 {clientVehicleOrService && <span className="font-bold text-zinc-700 dark:text-zinc-300 bg-zinc-200 dark:bg-zinc-800 rounded px-1">{clientVehicleOrService}</span>}
               </div>
@@ -969,7 +969,7 @@ export default function CreateQuote({
 
             {/* Mock items list */}
             <div className="space-y-2 mb-6">
-              <div className="flex justify-between text-[8px] font-extrabold text-zinc-400 border-b pb-1 dark:border-zinc-800">
+              <div className="flex justify-between text-xs font-extrabold text-zinc-400 border-b pb-1 dark:border-line">
                 <span>DESCRIÇÃO</span>
                 <span className="text-right">SUBTOTAL</span>
               </div>
@@ -979,12 +979,12 @@ export default function CreateQuote({
                   const itemDisc = itemSub * (item.discount / 100);
                   const itemTotal = itemSub - itemDisc;
                   return (
-                    <div key={item.id || idx} className="py-2 flex justify-between gap-2 text-[10px] leading-tight">
+                    <div key={item.id || idx} className="py-2 flex justify-between gap-2 text-xs leading-tight">
                       <div className="min-w-0 pr-2">
                         <p className="font-bold text-zinc-800 dark:text-zinc-100 truncate">{item.name || `Item #${idx+1}`}</p>
-                        {item.description && <p className="text-[8px] text-zinc-400 truncate">{item.description}</p>}
-                        <span className="text-[8px] text-zinc-400">{item.quantity}un x {formatBRL(item.unitPrice)}</span>
-                        {item.discount > 0 && <span className="text-[8px] text-emerald-500 font-bold ml-1.5">-{item.discount}%</span>}
+                        {item.description && <p className="text-xs text-zinc-400 truncate">{item.description}</p>}
+                        <span className="text-xs text-zinc-400">{item.quantity}un x {formatBRL(item.unitPrice)}</span>
+                        {item.discount > 0 && <span className="text-xs text-emerald-500 font-bold ml-1.5">-{item.discount}%</span>}
                       </div>
                       <span className="font-mono text-zinc-700 dark:text-zinc-300 font-medium whitespace-nowrap align-bottom">{formatBRL(itemTotal)}</span>
                     </div>
@@ -995,41 +995,41 @@ export default function CreateQuote({
 
             {/* Mock Notes */}
             {notes && (
-              <div className="p-3 bg-accent/10 border border-accent/10 rounded-2xl text-[9px] text-zinc-500 dark:text-zinc-400 leading-relaxed mb-6">
+              <div className="p-3 bg-accent/10 border border-accent/10 rounded-2xl text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed mb-6">
                 <p className="font-bold text-zinc-700 dark:text-zinc-300 mb-0.5">Observações:</p>
                 {notes}
               </div>
             )}
 
             {/* Calculations Panel */}
-            <div className="border-t border-zinc-200 dark:border-zinc-800 pt-4 space-y-1.5 text-xs">
-              <div className="flex justify-between text-zinc-400 text-[10px]">
+            <div className="border-t border-zinc-200 dark:border-line pt-4 space-y-1.5 text-xs">
+              <div className="flex justify-between text-zinc-400 text-xs">
                 <span>Subtotal dos Serviços</span>
                 <span className="font-mono">{formatBRL(subtotal)}</span>
               </div>
 
               {discountTotal > 0 && (
-                <div className="flex justify-between text-emerald-500 font-bold text-[10px]">
+                <div className="flex justify-between text-emerald-500 font-bold text-xs">
                   <span>Descontos Aplicados</span>
                   <span className="font-mono">-{formatBRL(discountTotal)}</span>
                 </div>
               )}
 
               {taxes > 0 && (
-                <div className="flex justify-between text-zinc-450 text-[10px]">
+                <div className="flex justify-between text-zinc-450 text-xs">
                   <span>Ajustes / Taxa Extra</span>
                   <span className="font-mono">+{formatBRL(taxes)}</span>
                 </div>
               )}
 
-              <div className="flex justify-between items-center font-display font-extrabold text-sm border-t border-zinc-200 dark:border-zinc-800 pt-2" style={{ color: userProfile?.quoteColor || '#f97316' }}>
+              <div className="flex justify-between items-center font-display font-extrabold text-sm border-t border-zinc-200 dark:border-line pt-2" style={{ color: userProfile?.quoteColor || '#f97316' }}>
                 <span>Valor Total</span>
-                <span className="font-display font-bold font-mono py-1 px-3 bg-zinc-50 dark:bg-zinc-900 border rounded-xl">{formatBRL(total)}</span>
+                <span className="font-display font-bold font-mono py-1 px-3 bg-zinc-50 dark:bg-surface-2 border rounded-xl">{formatBRL(total)}</span>
               </div>
             </div>
 
             {/* Validity Mock */}
-            <div className="mt-5 border-t border-dashed border-zinc-200 dark:border-zinc-800 pt-3 text-[8px] text-zinc-400 flex justify-between">
+            <div className="mt-5 border-t border-dashed border-zinc-200 dark:border-line pt-3 text-xs text-zinc-400 flex justify-between">
               <span>Validade: {validValueDays} dias (Até {getValidityDateStr()})</span>
               <span>Aprovável pelo telefone</span>
             </div>

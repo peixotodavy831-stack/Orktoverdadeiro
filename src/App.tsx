@@ -59,9 +59,9 @@ const InboxPage = lazy(() => import('./components/inbox/InboxPage'));
 function PageFallback() {
   return (
     <div className="flex items-center justify-center min-h-[60vh] text-zinc-500 text-xs font-bold uppercase tracking-widest">
-      <div className="flex flex-col items-center gap-4 rounded-3xl border border-zinc-200 bg-white px-8 py-7 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/50">
+      <div className="flex flex-col items-center gap-4 rounded-3xl border border-zinc-200 bg-white px-8 py-7 shadow-sm dark:border-line dark:bg-surface-2/50">
         <div className="relative h-9 w-9">
-          <div className="absolute inset-0 rounded-full border-2 border-zinc-200 dark:border-zinc-800" />
+          <div className="absolute inset-0 rounded-full border-2 border-zinc-200 dark:border-line" />
           <div className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-accent" />
         </div>
         Preparando sua tela...
@@ -519,14 +519,14 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-white font-sans">
+      <div className="flex items-center justify-center min-h-screen bg-zinc-50 text-zinc-900 dark:bg-bg dark:text-white font-sans">
         <div className="text-center space-y-8 animate-pulse">
           <OrktoLogo size="lg" showSlogan={true} />
           <div className="space-y-2 max-w-xs mx-auto">
-            <div className="h-1 w-full bg-zinc-200 dark:bg-zinc-900 rounded-full overflow-hidden">
+            <div className="h-1 w-full bg-zinc-200 dark:bg-surface-2 rounded-full overflow-hidden">
               <div className="h-full w-2/3 rounded-full bg-brand-orange animate-infinite-loading" style={{ backgroundColor: '#FF8A00', width: '40%' }} />
             </div>
-            <p className="text-zinc-500 text-[10px] uppercase tracking-widest font-bold">Preparando sua ORKTO...</p>
+            <p className="text-zinc-500 text-xs uppercase tracking-widest font-bold">Preparando sua ORKTO...</p>
           </div>
         </div>
       </div>
@@ -575,10 +575,62 @@ export default function App() {
     );
   }
 
+  const signOut = () => { supabase.auth.signOut(); setUser(null); setUserProfile(null); setCurrentView('landing'); setIsSidebarOpen(false); };
+
+  // Navegação: uma única lista alimenta a barra lateral (desktop) e o menu do celular.
+  type NavView = typeof currentView;
+  const goTo = (view: NavView) => { setSelectedQuoteId(null); setCurrentView(view); setIsSidebarOpen(false); };
+  const NAV_PRIMARY: { view: NavView; label: string; icon: React.ReactNode; badge?: number }[] = [
+    { view: 'dashboard', label: 'Painel', icon: <Home className="w-5 h-5 shrink-0" aria-hidden="true" /> },
+    { view: 'inbox', label: 'Conversas', icon: <MessageSquare className="w-5 h-5 shrink-0" aria-hidden="true" />, badge: inbox.pendingApprovalCount },
+    { view: 'quotes', label: 'Orçamentos', icon: <FileText className="w-5 h-5 shrink-0" aria-hidden="true" /> },
+    { view: 'clients', label: 'Clientes', icon: <Users className="w-5 h-5 shrink-0" aria-hidden="true" /> },
+    { view: 'services', label: 'Catálogo', icon: <Briefcase className="w-5 h-5 shrink-0" aria-hidden="true" /> },
+    { view: 'analytics', label: 'Relatórios', icon: <BarChart3 className="w-5 h-5 shrink-0" aria-hidden="true" /> },
+    { view: 'conversations', label: 'WIA', icon: <WiaMark size={24} className="h-6 w-6 rounded-md" /> },
+  ];
+  const NAV_TOOLS: typeof NAV_PRIMARY = [
+    { view: 'settings', label: 'Configurações', icon: <SettingsIcon className="w-5 h-5 shrink-0" aria-hidden="true" /> },
+    { view: 'billing', label: 'Plano', icon: <CreditCard className="w-5 h-5 shrink-0" aria-hidden="true" /> },
+  ];
+  const renderNavGroup = (items: typeof NAV_PRIMARY, heading: string) => (
+    <div className="space-y-1">
+      {!isSidebarCollapsed && <p className="px-4 pb-1 pt-3 text-xs font-semibold text-zinc-400 dark:text-fg-3">{heading}</p>}
+      {items.map(item => {
+        const active = currentView === item.view && !(item.view === 'dashboard' && selectedQuoteId);
+        const pendingLabel = item.badge ? `, ${item.badge} ${item.badge === 1 ? 'aprovação pendente' : 'aprovações pendentes'}` : '';
+        return (
+          <button
+            key={item.view}
+            type="button"
+            onClick={() => goTo(item.view)}
+            aria-current={active ? 'page' : undefined}
+            aria-label={`${item.label}${pendingLabel}`}
+            title={isSidebarCollapsed ? item.label : undefined}
+            className={`relative w-full flex items-center gap-3 px-4 py-3 min-h-11 rounded-control transition-colors duration-[var(--duration-micro)] ${active
+              ? 'bg-zinc-100 text-zinc-950 dark:bg-surface-2 dark:text-fg before:absolute before:left-0 before:top-2.5 before:bottom-2.5 before:w-[3px] before:rounded-full before:bg-accent'
+              : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-fg-2 dark:hover:bg-surface dark:hover:text-fg'}`}
+          >
+            {item.icon}
+            <span data-nav-label>{item.label}</span>
+            {item.badge ? (
+              <span
+                aria-hidden="true"
+                className={`ml-auto min-w-5 rounded-full bg-accent px-1.5 py-0.5 text-center text-xs font-bold leading-none text-on-accent ${isSidebarCollapsed ? '!absolute right-1.5 top-1.5 ml-0 min-w-4 px-1 py-0.5' : ''}`}
+              >
+                {item.badge}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   // AUTHENTICATED MANAGER PANEL OR ONBOARDING IF INCOMPLETE
   return (
     <>
-    <div className="flex h-screen bg-zinc-50 dark:bg-zinc-950 font-sans selection:bg-accent/30 selection:text-fg relative overflow-hidden transition-all duration-300">
+    <div className="flex h-screen bg-zinc-50 dark:bg-bg font-sans selection:bg-accent/30 selection:text-fg relative overflow-hidden transition-all duration-300">
 
       {/* Onboarding Assistant Overlay modal */}
       <AnimatePresence>
@@ -589,7 +641,10 @@ export default function App() {
               initial={{ opacity: 0, scale: 0.95, y: 30 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 30 }}
-              className="relative w-full max-w-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[32px] p-6 sm:p-8 shadow-2xl overflow-hidden outline-none text-zinc-950 dark:text-white my-8"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="onboarding-title"
+              className="relative w-full max-w-xl bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-sheet p-6 sm:p-8 shadow-2xl overflow-hidden outline-none text-zinc-950 dark:text-white my-8"
             >
               <div className="absolute top-0 left-0 right-0 h-2" style={{ backgroundColor: onboardQuoteColor }} />
 
@@ -599,8 +654,8 @@ export default function App() {
                     <Zap className="w-5 h-5" />
                   </div>
                   <div>
-                    <h2 className="text-xl font-display font-extrabold tracking-tight">Onboarding Inteligente</h2>
-                    <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">Passo {onboardStep} de 3</p>
+                    <h2 id="onboarding-title" className="text-xl font-display font-bold tracking-tight">Vamos configurar sua operação</h2>
+                    <p className="text-xs text-zinc-400 font-bold uppercase tracking-wider">Passo {onboardStep} de 3</p>
                   </div>
                 </div>
                 <div className="flex gap-1">
@@ -619,7 +674,7 @@ export default function App() {
 
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Nome do Estabelecimento / Empresa *</label>
+                      <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Nome do Estabelecimento / Empresa *</label>
                       <input
                         type="text"
                         value={onboardBusinessName}
@@ -628,54 +683,54 @@ export default function App() {
                           if (!onboardBrandName) setOnboardBrandName(e.target.value);
                         }}
                         placeholder="Ex: Roberto Mecânica Autocenter"
-                        className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent"
+                        className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent"
                         required
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">CNPJ ou CPF (opcional)</label>
+                      <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">CNPJ ou CPF (opcional)</label>
                       <input
                         type="text"
                         value={onboardTaxID}
                         onChange={(e) => setOnboardTaxID(e.target.value)}
                         placeholder="Ex: 00.000.000/0001-00"
-                        className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent"
+                        className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent"
                       />
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">WhatsApp / Celular *</label>
+                        <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">WhatsApp / Celular *</label>
                         <input
                           type="text"
                           value={onboardPhone}
                           onChange={(e) => setOnboardPhone(e.target.value)}
                           placeholder="Ex: 11987654321"
-                          className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none"
+                          className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none"
                           required
                         />
                       </div>
                       <div>
-                      <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Cidade e endereço (opcional)</label>
+                      <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Cidade e endereço (opcional)</label>
                         <input
                           type="text"
                           value={onboardAddress}
                           onChange={(e) => setOnboardAddress(e.target.value)}
                           placeholder="Ex: Av. Paulista, 1000, SP"
-                          className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none"
+                          className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Pix padrão para recebimento (CNPJ / Celular)</label>
+                      <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Pix padrão para recebimento (CNPJ / Celular)</label>
                       <textarea
                         rows={2}
                         value={onboardPix}
                         onChange={(e) => setOnboardPix(e.target.value)}
                         placeholder="Ex: Pix CNPJ: 12.345.678/0001-90&#10;Banco Cora - Favorecido: Roberto"
-                        className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none"
+                        className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none"
                       />
                     </div>
                   </div>
@@ -707,11 +762,11 @@ export default function App() {
                   <div className="space-y-3.5">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                       <div>
-                        <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Sua Profissão / Atuação *</label>
+                        <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Sua Profissão / Atuação *</label>
                         <select
                           value={onboardProfession}
                           onChange={(e) => setOnboardProfession(e.target.value)}
-                          className="w-full px-3 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none"
+                          className="w-full px-3 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none"
                           required
                         >
                           <option value="Oficina">🛞 Oficina Mecânica</option>
@@ -728,11 +783,11 @@ export default function App() {
                       </div>
 
                       <div>
-                        <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Tom de voz do orçamento *</label>
+                        <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Tom de voz do orçamento *</label>
                         <select
                           value={onboardBrandTone}
                           onChange={(e) => setOnboardBrandTone(e.target.value as any)}
-                          className="w-full px-3 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none"
+                          className="w-full px-3 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none"
                           required
                         >
                           <option value="comercial">Comercial (Foco em Vendas e Benefícios)</option>
@@ -744,18 +799,18 @@ export default function App() {
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Nome Fantasia da Marca / Slogan (Exibido acima)</label>
+                      <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Nome Fantasia da Marca / Slogan (Exibido acima)</label>
                       <input
                         type="text"
                         value={onboardBrandName}
                         onChange={(e) => setOnboardBrandName(e.target.value)}
                         placeholder="Ex: Orkto Design Studio"
-                        className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none"
+                        className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2">Paleta de Cores Preferida (Tema do Orçamento Digital)</label>
+                      <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-2">Paleta de Cores Preferida (Tema do Orçamento Digital)</label>
                       <div className="flex flex-wrap gap-2.5 pb-1">
                         {[
                           { name: 'Ouro Real', hex: '#f59e0b', bgClass: 'bg-[#f59e0b]' },
@@ -769,7 +824,7 @@ export default function App() {
                             key={color.hex}
                             type="button"
                             onClick={() => setOnboardQuoteColor(color.hex)}
-                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[11px] font-bold transition-all ${onboardQuoteColor === color.hex ? 'border-zinc-900 dark:border-white ring-2 ring-accent/30' : 'border-zinc-100 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-950'}`}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all ${onboardQuoteColor === color.hex ? 'border-zinc-900 dark:border-white ring-2 ring-accent/30' : 'border-zinc-100 dark:border-line hover:bg-zinc-50 dark:hover:bg-zinc-950'}`}
                           >
                             <span className={`w-3.5 h-3.5 rounded-full ${color.bgClass} inline-block shrink-0`} />
                             <span>{color.name}</span>
@@ -826,21 +881,21 @@ export default function App() {
                     <div className="space-y-3">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Nome do Cliente *</label>
-                          <input type="text" value={oqClientName} onChange={e => setOqClientName(e.target.value)} placeholder="Ex: João Silva" className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent" />
+                          <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Nome do Cliente *</label>
+                          <input type="text" value={oqClientName} onChange={e => setOqClientName(e.target.value)} placeholder="Ex: João Silva" className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent" />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">WhatsApp *</label>
-                          <input type="text" value={oqClientPhone} onChange={e => setOqClientPhone(e.target.value)} placeholder="Ex: 11999998888" className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent" />
+                          <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">WhatsApp *</label>
+                          <input type="text" value={oqClientPhone} onChange={e => setOqClientPhone(e.target.value)} placeholder="Ex: 11999998888" className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent" />
                         </div>
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Serviço *</label>
-                        <input type="text" value={oqService} onChange={e => setOqService(e.target.value)} placeholder="Ex: Pintura de 3 cômodos" className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent" />
+                        <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Serviço *</label>
+                        <input type="text" value={oqService} onChange={e => setOqService(e.target.value)} placeholder="Ex: Pintura de 3 cômodos" className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent" />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Valor (R$) *</label>
-                        <input type="number" value={oqValue} onChange={e => setOqValue(e.target.value)} placeholder="Ex: 1200" className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent" />
+                        <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">Valor (R$) *</label>
+                        <input type="number" value={oqValue} onChange={e => setOqValue(e.target.value)} placeholder="Ex: 1200" className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-accent" />
                       </div>
                       <button
                         onClick={async () => {
@@ -910,7 +965,7 @@ export default function App() {
 
       {/* Primary Sidebar Rail (desktop only) */}
       <aside className={`
-        hidden lg:static lg:flex inset-y-0 left-0 ${isSidebarCollapsed ? 'w-20' : 'w-68'} bg-white dark:bg-zinc-950 text-zinc-900 dark:text-white flex-col z-50 lg:z-10 border-r border-zinc-200 dark:border-zinc-900/80 transition-[width] duration-200
+        hidden lg:static lg:flex inset-y-0 left-0 ${isSidebarCollapsed ? 'w-20' : 'w-68'} bg-white dark:bg-bg text-zinc-900 dark:text-white flex-col z-50 lg:z-10 border-r border-zinc-200 dark:border-line/80 transition-[width] duration-200
       `}>
         <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none opacity-5">
           <div className="absolute -top-24 -left-24 w-60 h-60 bg-accent rounded-full blur-[100px]" />
@@ -933,169 +988,89 @@ export default function App() {
             </button>
           </div>
 
-          <nav className={`space-y-1.5 text-xs sm:text-sm font-bold ${isSidebarCollapsed ? '[&_button]:justify-center [&_button]:px-0 [&_button>span:last-child]:hidden' : ''}`}>
-            {!isSidebarCollapsed && <p className="px-4 pb-2 text-[9px] font-bold uppercase tracking-[0.2em] text-zinc-400 dark:text-zinc-600">Operação</p>}
-            <button
-              onClick={() => { setCurrentView('dashboard'); setSelectedQuoteId(null); setIsSidebarOpen(false); }}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${currentView === 'dashboard' && !selectedQuoteId ? 'bg-accent text-on-accent shadow-xl shadow-accent/10' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900/60 dark:hover:text-white'}`}
-            >
-              <Home className="w-5 h-5" />
-              <span>Painel</span>
-            </button>
-
-            <button
-              onClick={() => { setCurrentView('quotes'); setSelectedQuoteId(null); setIsSidebarOpen(false); }}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${currentView === 'quotes' ? 'bg-accent text-on-accent shadow-xl shadow-accent/10' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900/30 dark:hover:text-white'}`}
-            >
-              <FileText className="w-5 h-5" />
-              <span>Orçamentos</span>
-            </button>
-
-            <button
-              onClick={() => { setCurrentView('clients'); setSelectedQuoteId(null); setIsSidebarOpen(false); }}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${currentView === 'clients' ? 'bg-accent text-on-accent shadow-xl shadow-accent/10' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900/30 dark:hover:text-white'}`}
-            >
-              <Users className="w-5 h-5" />
-              <span>Clientes</span>
-            </button>
-
-            <button
-              onClick={() => { setCurrentView('services'); setSelectedQuoteId(null); setIsSidebarOpen(false); }}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${currentView === 'services' ? 'bg-accent text-on-accent shadow-xl shadow-accent/10' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900/40 dark:hover:text-white'}`}
-            >
-              <Briefcase className="w-5 h-5" />
-              <span>Catálogo</span>
-            </button>
-
-            <button
-                          onClick={() => { setCurrentView('analytics'); setSelectedQuoteId(null); setIsSidebarOpen(false); }}
-                          className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${currentView === 'analytics' ? 'bg-accent text-on-accent shadow-xl shadow-accent/10' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900/40 dark:hover:text-white'}`}
-                        >
-                          <BarChart3 className="w-5 h-5" />
-                          <span>Analytics</span>
-                        </button>
-
-                        <button
-                          onClick={() => { setCurrentView('conversations'); setSelectedQuoteId(null); setIsSidebarOpen(false); }}
-                          className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${currentView === 'conversations' ? 'bg-accent text-on-accent shadow-xl shadow-accent/10' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900/40 dark:hover:text-white'}`}
-                        >
-                          <WiaMark size={24} className="h-6 w-6 rounded-md" />
-                          <span>WIA</span>
-                        </button>
-
-                        <button
-                          onClick={() => { setCurrentView('inbox'); setSelectedQuoteId(null); setIsSidebarOpen(false); }}
-                          className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${currentView === 'inbox' ? 'bg-accent text-on-accent shadow-xl shadow-accent/10' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900/40 dark:hover:text-white'}`}
-                        >
-                          <MessageSquare className="w-5 h-5" />
-                          <span>Conversas</span>
-                          {inbox.pendingApprovalCount > 0 && (
-                            <span
-                              className="ml-auto min-w-5 rounded-full bg-accent px-1.5 py-0.5 text-center text-[10px] font-extrabold text-on-accent"
-                              aria-label={`${inbox.pendingApprovalCount} aprovações pendentes`}
-                            >
-                              {inbox.pendingApprovalCount}
-                            </span>
-                          )}
-                        </button>
-
-                        {!isSidebarCollapsed && <p className="px-4 pb-2 pt-4 text-[9px] font-bold uppercase tracking-[0.2em] text-zinc-400 dark:text-zinc-600">Ferramentas</p>}
-
-                        <button
-                          onClick={() => { setCurrentView('settings'); setSelectedQuoteId(null); setIsSidebarOpen(false); }}
-                          className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${currentView === 'settings' ? 'bg-accent text-on-accent shadow-xl' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900/40 dark:hover:text-white'}`}
-                        >
-              <SettingsIcon className="w-5 h-5" />
-              <span>Config. da Empresa</span>
-            </button>
-
-            <button
-              onClick={() => { setCurrentView('billing'); setSelectedQuoteId(null); setIsSidebarOpen(false); }}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${currentView === 'billing' ? 'bg-accent text-on-accent shadow-xl font-extrabold' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900/40 dark:hover:text-white'}`}
-            >
-              <CreditCard className="w-5 h-5 shrink-0" />
-              <span>Pagar Orkto (Planos)</span>
-            </button>
+          <nav aria-label="Navegação principal" className={`space-y-1 text-sm font-semibold ${isSidebarCollapsed ? '[&_button]:justify-center [&_button]:px-0 [&_[data-nav-label]]:hidden' : ''}`}>
+            {renderNavGroup(NAV_PRIMARY, 'Operação')}
+            {renderNavGroup(NAV_TOOLS, 'Conta')}
           </nav>
         </div>
 
         {/* User identification settings bottom bar */}
-        <div className={`${isSidebarCollapsed ? 'p-3' : 'p-5'} mt-auto relative z-10 shrink-0 border-t border-zinc-200 dark:border-zinc-900`}>
+        <div className={`${isSidebarCollapsed ? 'p-3' : 'p-5'} mt-auto relative z-10 shrink-0 border-t border-zinc-200 dark:border-line`}>
           {/* Custom Theme Switcher Card */}
-          <div className={`mb-4 bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-900 rounded-2xl flex items-center ${isSidebarCollapsed ? 'justify-center p-1.5' : 'justify-between px-3 py-2.5'}`}>
-            {!isSidebarCollapsed && <span className="text-[10px] font-extrabold text-zinc-400 uppercase tracking-wider">Aparência</span>}
-            <div className="flex bg-white dark:bg-zinc-950 p-1 rounded-xl border border-zinc-200 dark:border-zinc-900">
+          <div className={`mb-4 bg-zinc-50 dark:bg-surface-2/40 border border-zinc-200 dark:border-line rounded-2xl flex items-center ${isSidebarCollapsed ? 'justify-center p-1.5' : 'justify-between px-3 py-2.5'}`}>
+            {!isSidebarCollapsed && <span className="text-xs font-semibold text-zinc-400 dark:text-fg-3">Aparência</span>}
+            <div className="flex bg-white dark:bg-bg p-1 rounded-xl border border-zinc-200 dark:border-line">
               <button
                 type="button"
                 onClick={() => setDarkMode(false)}
-                className={`p-1.5 rounded-lg transition-all cursor-pointer ${isSidebarCollapsed && !darkMode ? 'hidden' : ''} ${!darkMode ? 'bg-accent text-on-accent shadow-md scale-105' : 'text-zinc-500 hover:text-zinc-300'}`}
-                title="Modo Claro"
+                aria-pressed={!darkMode}
+                aria-label="Modo claro"
+                className={`p-2 rounded-lg transition-colors cursor-pointer ${isSidebarCollapsed && !darkMode ? 'hidden' : ''} ${!darkMode ? 'bg-accent text-on-accent' : 'text-zinc-500 hover:text-zinc-300'}`}
+                title="Modo claro"
               >
-                <Sun className="w-3.5 h-3.5" />
+                <Sun className="w-4 h-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => setDarkMode(true)}
-                className={`p-1.5 rounded-lg transition-all cursor-pointer ${isSidebarCollapsed && darkMode ? 'hidden' : ''} ${darkMode ? 'bg-accent text-on-accent shadow-md scale-105' : 'text-zinc-500 hover:text-zinc-300'}`}
-                title="Modo Escuro"
+                aria-pressed={darkMode}
+                aria-label="Modo escuro"
+                className={`p-2 rounded-lg transition-colors cursor-pointer ${isSidebarCollapsed && darkMode ? 'hidden' : ''} ${darkMode ? 'bg-accent text-on-accent' : 'text-zinc-500 hover:text-zinc-300'}`}
+                title="Modo escuro"
               >
-                <Moon className="w-3.5 h-3.5" />
+                <Moon className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          <div className={`${isSidebarCollapsed ? 'p-2 justify-center' : 'p-3'} bg-zinc-50 dark:bg-zinc-900/50 rounded-2xl flex items-center gap-2.5 mb-4 border border-zinc-200 dark:border-zinc-900/50 hover:border-zinc-300 dark:hover:border-zinc-800 transition-all duration-300`}>
+          <div className={`${isSidebarCollapsed ? 'p-2 justify-center' : 'p-3'} bg-zinc-50 dark:bg-surface-2/50 rounded-2xl flex items-center gap-2.5 mb-4 border border-zinc-200 dark:border-line/50 hover:border-zinc-300 dark:hover:border-line transition-all duration-300`}>
             <div className="w-8 h-8 rounded-lg bg-accent/10 border border-accent/20 flex items-center justify-center text-xs font-bold text-accent font-mono">OK</div>
             {!isSidebarCollapsed && <div className="flex-1 min-w-0">
               <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">{userProfile?.companyName || 'Dono do Negócio'}</p>
-              <p className="text-[9px] text-zinc-500 truncate font-mono">Autenticado</p>
+              <p className="text-xs text-zinc-500 truncate font-mono">Autenticado</p>
             </div>}
           </div>
 
           <button
-              onClick={() => { supabase.auth.signOut(); setUser(null); setUserProfile(null); setCurrentView('landing'); }}
-            className="w-full py-3 bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 hover:border-red-500/40 text-red-400 hover:text-red-300 rounded-xl transition-all font-black text-xs flex items-center justify-center gap-2 shadow-sm shadow-red-950/20 active:scale-95 cursor-pointer"
+            type="button"
+            onClick={signOut}
+            aria-label="Sair da conta"
+            title={isSidebarCollapsed ? 'Sair' : undefined}
+            className="w-full min-h-11 py-2.5 border border-zinc-200 dark:border-line hover:bg-zinc-100 dark:hover:bg-surface text-zinc-600 dark:text-fg-2 hover:text-zinc-950 dark:hover:text-fg rounded-control transition-colors font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
           >
-            <LogOutIcon className="w-4 h-4" />
-            {!isSidebarCollapsed && 'Sair da Conta (Logout)'}
+            <LogOutIcon className="w-4 h-4" aria-hidden="true" />
+            {!isSidebarCollapsed && 'Sair'}
           </button>
         </div>
       </aside>
 
       {/* Main Content Workspace viewport */}
-      <main className="relative flex-1 min-w-0 overflow-x-hidden overflow-y-auto w-full">
+      <main id="conteudo" className="relative flex-1 min-w-0 overflow-x-hidden overflow-y-auto w-full">
         {/* Mobile top structural Navigation */}
-        <div className="lg:hidden flex items-center justify-between p-4 bg-white dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-900 sticky top-0 z-30 text-zinc-900 dark:text-white">
+        <div className="lg:hidden flex items-center justify-between p-4 bg-white dark:bg-bg border-b border-zinc-200 dark:border-line sticky top-0 z-30 text-zinc-900 dark:text-white">
           <div className="flex items-center gap-2">
             <OrktoLogo size="sm" showSlogan={false} onlyO={true} />
           </div>
 
           <div className="flex items-center gap-2.5">
             <button
+              type="button"
               onClick={() => setDarkMode(!darkMode)}
-              className="p-2 text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-zinc-900 rounded-xl transition-all cursor-pointer"
-              title="Alternar Aparência"
+              className="p-2 text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100 dark:text-fg-2 dark:hover:text-fg dark:hover:bg-surface-2 rounded-control transition-colors cursor-pointer"
+              aria-label={darkMode ? 'Mudar para modo claro' : 'Mudar para modo escuro'}
             >
-              {darkMode ? <Sun className="w-5 h-5 shrink-0" /> : <Moon className="w-5 h-5 shrink-0" />}
-            </button>
-
-            {/* Highly visible Logout Button directly on mobile header */}
-            <button
-            onClick={() => { supabase.auth.signOut(); setUser(null); setUserProfile(null); setCurrentView('landing'); }}
-              className="px-2.5 py-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-400 rounded-lg transition-all font-extrabold text-[10px] flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title="Sair da Conta"
-            >
-              <LogOutIcon className="w-3.5 h-3.5 shrink-0" />
-              Sair
+              {darkMode ? <Sun className="w-5 h-5 shrink-0" aria-hidden="true" /> : <Moon className="w-5 h-5 shrink-0" aria-hidden="true" />}
             </button>
 
             <button
+              type="button"
               onClick={() => setIsSidebarOpen(open => !open)}
               aria-expanded={isSidebarOpen}
+              aria-controls="menu-completo"
               aria-label={isSidebarOpen ? 'Fechar menu' : 'Abrir menu'}
-              className="p-1.5 text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-zinc-900/60 rounded-lg"
+              className="p-2 text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100 dark:text-fg-2 dark:hover:text-fg dark:hover:bg-surface-2 rounded-control transition-colors"
             >
-              <Menu className="w-6 h-6 shrink-0" />
+              <Menu className="w-6 h-6 shrink-0" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -1444,21 +1419,20 @@ export default function App() {
           currentView={currentView}
           setCurrentView={setCurrentView}
           setSelectedQuoteId={setSelectedQuoteId}
+          pendingCount={inbox.pendingApprovalCount}
         />
         <LiquidMorphFloatingMenu
           isOpen={isSidebarOpen}
           onOpenChange={setIsSidebarOpen}
           items={[
-            { label: 'Painel', active: currentView === 'dashboard', onClick: () => { setSelectedQuoteId(null); setCurrentView('dashboard'); } },
-            { label: 'Orçamentos', active: currentView === 'quotes', onClick: () => { setSelectedQuoteId(null); setCurrentView('quotes'); } },
-            { label: 'Novo orçamento', active: currentView === 'create_quote', onClick: () => { setSelectedQuoteId(null); setCurrentView('create_quote'); } },
-            { label: 'Clientes', active: currentView === 'clients', onClick: () => { setSelectedQuoteId(null); setCurrentView('clients'); } },
-            { label: 'Catálogo', active: currentView === 'services', onClick: () => { setSelectedQuoteId(null); setCurrentView('services'); } },
-            { label: 'Analytics', active: currentView === 'analytics', onClick: () => { setSelectedQuoteId(null); setCurrentView('analytics'); } },
-                        { label: 'WIA', active: currentView === 'conversations', onClick: () => { setSelectedQuoteId(null); setCurrentView('conversations'); } },
-                        { label: inbox.pendingApprovalCount > 0 ? `Conversas (${inbox.pendingApprovalCount})` : 'Conversas', active: currentView === 'inbox', onClick: () => { setSelectedQuoteId(null); setCurrentView('inbox'); } },
-                        { label: 'Configurações', active: currentView === 'settings', onClick: () => { setSelectedQuoteId(null); setCurrentView('settings'); } },
-            { label: 'Planos', active: currentView === 'billing', onClick: () => { setSelectedQuoteId(null); setCurrentView('billing'); } },
+            ...NAV_PRIMARY.map(item => ({
+              label: item.badge ? `${item.label} (${item.badge})` : item.label,
+              active: currentView === item.view,
+              onClick: () => goTo(item.view),
+            })),
+            { label: 'Novo orçamento', active: currentView === 'create_quote', onClick: () => goTo('create_quote') },
+            ...NAV_TOOLS.map(item => ({ label: item.label, active: currentView === item.view, onClick: () => goTo(item.view) })),
+            { label: 'Sair', onClick: signOut, tone: 'quiet' as const },
           ]}
         />
       </main>

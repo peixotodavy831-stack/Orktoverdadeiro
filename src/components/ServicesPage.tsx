@@ -1,3 +1,4 @@
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -36,6 +37,7 @@ export default function ServicesPage({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [isAddOpen, setIsAddOpen] = useState(false);
+  useEscapeKey(isAddOpen, () => setIsAddOpen(false));
 
   // Form States for creation
   const [name, setName] = useState('');
@@ -139,7 +141,7 @@ export default function ServicesPage({
       {/* Filter and Search Layout columns split */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
         {/* Category Filters (Left on desktop) */}
-        <div className="lg:col-span-1 space-y-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-5 shadow-sm">
+        <div className="lg:col-span-1 space-y-3 bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-3xl p-5 shadow-sm">
           <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-widest px-1 mb-4 flex items-center gap-1.5">
             <Layers className="w-4 h-4 text-accent" />
             Filtrar Categorias
@@ -149,10 +151,10 @@ export default function ServicesPage({
             className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-between ${selectedCategory === 'all' ? 'bg-accent text-on-accent shadow-md shadow-accent/10' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800/50'}`}
           >
             <span>Todas as Categorias</span>
-            <span className="font-mono text-[9px] bg-white/15 px-1.5 py-0.5 rounded-md font-bold">{services.length}</span>
+            <span className="font-mono text-xs bg-white/15 px-1.5 py-0.5 rounded-md font-bold">{services.length}</span>
           </button>
           
-          <div className="border-t border-zinc-100 dark:border-zinc-800/80 pt-2 space-y-1">
+          <div className="border-t border-zinc-100 dark:border-line/80 pt-2 space-y-1">
             {AUTO_SERVICE_CATEGORIES.map(cat => {
               const count = services.filter(s => s.category === cat).length;
               return (
@@ -162,7 +164,7 @@ export default function ServicesPage({
                   className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-between ${selectedCategory === cat ? 'bg-accent text-on-accent shadow-md' : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-850'}`}
                 >
                   <span className="truncate">{cat}</span>
-                  <span className="font-mono text-[9px] bg-zinc-100 dark:bg-zinc-800 text-zinc-550 dark:text-zinc-400 px-1.5 py-0.5 rounded-md font-bold group-hover:bg-accent group-hover:text-on-accent">{count}</span>
+                  <span className="font-mono text-xs bg-zinc-100 dark:bg-zinc-800 text-zinc-550 dark:text-zinc-400 px-1.5 py-0.5 rounded-md font-bold group-hover:bg-accent group-hover:text-on-accent">{count}</span>
                 </button>
               );
             })}
@@ -178,11 +180,11 @@ export default function ServicesPage({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar serviço no catálogo pelo nome ou detalhes..."
-              className="w-full pl-12 pr-4 py-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all font-medium dark:text-white"
+              className="w-full pl-12 pr-4 py-3 bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all font-medium dark:text-white"
             />
           </div>
 
-          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl overflow-hidden shadow-xl">
+          <div className="bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-3xl overflow-hidden shadow-xl">
             {filteredServices.length === 0 ? (
               <div className="p-16 text-center">
                 <div className="w-16 h-16 bg-zinc-50 dark:bg-zinc-800 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -205,7 +207,7 @@ export default function ServicesPage({
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                        <span className="text-[9px] font-bold text-accent-ink dark:text-accent px-2 py-0.5 bg-accent/10 dark:bg-accent/10 rounded-md border border-accent/30 dark:border-accent/20 font-sans uppercase">
+                        <span className="text-xs font-bold text-accent-ink dark:text-accent px-2 py-0.5 bg-accent/10 dark:bg-accent/10 rounded-md border border-accent/30 dark:border-accent/20 font-sans uppercase">
                           {service.category}
                         </span>
                       </div>
@@ -215,7 +217,7 @@ export default function ServicesPage({
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between sm:justify-end gap-6 border-t border-zinc-100 dark:border-zinc-800 sm:border-0 pt-3 sm:pt-0">
+                    <div className="flex items-center justify-between sm:justify-end gap-6 border-t border-zinc-100 dark:border-line sm:border-0 pt-3 sm:pt-0">
                       {/* Interactive inline editing for quick price adjustment */}
                       <div className="text-right">
                         {inlineEditingId === service.id ? (
@@ -226,7 +228,7 @@ export default function ServicesPage({
                               step="0.01"
                               value={inlinePriceValue}
                               onChange={(e) => setInlinePriceValue(e.target.value)}
-                              className="w-20 px-2 py-1 border border-accent bg-white dark:bg-zinc-950 font-bold font-mono text-xs rounded-lg focus:outline-none dark:text-white"
+                              className="w-20 px-2 py-1 border border-accent bg-white dark:bg-bg font-bold font-mono text-xs rounded-lg focus:outline-none dark:text-white"
                               autoFocus
                             />
                             <button
@@ -249,7 +251,7 @@ export default function ServicesPage({
                             <p className="text-emerald-600 font-display font-bold text-base sm:text-lg font-mono">
                               {formatBRL(service.unitPrice)}
                             </p>
-                            <p className="text-[10px] text-zinc-400 font-medium leading-none hover:underline flex items-center gap-0.5 justify-end mt-0.5">
+                            <p className="text-xs text-zinc-400 font-medium leading-none hover:underline flex items-center gap-0.5 justify-end mt-0.5">
                               <Pencil className="w-2.5 h-2.5" /> Clique para editar
                             </p>
                           </div>
@@ -281,11 +283,14 @@ export default function ServicesPage({
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
-              className="relative w-full max-w-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[32px] p-8 shadow-2xl overflow-hidden outline-none"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="novo-servico-title"
+              className="relative w-full max-w-md bg-white dark:bg-surface-2 border border-zinc-200 dark:border-line rounded-sheet p-8 shadow-2xl overflow-hidden outline-none"
             >
               <div className="flex justify-between items-center mb-6">
-                <h3 className="text-xl font-bold font-display text-zinc-900 dark:text-white">Cadastrar Modelo</h3>
-                <button onClick={() => setIsAddOpen(false)} className="p-1 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-450"><X className="w-5 h-5" /></button>
+                <h3 id="novo-servico-title" className="text-xl font-bold font-display text-zinc-900 dark:text-white">Cadastrar Modelo</h3>
+                <button type="button" onClick={() => setIsAddOpen(false)} aria-label="Fechar" className="p-1 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-450"><X className="w-5 h-5" aria-hidden="true" /></button>
               </div>
 
               <form onSubmit={handleCreateService} className="space-y-4">
@@ -296,7 +301,7 @@ export default function ServicesPage({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Ex: Consultoria Estratégica de Marca ou Desenvolvimento Web"
-                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-accent"
+                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-2xl text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-accent"
                     required
                   />
                 </div>
@@ -308,7 +313,7 @@ export default function ServicesPage({
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Ex: Inclui manual de marca completo, vetores e manual de tom de voz"
-                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none"
+                    className="w-full px-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-2xl text-sm focus:outline-none"
                   />
                 </div>
 
@@ -318,7 +323,7 @@ export default function ServicesPage({
                     <select
                       value={category}
                       onChange={(e) => setCategory(e.target.value)}
-                      className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none"
+                      className="w-full px-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-2xl text-sm focus:outline-none"
                     >
                       {AUTO_SERVICE_CATEGORIES.map(cat => (
                         <option key={cat} value={cat}>{cat}</option>
@@ -335,7 +340,7 @@ export default function ServicesPage({
                       value={unitPrice || ''}
                       onChange={(e) => setUnitPrice(parseFloat(e.target.value) || 0)}
                       placeholder="0,00"
-                      className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none text-right font-mono text-zinc-900 dark:text-white"
+                      className="w-full px-4 py-3 bg-zinc-50 dark:bg-bg border border-zinc-200 dark:border-line rounded-2xl text-sm focus:outline-none text-right font-mono text-zinc-900 dark:text-white"
                       required
                     />
                   </div>
