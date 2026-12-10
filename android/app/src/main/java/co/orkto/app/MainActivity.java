@@ -16,8 +16,14 @@ import com.getcapacitor.BridgeWebViewClient;
  * O WebView só navega dentro do endereço do app (server.url do Capacitor).
  * Tudo o mais abre fora: WhatsApp (wa.me, whatsapp://), telefone (tel:), e-mail (mailto:)
  * e o login do Google, que o Google bloqueia dentro de WebView.
+ *
+ * O login com Google normalmente vem do site pelo plugin Browser (Custom Tab), que não passa
+ * por aqui; o retorno co.orkto.app://auth-callback chega pelo intent-filter do manifesto.
  */
 public class MainActivity extends BridgeActivity {
+
+    /** Esquema do retorno do login com Google (co.orkto.app://auth-callback). */
+    private static final String APP_SCHEME = "co.orkto.app";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,7 +71,12 @@ public class MainActivity extends BridgeActivity {
     private void openOutside(Uri uri) {
         try {
             Intent intent;
-            if ("intent".equalsIgnoreCase(uri.getScheme())) {
+            if (APP_SCHEME.equalsIgnoreCase(uri.getScheme())) {
+                // co.orkto.app://auth-callback é do próprio app: entrega para esta activity,
+                // e o plugin App do Capacitor dispara appUrlOpen para o site concluir o login.
+                intent = new Intent(Intent.ACTION_VIEW, uri);
+                intent.setPackage(getPackageName());
+            } else if ("intent".equalsIgnoreCase(uri.getScheme())) {
                 intent = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME);
                 intent.addCategory(Intent.CATEGORY_BROWSABLE);
                 intent.setComponent(null);

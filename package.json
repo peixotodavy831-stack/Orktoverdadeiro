@@ -42,6 +42,8 @@
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
     "@capacitor/core": "^9.1.1",
     "@radix-ui/react-slot": "^1.2.5",
     "@react-three/fiber": "^9.6.1",
