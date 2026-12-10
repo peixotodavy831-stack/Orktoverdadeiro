@@ -46,3 +46,26 @@ export function metaRecipientMatches(received:unknown,phone:unknown):boolean {
  if(typeof received!=='string'||typeof phone!=='string'||!/^\d{5,30}$/.test(received))return false;
  return received===phone.replace(/\D/g,'');
 }
+
+export type MetaMediaReference={media_id:string;mime_type:string|null;filename:string|null;sha256:string|null;caption:string|null};
+const MEDIA_TYPES=new Set(['image','audio','video','document','sticker']);
+const clean=(value:unknown,max:number)=>typeof value==='string'&&value.trim()?value.trim().slice(0,max):null;
+
+/** Referência da mídia do WhatsApp (id, tipo, nome, legenda). O arquivo em si
+ * não é baixado aqui: baixar exige o token da conexão e um bucket privado. */
+export function metaMediaReference(item:{type:string}&Record<string,unknown>):MetaMediaReference|null{
+ if(!MEDIA_TYPES.has(item.type))return null;
+ const media=item[item.type];
+ if(!media||typeof media!=='object')return null;
+ const m=media as Record<string,unknown>;
+ const id=clean(m.id,300);if(!id)return null;
+ return{media_id:id,mime_type:clean(m.mime_type,120),filename:item.type==='document'?clean(m.filename,240):null,
+  sha256:clean(m.sha256,128),caption:item.type==='sticker'||item.type==='audio'?null:clean(m.caption,1024)};
+}
+
+/** Acrescenta a legenda ao aviso já gravado, sem duplicar em reentregas. */
+export function metaMediaContent(notice:string,ref:MetaMediaReference):string{
+ if(!ref.caption&&!ref.filename)return notice;
+ const extra=[ref.filename?`Arquivo: ${ref.filename}`:null,ref.caption?`Legenda: ${ref.caption}`:null].filter(Boolean).join('\n');
+ return notice.includes(extra)?notice:`${notice}\n${extra}`;
+}

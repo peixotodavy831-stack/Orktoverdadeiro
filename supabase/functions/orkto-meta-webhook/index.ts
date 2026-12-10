@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import {readMetaBody,metaMessageFingerprint,metaReceiptOutcome,metaIngestConfirmed,metaRecipientMatches} from './event-boundary.ts';
+import {readMetaBody,metaMessageFingerprint,metaReceiptOutcome,metaIngestConfirmed,metaRecipientMatches,metaMediaReference,metaMediaContent} from './event-boundary.ts';
 import {shouldPrepareWhatsAppReplyReview,stableWiaId,whatsappReplyReviewDraft} from './wia-review.ts';
 
 const numericId=z.string().regex(/^\d{5,30}$/);
@@ -82,6 +82,21 @@ async function ensureInboundWiaReplyReview(admin:any,input:{workspaceId:string;p
   return !actionError&&!eventError;
 }
 
+/** Grava a referência da mídia e a legenda na mensagem já confirmada.
+ * Melhor esforço: a mensagem e o aviso já estão salvos; uma falha aqui não
+ * pede reentrega da Meta (que duplicaria o trabalho já confirmado). */
+async function attachMediaReference(admin:any,workspaceId:string,stored:unknown,item:{type:string}&Record<string,unknown>){
+  const ref=metaMediaReference(item);if(!ref)return;
+  const row=(Array.isArray(stored)?stored[0]:stored) as {message_id?:string}|null;
+  if(!row?.message_id)return;
+  const {data:current,error}=await admin.from('orkto_messages').select('content,metadata')
+    .eq('workspace_id',workspaceId).eq('id',row.message_id).maybeSingle();
+  if(error||!current)return;
+  const metadata={...(current.metadata&&typeof current.metadata==='object'?current.metadata:{}),media:ref};
+  await admin.from('orkto_messages').update({metadata,content:metaMediaContent(String(current.content||''),ref)})
+    .eq('workspace_id',workspaceId).eq('id',row.message_id);
+}
+
 Deno.serve(async(req:Request)=>{
   const requestId=crypto.randomUUID();
   const verifyToken=Deno.env.get('META_WEBHOOK_VERIFY_TOKEN')||'';
@@ -132,6 +147,7 @@ Deno.serve(async(req:Request)=>{
          retryRequired=true;await admin.rpc('orkto_finish_meta_webhook_event',{p_provider_event_id:eventId,p_claim_token:claim.claim_token,p_status:'failed',p_failure_category:'persistence_error'});
          continue;
       }
+      if(item.type!=='text'&&typeof claim.workspace_id==='string')await attachMediaReference(admin,claim.workspace_id,stored,item as {type:string}&Record<string,unknown>);
       if(item.type==='text'&&typeof claim.workspace_id==='string'&&!await ensureInboundWiaReplyReview(admin,{
         workspaceId:claim.workspace_id,providerEventId:eventId,serviceMode:claim.service_mode,humanTakeover:claim.human_takeover,
       }))retryRequired=true;

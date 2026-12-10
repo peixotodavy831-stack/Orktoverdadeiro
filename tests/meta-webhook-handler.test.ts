@@ -24,6 +24,11 @@ before(async()=>{
   if(path.endsWith('/orkto_finish_meta_webhook_event'))return finishFails?Response.json({message:'fixture unavailable'},{status:503}):Response.json(!finishFalse);
   if(path.endsWith('/orkto_record_meta_receipt'))return Response.json('APPLIED');
   if(path.endsWith('/orkto_channel_send_requests'))return Response.json(sendMissing?null:{id:message,conversation_id:conversation});
+  if(path.endsWith('/orkto_messages')&&url.searchParams.get('id')){
+   assert.equal(url.searchParams.get('workspace_id'),`eq.${workspace}`);assert.equal(url.searchParams.get('id'),`eq.${message}`);
+   if((init?.method||'GET').toUpperCase()==='PATCH')return new Response(null,{status:204});
+   return Response.json({content:'Imagem recebida no WhatsApp. O conteúdo não foi processado pela ORKTO.',metadata:{content_state:'unsupported',provider_message_type:'image'}});
+  }
   if(path.endsWith('/orkto_messages')){
    assert.equal(url.searchParams.get('workspace_id'),`eq.${workspace}`);
    assert.equal(url.searchParams.get('external_event_id'),'eq.wamid.synthetic');
@@ -38,10 +43,11 @@ before(async()=>{
 });
 after(()=>{globalThis.fetch=originalFetch;globalThis.Deno=originalDeno;});
 function reset(){claim='CLAIMED';ingest=[{decision:'APPLIED',conversation_id:conversation,message_id:message}];recipient='5511999990000';finishFails=false;finishFalse=false;sendMissing=false;wiaActionFails=false;serviceMode='manual';humanTakeover=false;messageSentAt=new Date(Date.now()-5_000).toISOString();calls.length=0;}
-function request(kind:'message'|'status'|'image'='message',valid=true){
+function request(kind:'message'|'status'|'image'|'image_caption'='message',valid=true){
  const timestamp=String(Math.floor(Date.parse(messageSentAt)/1000));
  const value={metadata:{phone_number_id:'123456789'},...(kind==='status'?{statuses:[{id:'wamid.synthetic',status:'delivered',timestamp,recipient_id:'5511999990000'}]}:
-  {messages:[{id:'wamid.synthetic',from:'5511999990000',timestamp,type:kind==='image'?'image':'text',text:{body:'Synthetic inbound evidence'}}]})};
+  {messages:[{id:'wamid.synthetic',from:'5511999990000',timestamp,type:kind.startsWith('image')?'image':'text',text:{body:'Synthetic inbound evidence'},
+   ...(kind==='image_caption'?{image:{id:'media.synthetic',mime_type:'image/jpeg',sha256:'abc',caption:'Foto do orçamento'}}:{})}]})};
  const body=JSON.stringify({object:'whatsapp_business_account',entry:[{id:'987654321',changes:[{field:'messages',value}]}]});
  return new Request('https://fixture.invalid/webhook',{method:'POST',body,headers:{'x-hub-signature-256':valid?'sha256='+createHmac('sha256',secret).update(body).digest('hex'):'invalid'}});
 }
@@ -121,4 +127,13 @@ test('receipt preceding send acknowledgement remains retryable and never loses d
  assert.equal(calls.at(-1)?.body.p_failure_category,'send_reference_pending');
  assert.equal(calls.some(call=>call.path.endsWith('/orkto_record_meta_receipt')),false);
  reset();assert.equal((await handler(request('status'))).status,200);
+});
+
+test('media with caption keeps the unsupported marker and stores the media reference and caption',async()=>{
+ reset();assert.equal((await handler(request('image_caption'))).status,200);
+ const patch=calls.find(call=>call.path.endsWith('/orkto_messages')&&call.body?.metadata);
+ assert.equal(patch?.body.metadata.content_state,'unsupported');
+ assert.deepEqual(patch?.body.metadata.media,{media_id:'media.synthetic',mime_type:'image/jpeg',filename:null,sha256:'abc',caption:'Foto do orçamento'});
+ assert.match(patch?.body.content,/Legenda: Foto do orçamento$/);
+ assert.equal(calls.some(call=>call.path.endsWith('/orkto_finish_meta_webhook_event')),false);
 });
