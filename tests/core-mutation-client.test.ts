@@ -182,7 +182,7 @@ test('proposal publication and public decisions use explicit gateways without a 
   assert.match(publicClient, /resolveCoreMutationEndpoint/);
   assert.doesNotMatch(publicClient, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(core, /LEGACY_LINK_DISABLED/);
-  assert.match(core, /Envio externo de proposta está desativado/);
+  assert.match(core, /readQuoteEmailConfig\(process\.env\)/);
 });
 
 test('Quote retention uses the scoped gateway and never returns a raw RPC error', async () => {

@@ -39,6 +39,7 @@ import { createRequestScopedClient } from './tenancy/request-scoped-client.js';
 import { checkPlanLimit, hasPlanFeature, loadWorkspacePlanAccess } from './billing/plan-access.js';
 import { applyPixIntentProviderEvent } from './billing/pix-intent.js';
 import { isQuoteEmailRecipientAuthorized } from './quote-email-policy.js';
+import { buildQuoteEmail, quoteEmailUnavailableMessage, readQuoteEmailConfig } from './quote-email.js';
 import { assertStagingBoundary, stagingPreviewOrigin } from './staging-boundary.js';
 import { logStructured } from './observability/structured-logger.js';
 import { resolvePublicAppBaseUrl } from './public-app-url.js';
@@ -56,8 +57,6 @@ Sentry.init({
   integrations: [Sentry.expressIntegration()],
 });
 
-const resendApiKey = process.env.RESEND_API_KEY?.trim();
-const resend = resendApiKey ? new Resend(resendApiKey) : null;
 
 const app = express();
 
@@ -1559,8 +1558,40 @@ app.post("/api/proposal/generate", authenticate, async (req, res) => {
     proposalId:result.live_quote?.id,version:result.live_quote?.version,idempotentReplay:result.result==='REPLAY'});
 });
 
-app.post("/api/quotes/:quoteId/email", authenticate, async (_req, res) => {
-  return res.status(503).json({ error:'Envio externo de proposta está desativado até configuração e aprovação do canal.', category:'CONFIGURATION_REQUIRED' });
+app.post("/api/quotes/:quoteId/email", authenticate, async (req, res) => {
+  // OFF by default: ORKTO_QUOTE_EMAIL_ENABLED=true plus RESEND_API_KEY and
+  // RESEND_FROM are required. Missing configuration never reaches Resend.
+  const emailConfig = readQuoteEmailConfig(process.env);
+  if (emailConfig.state !== 'configured_not_verified')
+    return res.status(503).json({ error: quoteEmailUnavailableMessage(emailConfig), category:'CONFIGURATION_REQUIRED' });
+  const parsed = z.object({ to:z.string().trim().email().max(254), subject:z.string().trim().min(1).max(200),
+    message:z.string().trim().min(1).max(5000) }).strict().safeParse(req.body);
+  if (!z.string().uuid().safeParse(req.params.quoteId).success || !parsed.success)
+    return res.status(400).json({ error:'Confira o e-mail, o assunto e a mensagem.', category:'VALIDATION_FAILED' });
+  if (!supabase) return res.status(503).json({ error:'Banco de dados indisponível.', category:'CONFIGURATION_REQUIRED' });
+  const tenantContext = requireTenantContext(req);
+  const { data:quote, error } = await supabase.from('quotes').select('id,client_email')
+    .eq('id', req.params.quoteId).eq('workspace_id', tenantContext.workspaceId).is('archived_at', null).maybeSingle();
+  if (error) return res.status(503).json({ error:'Não foi possível carregar o orçamento.', category:'persistence_unavailable', requestId:req.requestId });
+  if (!quote) return res.status(404).json({ error:'Orçamento não encontrado.', category:'NOT_FOUND' });
+  if (!isQuoteEmailRecipientAuthorized(parsed.data.to, quote.client_email))
+    return res.status(400).json({ error:'O e-mail precisa ser o mesmo cadastrado no cliente do orçamento.', category:'RECIPIENT_NOT_AUTHORIZED' });
+  // Same idempotent gateway as "Gerar link": a retry replays the same link.
+  const published = await invokeCoreMutation(req, res, { id:tenantContext.workspaceId }, 'PUBLISH_LIVE_QUOTE', { quoteId:req.params.quoteId });
+  if (!published) return;
+  const link = new URL(published.publicPath!, resolvePublicAppBaseUrl()).toString();
+  const content = buildQuoteEmail({ subject:parsed.data.subject, message:parsed.data.message, link });
+  try {
+    const { data, error:sendError } = await new Resend(emailConfig.apiKey!).emails.send({
+      from:emailConfig.from!, to:[parsed.data.to], subject:content.subject, text:content.text, html:content.html,
+    }, { idempotencyKey:`quote-email/${req.get('x-idempotency-key') || req.requestId}` });
+    if (sendError || !data?.id) throw Object.assign(new Error('resend_rejected'), { code:(sendError as { name?: string } | null)?.name || 'resend_rejected' });
+    logStructured('info', 'quote.email_sent', { requestId:req.requestId, providerMessageId:data.id });
+    return res.status(202).json({ success:true, link, providerMessageId:data.id });
+  } catch (sendFailure) {
+    logStructured('error', 'quote.email_failed', { requestId:req.requestId, errorCode:(sendFailure as { code?: string })?.code || 'unknown' });
+    return res.status(502).json({ error:'O provedor de e-mail recusou o envio. O link da proposta continua válido para envio manual.', category:'PROVIDER_REJECTED', link, requestId:req.requestId });
+  }
 });
 
 app.get("/api/proposal/:slug", (_req, res) => {

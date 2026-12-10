@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { readQuoteEmailConfig } from './quote-email.js';
 import { buildConversationAssistance } from './orkto-core/conversation-assistance.js';
 import type { Express, Request, RequestHandler, Response } from 'express';
 import { z } from 'zod';
@@ -459,7 +460,7 @@ export function registerOperationalRoutes(app: Express, authenticate: RequestHan
       const whatsappRuntime=await invokeCoreMutation(req,res,context,'READ_WHATSAPP_CONNECTION',{});
       if(!whatsappRuntime)return;
       if(!whatsappRuntime.whatsapp)return res.status(503).json({error:'Estado do WhatsApp não confirmado.',category:'configuration_required'});
-      return res.json({data:{wia,whatsapp:whatsappRuntime.whatsapp,billing:{state:'configuration_required',checkoutEnabled:false},canManage:['owner','admin'].includes(context.role)}});
+      return res.json({data:{wia,whatsapp:whatsappRuntime.whatsapp,billing:{state:'configuration_required',checkoutEnabled:false},email:{state:readQuoteEmailConfig(process.env).state},canManage:['owner','admin'].includes(context.role)}});
     } catch {return res.status(503).json({error:'Não foi possível consultar as integrações.',category:'configuration_required'});}
   });
 

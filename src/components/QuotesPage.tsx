@@ -25,6 +25,7 @@ import {
 import { Quote, SavedClient, UserProfile } from '../types';
 import { formatBRL, formatPhone, getCleanPhoneForWhatsApp } from '../utils/format';
 import { supabase } from '../lib/supabase';
+import { completeQuotePublication, pendingQuotePublicationKey } from '../lib/quote-publication-key';
 import WiaInline from './wia/WiaInline';
 
 interface QuotesPageProps {
@@ -112,31 +113,54 @@ export default function QuotesPage({
     }
   };
 
-  const handleShareWhatsApp = (e: React.MouseEvent, quote: Quote) => {
-    e.stopPropagation();
-    const cleanPhone = getCleanPhoneForWhatsApp(quote.clientPhone);
-    const viewPath = `/q/${quote.id}`;
-    const viewLink = `${window.location.origin}${viewPath}`;
-    
-    // Custom WhatsApp message
-    const defaultTemplate = userProfile?.whatsappTemplate || 
-      `Olá *[CLIENT_NAME]*, aqui está o seu orçamento para *[SERVICE_TYPE]*.\n\n*Total: [TOTAL]*\n\nClique no link para aprovar seu orçamento digital de forma rápida:\n*[LINK]*`;
-    
-    const formattedMsg = defaultTemplate
-      .replace(/\[CLIENT_NAME\]/g, quote.clientName)
-      .replace(/\[SERVICE_TYPE\]/g, quote.clientVehicleOrService || 'Serviços Especializados')
-      .replace(/\[TOTAL\]/g, formatBRL(quote.total))
-      .replace(/\[LINK\]/g, viewLink);
-
-    const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(formattedMsg)}`;
-    window.open(whatsappUrl, '_blank');
+  // Public proposal links are only valid after publication through the server
+  // (/proposta-viva/<token>). The same per-quote key makes retries replay the
+  // same link instead of creating another one.
+  const publishQuoteLink = async (quote: Quote): Promise<string> => {
+    const token = (await supabase.auth.getSession()).data.session?.access_token;
+    if (!token) throw new Error('Sessão expirada. Faça login novamente.');
+    const response = await fetch('/api/proposal/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'x-idempotency-key': pendingQuotePublicationKey(quote.id) },
+      body: JSON.stringify({ quoteId: quote.id }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data?.link) throw new Error(data?.error || 'Não foi possível gerar o link da proposta.');
+    completeQuotePublication(quote.id);
+    return data.link as string;
   };
 
-  const handleCopyLink = (e: React.MouseEvent, quote: Quote) => {
+  const handleShareWhatsApp = async (e: React.MouseEvent, quote: Quote) => {
     e.stopPropagation();
-    const link = `${window.location.origin}/q/${quote.id}`;
-    navigator.clipboard.writeText(link);
-    alert('Link interativo copiado com sucesso!');
+    const cleanPhone = getCleanPhoneForWhatsApp(quote.clientPhone);
+    // Open the window synchronously so mobile browsers do not block it.
+    const whatsappWindow = window.open('about:blank', '_blank');
+    try {
+      const viewLink = await publishQuoteLink(quote);
+      const defaultTemplate = userProfile?.whatsappTemplate ||
+        `Olá *[CLIENT_NAME]*, aqui está o seu orçamento para *[SERVICE_TYPE]*.\n\n*Total: [TOTAL]*\n\nClique no link para aprovar seu orçamento digital de forma rápida:\n*[LINK]*`;
+      const formattedMsg = defaultTemplate
+        .replace(/\[CLIENT_NAME\]/g, quote.clientName)
+        .replace(/\[SERVICE_TYPE\]/g, quote.clientVehicleOrService || 'Serviços Especializados')
+        .replace(/\[TOTAL\]/g, formatBRL(quote.total))
+        .replace(/\[LINK\]/g, viewLink);
+      const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(formattedMsg)}`;
+      if (whatsappWindow) whatsappWindow.location.href = whatsappUrl; else window.location.href = whatsappUrl;
+    } catch (err) {
+      whatsappWindow?.close();
+      alert(err instanceof Error ? err.message : 'Não foi possível gerar o link da proposta.');
+    }
+  };
+
+  const handleCopyLink = async (e: React.MouseEvent, quote: Quote) => {
+    e.stopPropagation();
+    try {
+      const link = await publishQuoteLink(quote);
+      await navigator.clipboard.writeText(link);
+      alert('Link interativo copiado com sucesso!');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Não foi possível copiar o link da proposta.');
+    }
   };
 
   const handleEmailButtonClick = (e: React.MouseEvent, quote: Quote) => {
@@ -149,13 +173,10 @@ export default function QuotesPage({
     // Fill default email body template message
     const message = `Olá [CLIENT_NAME],\n\nAqui está a nossa proposta comercial para o projeto/serviço "[SERVICE_TYPE]".\n\nPor favor, visualize todos os detalhes, valores e efetue o aceite digital seguro acessando o link:\n[LINK]\n\nAtenciosamente,\n${userProfile?.companyName || 'Nossa Empresa'}`;
     
-    // Auto replace placeholders with details
-    const viewPath = `/q/${quote.id}`;
-    const viewLink = `${window.location.origin}${viewPath}`;
+    // [LINK] stays in the text: the server swaps it for the published link.
     const filledMessage = message
       .replace(/\[CLIENT_NAME\]/g, quote.clientName)
-      .replace(/\[SERVICE_TYPE\]/g, quote.clientVehicleOrService || 'Serviços Especializados')
-      .replace(/\[LINK\]/g, viewLink);
+      .replace(/\[SERVICE_TYPE\]/g, quote.clientVehicleOrService || 'Serviços Especializados');
 
     setEmailMessageText(filledMessage);
     setActiveEmailQuote(quote);
@@ -176,89 +197,11 @@ export default function QuotesPage({
       const token = (await supabase.auth.getSession()).data.session?.access_token;
       if (!token) throw new Error('Sessão expirada. Faça login novamente.');
 
-      const viewLink = `${window.location.origin}/q/${activeEmailQuote.id}`;
-      // Replace [LINK] if still in message or render safe br tags
-      const formattedText = emailMessageText
-        .replace(/\[LINK\]/g, `<a href="${viewLink}" style="color:#FF9F1C; font-weight:bold; text-decoration:underline;">${viewLink}</a>`)
-        .replace(/\n/g, '<br/>');
-
-      // Create rich HTML email layout
-      const itemsHtml = activeEmailQuote.items.map(item => {
-        const itemSub = item.quantity * item.unitPrice;
-        const itemDisc = itemSub * (item.discount / 100);
-        const itemTotal = itemSub - itemDisc;
-        return `
-          <tr style="border-bottom: 1px solid #e1e1e1;">
-            <td style="padding: 10px 8px; font-size: 13px; color: #333333;"><strong>${item.name}</strong><br/><span style="font-size:11px;color:#777777">${item.description || ''}</span></td>
-            <td style="padding: 10px 8px; font-size: 13px; color: #555555; text-align: center;">${item.quantity}</td>
-            <td style="padding: 10px 8px; font-size: 13px; color: #555555; text-align: right;">${formatBRL(item.unitPrice)}</td>
-            <td style="padding: 10px 8px; font-size: 13px; color: #111111; text-align: right; font-weight: bold;">${formatBRL(itemTotal)}</td>
-          </tr>
-        `;
-      }).join('');
-
-      const htmlBody = `
-        <div style="font-family: Arial, sans-serif; background-color: #f7f7f9; padding: 30px 15px; color: #222222;">
-          <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
-            <div style="height: 6px; background-color: ${userProfile?.quoteColor || '#FF9F1C'};"></div>
-            
-            <div style="padding: 24px;">
-              <div style="margin-bottom: 24px; text-align: center;">
-                ${userProfile?.companyLogo ? `<img src="${userProfile.companyLogo}" alt="Logo" style="max-height: 44px; margin-bottom: 12px; object-fit: contain;" />` : ''}
-                <h1 style="font-size: 18px; font-weight: bold; color: #111111; margin: 0;">${userProfile?.companyName || 'Estabelecimento Comercial'}</h1>
-              </div>
-
-              <div style="font-size: 14px; color: #444444; line-height: 1.6; margin-bottom: 24px; padding: 16px; background-color: #f9f9fb; border-radius: 8px; border-left: 3px solid ${userProfile?.quoteColor || '#FF9F1C'};">
-                ${formattedText}
-              </div>
-
-              <h2 style="font-size: 11px; font-weight: bold; color: #999999; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px; border-bottom: 1px solid #eeeeee; padding-bottom: 4px;">Detalhamento da Proposta</h2>
-              <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
-                <thead>
-                  <tr style="border-bottom: 2px solid #eeeeee;">
-                    <th style="padding: 6px; text-align: left; font-size: 11px; text-transform: uppercase; color: #999999;">Item</th>
-                    <th style="padding: 6px; text-align: center; font-size: 11px; text-transform: uppercase; color: #999999;">Qtd</th>
-                    <th style="padding: 6px; text-align: right; font-size: 11px; text-transform: uppercase; color: #999999;">Unitário</th>
-                    <th style="padding: 6px; text-align: right; font-size: 11px; text-transform: uppercase; color: #999999;">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${itemsHtml}
-                </tbody>
-              </table>
-
-              <div style="border-top: 1px solid #eeeeee; padding-top: 12px; font-size: 13px;">
-                <div style="display: flex; justify-content: space-between; color: #666666; margin-bottom: 4px;">
-                  <span>Subtotal:</span>
-                  <span style="font-family: monospace;">${formatBRL(activeEmailQuote.subtotal)}</span>
-                </div>
-                ${activeEmailQuote.discountTotal > 0 ? `
-                <div style="display: flex; justify-content: space-between; color: #2e7d32; font-weight: bold; margin-bottom: 4px;">
-                  <span>Desconto:</span>
-                  <span style="font-family: monospace;">-${formatBRL(activeEmailQuote.discountTotal)}</span>
-                </div>
-                ` : ''}
-                <div style="display: flex; justify-content: space-between; font-size: 15px; font-weight: bold; color: #111111; border-top: 1px solid #f0f0f0; margin-top: 4px; padding-top: 6px;">
-                  <span>Valor Total:</span>
-                  <span style="font-family: monospace; color: #111111;">${formatBRL(activeEmailQuote.total)}</span>
-                </div>
-              </div>
-
-              <div style="text-align: center; margin-top: 32px; margin-bottom: 16px;">
-                <a href="${viewLink}" target="_blank" style="display: inline-block; padding: 12px 28px; background-color: #10b981; color: #ffffff; text-decoration: none; font-weight: bold; border-radius: 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; box-shadow: 0 4px 6px rgba(16,185,129,0.15);">Visualizar e Aprovar Online</a>
-              </div>
-
-              <div style="font-size: 10px; color: #aaaaaa; text-align: center; line-height: 1.4; margin-top: 24px; border-top: 1px solid #eeeeee; padding-top: 16px;">
-                Este e-mail foi gerado e enviado de forma automática e integrada através do sistema ORKTO.
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-
       const response = await fetch(`/api/quotes/${activeEmailQuote.id}/email`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        // Same publication key as "Gerar link": the server publishes (or
+        // replays) the live proposal and e-mails that exact link.
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'x-idempotency-key': pendingQuotePublicationKey(activeEmailQuote.id) },
         body: JSON.stringify({
           to: clientEmailInput,
           subject: emailSubject,
@@ -267,6 +210,7 @@ export default function QuotesPage({
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Não foi possível enviar o e-mail.');
+      completeQuotePublication(activeEmailQuote.id);
       alert('Proposta enviada por e-mail com sucesso!');
       setActiveEmailQuote(null);
     } catch (err: any) {
@@ -818,7 +762,7 @@ export default function QuotesPage({
                     className="w-full p-4 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-orange-500 text-zinc-900 dark:text-zinc-100 leading-relaxed font-sans"
                   />
                   <div className="p-3 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-100 dark:border-zinc-800 text-[10px] text-zinc-400 font-bold">
-                    💡 O sistema anexa de forma automática um elegante detalhamento comercial e o link para aprovação digital do cliente na parte inferior.
+                    💡 [LINK] é trocado pelo link seguro da proposta no envio. Se você apagar [LINK], o link vai no final do e-mail.
                   </div>
                 </div>
               </div>
