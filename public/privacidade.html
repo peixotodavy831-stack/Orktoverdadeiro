@@ -26,7 +26,8 @@
     <li><strong>Perfil:</strong> profissão, endereço, logo da empresa, chave PIX</li>
     <li><strong>Uso:</strong> orçamentos criados, clientes cadastrados, histórico de serviços</li>
     <li><strong>Pagamento:</strong> dados processados pelo Asaas (não armazenamos dados de cartão)</li>
-    <li><strong>Navegação:</strong> páginas acessadas, tempo de sessão (via Umami Analytics)</li>
+    <li><strong>Navegação:</strong> páginas acessadas e tempo de sessão, de forma agregada e sem cookies (via Umami Analytics)</li>
+    <li><strong>Erros técnicos:</strong> quando ocorre um erro, um relatório técnico com o texto da tela mascarado (via Sentry)</li>
   </ul>
 
   <h2>2. Finalidade dos Dados</h2>
@@ -37,8 +38,10 @@
   <ul>
     <li><strong>Asaas</strong> — processamento de pagamentos</li>
     <li><strong>Supabase</strong> — banco de dados e autenticação</li>
+    <li><strong>Google</strong> — login com conta Google e, quando a WIA está ligada, processamento de IA (Gemini)</li>
+    <li><strong>Meta</strong> — envio e recebimento de mensagens, quando você conecta o WhatsApp</li>
     <li><strong>Vercel</strong> — hospedagem</li>
-    <li><strong>Sentry</strong> — monitoramento de erros (dados anônimos)</li>
+    <li><strong>Sentry</strong> — monitoramento de erros (sem dados pessoais; textos e campos da tela mascarados)</li>
     <li><strong>Umami</strong> — analytics anônimo</li>
     <li><strong>Resend</strong> — envio de emails</li>
   </ul>
@@ -56,8 +59,8 @@
   </ul>
   <p>Para exercer seus direitos, entre em contato pelo email abaixo.</p>
 
-  <h2>6. Cookies</h2>
-  <p>Utilizamos cookies essenciais para autenticação. Não usamos cookies de rastreamento de terceiros.</p>
+  <h2>6. Cookies e armazenamento local</h2>
+  <p>Não usamos cookies de rastreamento nem de publicidade. Para manter você conectado, o navegador guarda a sua sessão de login no armazenamento local (localStorage), que é essencial para o funcionamento do serviço e é apagado quando você sai da conta. A medição de audiência (Umami) não usa cookies nem identifica você. Ao conectar o WhatsApp, a tela de login da Meta pode usar os cookies próprios da Meta.</p>
 
   <h2>7. Exclusão de Conta</h2>
   <p>Você pode excluir sua conta a qualquer momento enviando um email. Os dados serão removidos em até 30 dias.</p>

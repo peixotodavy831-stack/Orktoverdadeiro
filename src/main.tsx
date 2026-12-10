@@ -28,14 +28,17 @@ if (!isTodayPrototype && sentryDsn) Sentry.init({
   dsn: sentryDsn,
   integrations: [
     Sentry.browserTracingIntegration(),
-    Sentry.replayIntegration(),
+    // Replay records only around an error, with every text, input and media
+    // masked, so it never captures customer data on screen.
+    Sentry.replayIntegration({ maskAllText: true, maskAllInputs: true, blockAllMedia: true }),
   ],
   // 100% das sessões gerava custo e ruído; a taxa vem do ambiente (padrão 5%).
   tracesSampleRate: Number(import.meta.env.VITE_SENTRY_TRACES_SAMPLE_RATE ?? 0.05),
   tracePropagationTargets: ["localhost", /^https:\/\/orkto\.vercel\.app/],
-  replaysSessionSampleRate: 0.1,
+  replaysSessionSampleRate: 0,
   replaysOnErrorSampleRate: 1.0,
   enableLogs: true,
+  sendDefaultPii: false,
 });
 
 createRoot(document.getElementById('root')!).render(
