@@ -317,11 +317,8 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                         <button
                           onClick={async () => {
                             try {
-                              const { supabase } = await import('../../lib/supabase');
-                              const { error } = await supabase.auth.signInWithOAuth({
-                                provider: 'google',
-                                options: { redirectTo: window.location.origin },
-                              });
+                              const { startGoogleSignIn } = await import('../../lib/native-auth');
+                              const { error } = await startGoogleSignIn(window.location.origin);
                               if (error) {
                                 setAuthError('Não foi possível entrar com o Google. Tente novamente.');
                               }
@@ -552,11 +549,8 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                         <button
                           onClick={async () => {
                             try {
-                              const { supabase } = await import('../../lib/supabase');
-                              const { error } = await supabase.auth.signInWithOAuth({
-                                provider: 'google',
-                                options: { redirectTo: window.location.origin },
-                              });
+                              const { startGoogleSignIn } = await import('../../lib/native-auth');
+                              const { error } = await startGoogleSignIn(window.location.origin);
                               if (error) {
                                 setAuthError('Não foi possível cadastrar com o Google. Tente novamente.');
                               }
