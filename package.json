@@ -36,9 +36,15 @@
     "start": "node dist/server.cjs",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "lint:edge": "node scripts/typecheck-edge.mjs"
+    "lint:edge": "node scripts/typecheck-edge.mjs",
+    "android:sync": "cap sync android",
+    "android:icons": "powershell -ExecutionPolicy Bypass -File scripts/android-icons.ps1"
   },
   "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/core": "^9.1.1",
     "@radix-ui/react-slot": "^1.2.5",
     "@react-three/fiber": "^9.6.1",
     "@sentry/node": "^10.65.0",
@@ -74,6 +80,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.1.1",
     "@playwright/test": "^1.63.0",
     "@types/cors": "^2.8.19",
     "fflate": "0.8.3",
