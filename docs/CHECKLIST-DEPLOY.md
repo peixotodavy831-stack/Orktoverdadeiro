@@ -32,11 +32,12 @@ No [SQL Editor do Supabase](https://supabase.com/dashboard/project/_/sql):
 ### Preparar env vars na Vercel
 Vercel → Settings → Environment Variables → adicione:
 
+> **Não** adicione `SUPABASE_SERVICE_ROLE_KEY` na Vercel nem em nenhuma variável `VITE_*`. Ela dá acesso total ao banco; os runners administrativos recebem essa chave de um cofre de segredos separado (veja `.env.example`).
+
 | Key | Valor | Env |
 |-----|-------|-----|
 | `VITE_SUPABASE_URL` | `https://xxx.supabase.co` | All |
 | `VITE_SUPABASE_ANON_KEY` | `eyJ...` | All |
-| `SUPABASE_SERVICE_ROLE_KEY` | `eyJ...` | All |
 | `APP_URL` | `https://orkto.com` | Production |
 | `ASAAS_ENVIRONMENT` | `production` | Production |
 | `ASAAS_ENVIRONMENT` | `sandbox` | Preview |

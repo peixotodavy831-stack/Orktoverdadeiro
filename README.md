@@ -1,6 +1,6 @@
 # ORKTO
 
-> Direção do produto e instruções para agentes: [`docs/ORKTO_MASTER.md`](docs/ORKTO_MASTER.md), [`AGENTS.md`](AGENTS.md) e [`docs/00_GOVERNANCE/SOURCE_OF_TRUTH.md`](docs/00_GOVERNANCE/SOURCE_OF_TRUTH.md). O estado comprovado e as lacunas atuais estão em [`docs/05_ENGINEERING/ORKTO_CURRENT_STATE.md`](docs/05_ENGINEERING/ORKTO_CURRENT_STATE.md) e [`docs/05_ENGINEERING/ORKTO_IMPLEMENTATION_GAP.md`](docs/05_ENGINEERING/ORKTO_IMPLEMENTATION_GAP.md).
+> Direção do produto e instruções para agentes: [`docs/ORKTO_MASTER.md`](docs/ORKTO_MASTER.md) e [`docs/00_GOVERNANCE/SOURCE_OF_TRUTH.md`](docs/00_GOVERNANCE/SOURCE_OF_TRUTH.md). O estado comprovado e as lacunas atuais estão em [`docs/05_ENGINEERING/ORKTO_CURRENT_STATE.md`](docs/05_ENGINEERING/ORKTO_CURRENT_STATE.md) e no [checklist do que falta](docs/05_ENGINEERING/ORKTO_HUMAN_ACTION_BACKLOG.md).
 
 A **ORKTO** é uma plataforma AI-native de **operação comercial conversacional**.
 
