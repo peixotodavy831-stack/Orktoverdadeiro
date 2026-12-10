@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
+import {getPostgresConnection,assertMigrationTargetAllowed,psqlExecutable,psqlEnvironment} from '../../scripts/lib/postgres-cli.mjs';
+const connection=getPostgresConnection();assertMigrationTargetAllowed('local',connection);
+function sql(query,allowError=false){return new Promise((resolve,reject)=>{
+ const child=spawn(psqlExecutable(),['-X','-w','-q','-t','-A','-v','ON_ERROR_STOP=1','-c',query],{env:psqlEnvironment(connection),windowsHide:true});
+ let out='',err='';child.stdout.on('data',v=>out+=v);child.stderr.on('data',v=>err+=v);
+ child.on('error',reject);child.on('exit',code=>{if(code&&!allowError)reject(new Error(err));else resolve({code,out:out.trim(),err});});
+});}
+const actor='97000000-0000-4000-8000-000000000001',request=randomUUID();
+await sql(`insert into auth.users(id,email,raw_user_meta_data) values('${actor}','wia-concurrency@example.invalid','{}');`);
+const claim=(trace,fp)=>`select public.orkto_wia_claim_request('${actor}','${actor}','${trace}','sales_agent','${request}',100,'${fp.repeat(64)}')->>'result';`;
+let trace=randomUUID();
+const same=await Promise.all([sql('begin;'+claim(trace,'a')+'select pg_sleep(0.5);commit;'),sql(claim(trace,'a'))]);
+assert.equal(same.filter(r=>r.out.includes('STARTED')).length,1);assert.equal(same.filter(r=>r.out.includes('REPLAY')).length,1);
+trace=randomUUID();
+const conflict=await Promise.all([sql('begin;'+claim(trace,'a')+'select pg_sleep(0.5);commit;',true),sql(claim(trace,'b'),true)]);
+assert.equal(conflict.filter(r=>r.code===0).length,1);assert.equal(conflict.filter(r=>r.err.includes('ORKTO_IDEMPOTENCY_CONFLICT')).length,1);
+trace=randomUUID();await sql(claim(trace,'c'));
+await sql(`insert into public.orkto_pulso_ledger(workspace_id,period_start,request_key,policy_version,operation_class,reserved_milli,state) values('${actor}',current_date,'${trace}',1,'normal',1000,'reserved');`);
+const payload=JSON.stringify({contextRefs:[],path:'model',mode:'live',decision:{action:'request_approval',messageDraft:'Review this draft',sourceIds:[],confidenceSignal:'low',requiresApproval:true,reasonCode:'fixture_review'},usage:{provider:'fixture',model:'fixture',taskType:'standard',promptTokens:1,cachedInputTokens:0,completionTokens:1,totalTokens:2,latencyMs:1,gateway:'fixture'},toolExecutions:[]});
+const finish=`select public.orkto_wia_finish_request('${actor}','${actor}','${trace}','sales_agent','succeeded','${payload}'::jsonb,'${request}')->>'result';`;
+const finished=await Promise.all([sql('begin;'+finish+'select pg_sleep(0.5);commit;'),sql(finish)]);
+assert.equal(finished.filter(r=>r.out.includes('COMPLETED')).length,1);assert.equal(finished.filter(r=>r.out.includes('REPLAY')).length,1);
+const action=(await sql(`select id from public.orkto_wia_actions where workspace_id='${actor}' and idempotency_key='wia-action:${trace}';`)).out;
+const approve=`select public.orkto_wia_decide_command('${actor}','${actor}','${action}','APPROVE','${request}','')->>'result';`;
+const approved=await Promise.all([sql('begin;'+approve+'select pg_sleep(0.5);commit;'),sql(approve)]);
+assert.equal(approved.filter(r=>r.out.includes('EXECUTED')).length,1);assert.equal(approved.filter(r=>r.out.includes('REPLAY')).length,1);
+const counts=JSON.parse((await sql(`select jsonb_build_object('usage',(select count(*) from public.orkto_model_usage where workspace_id='${actor}' and trace_id='${trace}'),'tasks',(select count(*) from public.orkto_tasks where workspace_id='${actor}' and idempotency_key='approved-action:${action}'),'consumed',(select count(*) from public.orkto_pulso_ledger where workspace_id='${actor}' and request_key='${trace}' and state='consumed'));`)).out);
+assert.deepEqual(counts,{usage:1,tasks:1,consumed:1});
+console.log(JSON.stringify({status:'PASS',connections:'independent psql processes',scenarios:['same request race','different payload race','completion race','approval race'],counts}));

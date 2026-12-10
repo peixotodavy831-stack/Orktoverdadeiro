@@ -1,4 +1,8 @@
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /p/
+Disallow: /proposta-viva/
+Disallow: /orkto-wrapped/
 
-Sitemap: https://orktoverdadeiro-production.up.railway.app/sitemap.xml
+Sitemap: __ORKTO_PUBLIC_ORIGIN__/sitemap.xml

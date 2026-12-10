@@ -1,0 +1,2 @@
+{"error":"Não autorizado. Faça login novamente."}
+HTTP_STATUS=401

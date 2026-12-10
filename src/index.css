@@ -1,8 +1,16 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./product/design/tokens.css";
+@import "./product/design/today-glass.css";
+@import "./product/design/product-glass.css";
+@import "./product/design/product-refinement.css";
+@import "./brand-access.css";
+@import "./product/design/mobile-operations.css";
+@import "./product/design/wia-chat.css";
+@source not "../.tmp-safe-build-*/**";
 
-@variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -30,5 +38,26 @@
 
   ::-webkit-scrollbar-thumb {
     @apply bg-zinc-200 dark:bg-zinc-800 rounded-full border-2 border-zinc-50 dark:border-zinc-950 hover:bg-zinc-300 dark:hover:bg-zinc-700 transition-colors;
+  }
+}
+
+/*
+ * Acessibilidade global (portado da Onda 1, item 2):
+ * - foco visível para quem navega pelo teclado; especificidade zero (:where),
+ *   então qualquer estilo de foco do componente continua valendo;
+ * - "reduzir movimento" do sistema desliga animações e transições CSS
+ *   (as animações do motion seguem o MotionConfig em main.tsx).
+ */
+:where(a, button, [role="button"], [role="menuitem"], [role="tab"], input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--color-brand-orange);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

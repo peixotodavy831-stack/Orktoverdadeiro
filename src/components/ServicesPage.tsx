@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import {useModalFocus} from '../product/ui/use-modal-focus';
+import React, { useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Briefcase, 
@@ -15,24 +16,27 @@ import {
   TrendingUp,
   AlertCircle
 } from 'lucide-react';
-import { SavedService, AUTO_SERVICE_CATEGORIES, Timestamp } from '../types';
+import { SavedService, Timestamp } from '../types';
 import { formatBRL, formatCurrency } from '../utils/format';
 
 interface ServicesPageProps {
   services: SavedService[];
   userId: string;
-  onServiceAdded: (service: SavedService) => void;
-  onServiceUpdated: (service: SavedService) => void;
-  onServiceDeleted: (serviceId: string) => void;
+  onPrepareWithWia?: (message: string) => void;
+  onServiceAdded: (service: SavedService) => Promise<void> | void;
+  onServiceUpdated: (service: SavedService) => Promise<void> | void;
+  onServiceDeleted: (serviceId: string) => Promise<void> | void;
 }
 
 export default function ServicesPage({ 
-  services, 
+  services,
+  onPrepareWithWia,
   userId, 
   onServiceAdded, 
   onServiceUpdated, 
   onServiceDeleted 
 }: ServicesPageProps) {
+  const categories = Array.from(new Set(['Serviços', 'Produtos', 'Outros', ...services.map(item => item.category).filter(Boolean)]));
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -41,8 +45,11 @@ export default function ServicesPage({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [unitPrice, setUnitPrice] = useState<number>(0);
-  const [category, setCategory] = useState(AUTO_SERVICE_CATEGORIES[0]);
+  const [category, setCategory] = useState('Serviços');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [writeError, setWriteError] = useState('');
+  const formRef=useRef<HTMLDivElement>(null);
+  useModalFocus(isAddOpen,()=>{if(!isSubmitting)setIsAddOpen(false);},formRef);
 
   // Quick Inline Editing State (lets users change prices instantly on the list!)
   const [inlineEditingId, setInlineEditingId] = useState<string | null>(null);
@@ -53,6 +60,7 @@ export default function ServicesPage({
     if (!name.trim()) return;
 
     setIsSubmitting(true);
+    setWriteError('');
     try {
       const serviceId = 'sv_' + Math.random().toString(36).substring(2, 9);
       const newService: SavedService = {
@@ -66,15 +74,15 @@ export default function ServicesPage({
         updatedAt: Timestamp.now()
       };
 
-      onServiceAdded(newService);
+      await onServiceAdded(newService);
       setIsAddOpen(false);
       // Reset form
       setName('');
       setDescription('');
       setUnitPrice(0);
-      setCategory(AUTO_SERVICE_CATEGORIES[0]);
+      setCategory('Serviços');
     } catch (err) {
-      console.error(err);
+      setWriteError(err instanceof Error ? err.message : 'Não foi possível salvar o item do catálogo.');
     } finally {
       setIsSubmitting(false);
     }
@@ -90,20 +98,21 @@ export default function ServicesPage({
     if (isNaN(updatedPrice) || updatedPrice < 0) return;
 
     try {
-      onServiceUpdated({ ...service, unitPrice: updatedPrice, updatedAt: Timestamp.now() });
+      await onServiceUpdated({ ...service, unitPrice: updatedPrice, updatedAt: Timestamp.now() });
     } catch (err) {
-      console.error(err);
+      setWriteError(err instanceof Error ? err.message : 'Não foi possível atualizar o preço.');
     } finally {
       setInlineEditingId(null);
     }
   };
 
   const handleDeleteService = async (serviceId: string) => {
-    if (!window.confirm('Excluir este serviço do catálogo permanente?')) return;
+    if (!window.confirm('Arquivar este serviço? Ele deixará de aparecer no catálogo ativo, mas referências e histórico serão preservados.')) return;
     try {
-      onServiceDeleted(serviceId);
+      setWriteError('');
+      await onServiceDeleted(serviceId);
     } catch (err) {
-      console.error(err);
+      setWriteError(err instanceof Error ? err.message : 'Não foi possível arquivar o serviço.');
     }
   };
 
@@ -120,10 +129,10 @@ export default function ServicesPage({
       <header className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-display font-extrabold tracking-tight text-zinc-900 dark:text-white">
-            Catálogo de Serviços
+            Catálogo da empresa
           </h1>
           <p className="text-zinc-500 dark:text-zinc-400 text-sm">
-            Cadastre os serviços e itens recorrentes padrão para preencher novos orçamentos em 1 clique.
+            Organize os serviços, produtos e preços usados nas suas propostas.
           </p>
         </div>
 
@@ -132,14 +141,16 @@ export default function ServicesPage({
           className="flex items-center justify-center gap-2 px-5 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-2xl text-sm font-bold transition-all shadow-md shadow-orange-500/10 active:scale-95"
         >
           <Plus className="w-5 h-5" />
-          Cadastrar Modelo
+          Adicionar item
         </button>
       </header>
+      {writeError && <p role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-300">{writeError}</p>}
 
+      {onPrepareWithWia && <section className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 orkto-product-border"><p className="max-w-xl text-sm orkto-product-muted">Precisa organizar uma oferta? Peça uma sugestão à WIA e revise os dados antes de cadastrar.</p><button type="button" className="min-h-11 rounded-full border px-4 orkto-product-border" onClick={() => onPrepareWithWia('Ajude a organizar uma oferta para o catálogo da minha empresa. Pergunte quais serviços ou produtos vendo, o escopo e os preços aprovados. Não invente valores nem confirme cadastros que não foram salvos.')}>Organizar com a WIA</button></section>}
       {/* Filter and Search Layout columns split */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
         {/* Category Filters (Left on desktop) */}
-        <div className="lg:col-span-1 space-y-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-5 shadow-sm">
+        <div className="hidden lg:block lg:col-span-1 space-y-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-5 shadow-sm">
           <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-widest px-1 mb-4 flex items-center gap-1.5">
             <Layers className="w-4 h-4 text-orange-500" />
             Filtrar Categorias
@@ -153,7 +164,7 @@ export default function ServicesPage({
           </button>
           
           <div className="border-t border-zinc-100 dark:border-zinc-800/80 pt-2 space-y-1">
-            {AUTO_SERVICE_CATEGORIES.map(cat => {
+            {categories.map(cat => {
               const count = services.filter(s => s.category === cat).length;
               return (
                 <button
@@ -171,13 +182,15 @@ export default function ServicesPage({
 
         {/* Catalog templates listing (Right side) - 3 cols */}
         <div className="lg:col-span-3 space-y-4">
+          <div className="space-y-2 lg:hidden"><label htmlFor="catalog-category-mobile" className="block text-sm font-semibold">Filtrar categoria</label><select id="catalog-category-mobile" value={selectedCategory} onChange={event=>setSelectedCategory(event.target.value)} className="min-h-11 w-full rounded-xl border px-3 py-2 orkto-product-control orkto-product-border"><option value="all">Todas as categorias ({services.length})</option>{categories.map(cat=><option key={cat} value={cat}>{cat} ({services.filter(item=>item.category===cat).length})</option>)}</select></div>
           <div className="relative">
             <Search className="w-5 h-5 text-zinc-400 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               type="text"
+              aria-label="Buscar itens no catálogo"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar serviço no catálogo pelo nome ou detalhes..."
+              placeholder="Buscar item por nome ou descrição…"
               className="w-full pl-12 pr-4 py-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all font-medium dark:text-white"
             />
           </div>
@@ -188,12 +201,12 @@ export default function ServicesPage({
                 <div className="w-16 h-16 bg-zinc-50 dark:bg-zinc-800 rounded-full flex items-center justify-center mx-auto mb-4">
                   <Briefcase className="w-8 h-8 text-zinc-300 dark:text-zinc-650" />
                 </div>
-                <p className="text-zinc-500 dark:text-zinc-400 font-bold mb-1">Filtro de Serviços Vazio</p>
+                <p className="text-zinc-500 dark:text-zinc-400 font-bold mb-1">Nenhum item encontrado</p>
                 <button
                   onClick={() => setIsAddOpen(true)}
                   className="text-xs text-orange-500 hover:underline font-bold mt-2"
                 >
-                  Criar primeiro modelo agora
+                  Adicionar primeiro item
                 </button>
               </div>
             ) : (
@@ -275,23 +288,29 @@ export default function ServicesPage({
       {/* Creational Dialog modal */}
       <AnimatePresence>
         {isAddOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[130] flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-zinc-950/60 backdrop-blur-sm" onClick={() => setIsAddOpen(false)} />
             <motion.div
+              ref={formRef}
+              tabIndex={-1}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="service-model-dialog-title"
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
-              className="relative w-full max-w-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[32px] p-8 shadow-2xl overflow-hidden outline-none"
+              className="orkto-scroll-dialog relative w-full max-w-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[32px] p-8 shadow-2xl overflow-hidden outline-none"
             >
               <div className="flex justify-between items-center mb-6">
-                <h3 className="text-xl font-bold font-display text-zinc-900 dark:text-white">Cadastrar Modelo</h3>
-                <button onClick={() => setIsAddOpen(false)} className="p-1 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-450"><X className="w-5 h-5" /></button>
+                <h3 id="service-model-dialog-title" className="text-xl font-bold font-display text-zinc-900 dark:text-white">Adicionar item</h3>
+                <button type="button" aria-label="Fechar cadastro de modelo" onClick={() => setIsAddOpen(false)} className="p-1 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-450"><X className="w-5 h-5" /></button>
               </div>
 
               <form onSubmit={handleCreateService} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">Nome do Serviço / Item *</label>
+                  <label htmlFor="service-model-name" className="block text-xs font-bold orkto-product-muted uppercase tracking-wider mb-1.5">Nome do produto ou serviço *</label>
                   <input
+                    id="service-model-name" data-autofocus="true"
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -302,8 +321,9 @@ export default function ServicesPage({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">Descrição / Marca Modelo</label>
+                  <label htmlFor="service-model-description" className="block text-xs font-bold orkto-product-muted uppercase tracking-wider mb-1.5">Descrição do item</label>
                   <input
+                    id="service-model-description"
                     type="text"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
@@ -314,21 +334,23 @@ export default function ServicesPage({
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">Categoria *</label>
+                    <label htmlFor="service-model-category" className="block text-xs font-bold orkto-product-muted uppercase tracking-wider mb-1.5">Categoria *</label>
                     <select
+                      id="service-model-category"
                       value={category}
                       onChange={(e) => setCategory(e.target.value)}
                       className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none"
                     >
-                      {AUTO_SERVICE_CATEGORIES.map(cat => (
+                      {categories.map(cat => (
                         <option key={cat} value={cat}>{cat}</option>
                       ))}
                     </select>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1.5">Preço Base (R$) *</label>
+                    <label htmlFor="service-model-price" className="block text-xs font-bold orkto-product-muted uppercase tracking-wider mb-1.5">Preço Base (R$) *</label>
                     <input
+                      id="service-model-price"
                       type="number"
                       step="0.01"
                       min="0"
@@ -354,7 +376,7 @@ export default function ServicesPage({
                     disabled={isSubmitting}
                     className="flex-1 py-3.5 bg-orange-500 hover:bg-orange-600 font-bold text-xs text-white rounded-xl flex justify-center items-center gap-1.5"
                   >
-                    Salvar Modelo
+                    Salvar item
                   </button>
                 </div>
               </form>

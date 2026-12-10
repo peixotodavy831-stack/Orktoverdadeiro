@@ -1,0 +1,11 @@
+{
+  "status": "error",
+  "reason": "deploy_failed",
+  "message": "Your Team exceeded our fair use limits and has been blocked.",
+  "next": [
+    {
+      "command": "vercel deploy --scope peixoto-s-projects1",
+      "when": "retry deploy"
+    }
+  ]
+}

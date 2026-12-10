@@ -1,0 +1,218 @@
+[
+  {
+    "name": "initial_secure_orkto_schema",
+    "version": "20260928131458"
+  },
+  {
+    "name": "v20260906145611_harden_billing_and_profiles",
+    "version": "20260928131541"
+  },
+  {
+    "name": "v20260908094252_quote_retention",
+    "version": "20260928131548"
+  },
+  {
+    "name": "v20260908094655_quote_retention_cleanup",
+    "version": "20260928131556"
+  },
+  {
+    "name": "v20260908184808_launch_hardening_verified_empty_legacy_columns",
+    "version": "20260928131605"
+  },
+  {
+    "name": "v20260908184908_launch_hardening_followup",
+    "version": "20260928131621"
+  },
+  {
+    "name": "v20260923225648_create_tony_persistent_memory",
+    "version": "20260928131629"
+  },
+  {
+    "name": "v20260924000000_orkto_conversations_and_messages",
+    "version": "20260928131636"
+  },
+  {
+    "name": "v20260925000100_wiaos_model_usage",
+    "version": "20260928131643"
+  },
+  {
+    "name": "v20260926000100_internal_finance_pok",
+    "version": "20260928131658"
+  },
+  {
+    "name": "v20260926192349_orkto_full_operational_v01",
+    "version": "20260928131708"
+  },
+  {
+    "name": "v20260927120000_workspace_legacy_ownership",
+    "version": "20260928131718"
+  },
+  {
+    "name": "v20260927150000_core_commercial_relations",
+    "version": "20260928131734"
+  },
+  {
+    "name": "v20260927160000_sussurro_recipient_acl",
+    "version": "20260928131741"
+  },
+  {
+    "name": "v20260927170000_billing_finance_convergence",
+    "version": "20260928131751"
+  },
+  {
+    "name": "v20260927180000_advanced_convergence6",
+    "version": "20260928131759"
+  },
+  {
+    "name": "v20260928120000_security_reconciliation",
+    "version": "20260928131806"
+  },
+  {
+    "name": "v20260928130000_durable_payment_and_delivery_ledgers",
+    "version": "20261003154759"
+  },
+  {
+    "name": "core_client_mutation_gateway",
+    "version": "20261003234603"
+  },
+  {
+    "name": "core_client_update_archive_gateway",
+    "version": "20261003235926"
+  },
+  {
+    "name": "core_catalog_mutation_gateway",
+    "version": "20261004002118"
+  },
+  {
+    "name": "core_deal_mutation_gateway",
+    "version": "20261004134254"
+  },
+  {
+    "name": "core_wia_decision_gateway",
+    "version": "20261004135551"
+  },
+  {
+    "name": "core_quote_create_gateway",
+    "version": "20261004141437"
+  },
+  {
+    "name": "core_inbox_priority_gateway",
+    "version": "20261004142530"
+  },
+  {
+    "name": "core_quote_customer_match_guard",
+    "version": "20261005005001"
+  },
+  {
+    "name": "core_profile_onboarding_gateway",
+    "version": "20261006162956"
+  },
+  {
+    "name": "core_inbox_state_gateway",
+    "version": "20261007005135"
+  },
+  {
+    "name": "core_quote_archive_gateway",
+    "version": "20261007191704"
+  },
+  {
+    "name": "core_quote_update_gateway",
+    "version": "20261007195003"
+  },
+  {
+    "name": "quote_legacy_link_invalidation",
+    "version": "20261007200807"
+  },
+  {
+    "name": "core_deal_outcome_gateway",
+    "version": "20261008143233"
+  },
+  {
+    "name": "core_wia_prepare_gateway",
+    "version": "20261008163842"
+  },
+  {
+    "name": "core_live_quote_gateway",
+    "version": "20261008233224"
+  },
+  {
+    "name": "core_quote_retention_gateway",
+    "version": "20261009002424"
+  },
+  {
+    "name": "quote_retention_workspace_plan",
+    "version": "20261009003103"
+  },
+  {
+    "name": "core_approval_task_decision_gateway",
+    "version": "20261009181636"
+  },
+  {
+    "name": "core_contact_mutation_gateway",
+    "version": "20261009190740"
+  },
+  {
+    "name": "live_quote_audit_actor_fix",
+    "version": "20261010160255"
+  },
+  {
+    "name": "live_quote_publication_state",
+    "version": "20261010162031"
+  },
+  {
+    "name": "auth_profile_provisioning",
+    "version": "20261010222227"
+  },
+  {
+    "name": "google_only_closed_pilot",
+    "version": "20261014152341"
+  },
+  {
+    "name": "restrict_pilot_recovery_to_synthetic_scope",
+    "version": "20261014152518"
+  },
+  {
+    "name": "google_pilot_gate_fails_closed",
+    "version": "20261015163447"
+  },
+  {
+    "name": "personal_profile_gateway",
+    "version": "20261015231624"
+  },
+  {
+    "name": "wia_request_provenance",
+    "version": "20261016020000"
+  },
+  {
+    "name": "meta_whatsapp_connections",
+    "version": "20261016045231"
+  },
+  {
+    "name": "meta_whatsapp_performance_indexes",
+    "version": "20261016050000"
+  },
+  {
+    "name": "commercial_billing_pulso",
+    "version": "20261016154435"
+  },
+  {
+    "name": "billing_native_lifecycle",
+    "version": "20261016183159"
+  },
+  {
+    "name": "wia_private_chat_history",
+    "version": "20261030150210"
+  },
+  {
+    "name": "meta_unique_client_match",
+    "version": "20261030151119"
+  },
+  {
+    "name": "meta_disconnect_guard",
+    "version": "20261030151122"
+  },
+  {
+    "name": "meta_unsupported_message_notice",
+    "version": "20261030151228"
+  }
+]

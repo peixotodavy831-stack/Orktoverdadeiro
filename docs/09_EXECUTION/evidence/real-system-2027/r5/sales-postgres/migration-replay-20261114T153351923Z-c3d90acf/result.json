@@ -1,0 +1,566 @@
+{
+  "runId": "migration-replay-20261114T153406252Z-c45a4498",
+  "status": "FAIL",
+  "phase": "SECURITY_ASSERTIONS",
+  "startedAt": "2026-11-14T15:34:06.289Z",
+  "endedAt": "2026-11-14T15:34:28.682Z",
+  "target": "local",
+  "postgres": {
+    "server_version": "17.12",
+    "server_version_num": 170012,
+    "server_version_full": "PostgreSQL 17.12 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit"
+  },
+  "connection": {
+    "host": "127.0.0.1",
+    "port": "9212",
+    "user": "postgres",
+    "database": "postgres"
+  },
+  "expectedMigrationCount": 56,
+  "discoveredMigrationCount": 56,
+  "appliedMigrationCount": 56,
+  "startAfter": "",
+  "candidateStatus": "NOT_APPLICABLE",
+  "securityStatus": "NOT_RUN",
+  "migrations": [
+    {
+      "name": "20260905220031_initial_secure_orkto_schema.sql",
+      "version": "20260905220031",
+      "sha256": "9d92b7107486a944ae58001c4c33d207c6bad656ef7234dc00e6e11105ab16ac",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:07.304Z",
+      "endedAt": "2026-11-14T15:34:07.751Z",
+      "error": null
+    },
+    {
+      "name": "20260906145611_harden_billing_and_profiles.sql",
+      "version": "20260906145611",
+      "sha256": "62f7e293ffda2092de626077caf7f41086d9d7e76ce9e6ec3b937750596aa5c9",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:07.751Z",
+      "endedAt": "2026-11-14T15:34:08.380Z",
+      "error": null
+    },
+    {
+      "name": "20260908094252_quote_retention.sql",
+      "version": "20260908094252",
+      "sha256": "9c36a555b21453645105a4b8404dbb3092f3ad75ce0ecc77de95975b3c4c93c9",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:08.380Z",
+      "endedAt": "2026-11-14T15:34:08.877Z",
+      "error": null
+    },
+    {
+      "name": "20260908094655_quote_retention_cleanup.sql",
+      "version": "20260908094655",
+      "sha256": "8f1c0922256a31f0df36d6434b393617c5a5ff72fa62a3e9145337d95dbb27d5",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:08.877Z",
+      "endedAt": "2026-11-14T15:34:09.134Z",
+      "error": null
+    },
+    {
+      "name": "20260908184808_launch_hardening_verified_empty_legacy_columns.sql",
+      "version": "20260908184808",
+      "sha256": "338c0c6cff694624f8c945e0a8c8d74dffe794a126381d883d147caf6b721706",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:09.134Z",
+      "endedAt": "2026-11-14T15:34:09.403Z",
+      "error": null
+    },
+    {
+      "name": "20260908184908_launch_hardening_followup.sql",
+      "version": "20260908184908",
+      "sha256": "7d6982cd9c92cd9b4952f7b5d7c95317c5c2d45f8ff1007d951cafc5d17b656f",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:09.403Z",
+      "endedAt": "2026-11-14T15:34:09.631Z",
+      "error": null
+    },
+    {
+      "name": "20260923225648_create_tony_persistent_memory.sql",
+      "version": "20260923225648",
+      "sha256": "c6d8145b447ccdb50bc1b29ebecbd42b95cc91ff81d8d14609e0ced8f5250afa",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:09.631Z",
+      "endedAt": "2026-11-14T15:34:09.863Z",
+      "error": null
+    },
+    {
+      "name": "20260924000000_orkto_conversations_and_messages.sql",
+      "version": "20260924000000",
+      "sha256": "1b1d9ba65c8bb255c9a3731a1950425496515637817881ca1edb911ec1d388fd",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:09.863Z",
+      "endedAt": "2026-11-14T15:34:10.146Z",
+      "error": null
+    },
+    {
+      "name": "20260925000100_wiaos_model_usage.sql",
+      "version": "20260925000100",
+      "sha256": "e68db8a96191c6b39ed4593dd3a4cfee2130891161ac1d964bdd8d2167f8a722",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:10.146Z",
+      "endedAt": "2026-11-14T15:34:10.499Z",
+      "error": null
+    },
+    {
+      "name": "20260926000100_internal_finance_pok.sql",
+      "version": "20260926000100",
+      "sha256": "f86879bdd1d7c8e45c06df7a04a13b1a6bdb266e508714c2febd37969db72eac",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:10.499Z",
+      "endedAt": "2026-11-14T15:34:10.986Z",
+      "error": null
+    },
+    {
+      "name": "20260926192349_orkto_full_operational_v01.sql",
+      "version": "20260926192349",
+      "sha256": "7477df343416449cac89e83a84b8e7a6cc22958e619f330cad331fd81fda3054",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:10.986Z",
+      "endedAt": "2026-11-14T15:34:11.538Z",
+      "error": null
+    },
+    {
+      "name": "20260927120000_workspace_legacy_ownership.sql",
+      "version": "20260927120000",
+      "sha256": "44557ae2449a5a4c2a44c2533864e03f2211016e423a4299116a5294efd0f63b",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:11.539Z",
+      "endedAt": "2026-11-14T15:34:12.081Z",
+      "error": null
+    },
+    {
+      "name": "20260927150000_core_commercial_relations.sql",
+      "version": "20260927150000",
+      "sha256": "2c428a2f95d34b207a4a23888c3b2ff058e018c9c98256911d2b92858e7c5cd1",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:12.081Z",
+      "endedAt": "2026-11-14T15:34:12.575Z",
+      "error": null
+    },
+    {
+      "name": "20260927160000_sussurro_recipient_acl.sql",
+      "version": "20260927160000",
+      "sha256": "32f9ab59e735d659cb2cd20b52b4acaf432a9338a8cf3c2327347e28ed26f549",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:12.575Z",
+      "endedAt": "2026-11-14T15:34:12.916Z",
+      "error": null
+    },
+    {
+      "name": "20260927170000_billing_finance_convergence.sql",
+      "version": "20260927170000",
+      "sha256": "2cc23d38176d51f99b3b477f3730b23da34d0cf9aaf74cbfd0561559303c5bf4",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:12.916Z",
+      "endedAt": "2026-11-14T15:34:13.386Z",
+      "error": null
+    },
+    {
+      "name": "20260927180000_advanced_convergence6.sql",
+      "version": "20260927180000",
+      "sha256": "868ef0acde34f8c418abb881b588916026b783842065848056242c42db504e01",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:13.386Z",
+      "endedAt": "2026-11-14T15:34:13.744Z",
+      "error": null
+    },
+    {
+      "name": "20260928120000_security_reconciliation.sql",
+      "version": "20260928120000",
+      "sha256": "96684377537661d30c7a9dbac7efd30a00b554cbf99f4511e565bc3bd50effef",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:13.744Z",
+      "endedAt": "2026-11-14T15:34:14.097Z",
+      "error": null
+    },
+    {
+      "name": "20260928130000_durable_payment_and_delivery_ledgers.sql",
+      "version": "20260928130000",
+      "sha256": "103354a8fe3290fe38de7796b8be1ae38d4aafffcd76bd700e9b1c9ad7b7edde",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:14.097Z",
+      "endedAt": "2026-11-14T15:34:14.478Z",
+      "error": null
+    },
+    {
+      "name": "20261003234000_core_client_mutation_gateway.sql",
+      "version": "20261003234000",
+      "sha256": "9447ddaba553251dffe64776660c093dd0970bbf89b19a3a8f25bbf3621b3fd9",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:14.478Z",
+      "endedAt": "2026-11-14T15:34:14.772Z",
+      "error": null
+    },
+    {
+      "name": "20261004000000_core_client_update_archive_gateway.sql",
+      "version": "20261004000000",
+      "sha256": "2e062c87139524b045236702a92a8db1d25578f1aae22b5c985bb911ca5a5a10",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:14.772Z",
+      "endedAt": "2026-11-14T15:34:15.205Z",
+      "error": null
+    },
+    {
+      "name": "20261004002000_core_catalog_mutation_gateway.sql",
+      "version": "20261004002000",
+      "sha256": "cad1ceb5d5b7431ff467a7a7bbf716f10c3da8029e5f98694f7bd072b71d9c12",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:15.205Z",
+      "endedAt": "2026-11-14T15:34:15.613Z",
+      "error": null
+    },
+    {
+      "name": "20261004004000_core_deal_mutation_gateway.sql",
+      "version": "20261004004000",
+      "sha256": "f125c2d423df66bccdf49114997e1963c2b1a94a8e729c1c6d67e9004cac7d3f",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:15.613Z",
+      "endedAt": "2026-11-14T15:34:15.963Z",
+      "error": null
+    },
+    {
+      "name": "20261004010000_core_wia_decision_gateway.sql",
+      "version": "20261004010000",
+      "sha256": "86127c721f85c2de8288ebd0a7df2db19eebb907bb347b83ed49c11e4322beb1",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:15.963Z",
+      "endedAt": "2026-11-14T15:34:16.447Z",
+      "error": null
+    },
+    {
+      "name": "20261004012000_core_quote_create_gateway.sql",
+      "version": "20261004012000",
+      "sha256": "ef33c25f650bbd1204328a6619f120b086003d0a04795b26a8d81999e0724c6a",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:16.447Z",
+      "endedAt": "2026-11-14T15:34:16.921Z",
+      "error": null
+    },
+    {
+      "name": "20261004014000_core_inbox_priority_gateway.sql",
+      "version": "20261004014000",
+      "sha256": "e12331873f332d38f51ded80076d4adafd15954ccfaba8d34f43f0dd8fb41d9f",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:16.921Z",
+      "endedAt": "2026-11-14T15:34:17.410Z",
+      "error": null
+    },
+    {
+      "name": "20261004020000_core_quote_customer_match_guard.sql",
+      "version": "20261004020000",
+      "sha256": "e864d4f7981344bc1ecbd21b946cdec8b30a3cbb32388b890177d92f582f957f",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:17.410Z",
+      "endedAt": "2026-11-14T15:34:17.791Z",
+      "error": null
+    },
+    {
+      "name": "20261005010000_core_profile_onboarding_gateway.sql",
+      "version": "20261005010000",
+      "sha256": "5426026ed7129d837e161df79b524c9bf67faec277a5e2d61cc55c488ab58df6",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:17.791Z",
+      "endedAt": "2026-11-14T15:34:18.152Z",
+      "error": null
+    },
+    {
+      "name": "20261007003905_core_inbox_state_gateway.sql",
+      "version": "20261007003905",
+      "sha256": "7f550ada984d331a4248d3b622bfb1d38049aa2a53304e68a4c167e7440fd7f1",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:18.152Z",
+      "endedAt": "2026-11-14T15:34:18.478Z",
+      "error": null
+    },
+    {
+      "name": "20261007010000_core_quote_archive_gateway.sql",
+      "version": "20261007010000",
+      "sha256": "1c3a9df5507ebb9f0c1cf6eb3d375a19dc9e193157ab3211416edfc10594b0ed",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:18.478Z",
+      "endedAt": "2026-11-14T15:34:18.747Z",
+      "error": null
+    },
+    {
+      "name": "20261007020000_core_quote_update_gateway.sql",
+      "version": "20261007020000",
+      "sha256": "cd80c289f066b197f710d496fa94f735954fecde2951ee5c09cae1ea1e3c8c80",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:18.747Z",
+      "endedAt": "2026-11-14T15:34:18.966Z",
+      "error": null
+    },
+    {
+      "name": "20261007030000_quote_legacy_link_invalidation.sql",
+      "version": "20261007030000",
+      "sha256": "ec1f4f40a659a4f137a574b5268e5756c9df17ebe03e2a3ec8469b5fe77da877",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:18.966Z",
+      "endedAt": "2026-11-14T15:34:19.202Z",
+      "error": null
+    },
+    {
+      "name": "20261007040000_core_deal_outcome_gateway.sql",
+      "version": "20261007040000",
+      "sha256": "f62f2fd0a1e77cbbb91d1d51d3cdd05b2b7d3dbb5b432961b7146990b2c31ca4",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:19.202Z",
+      "endedAt": "2026-11-14T15:34:19.728Z",
+      "error": null
+    },
+    {
+      "name": "20261008000000_core_wia_prepare_gateway.sql",
+      "version": "20261008000000",
+      "sha256": "52fc2b25ea16b590575a3b29184a839ea8c031aacf99d8cf872ff054cbf748c8",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:19.728Z",
+      "endedAt": "2026-11-14T15:34:19.964Z",
+      "error": null
+    },
+    {
+      "name": "20261008010000_core_live_quote_gateway.sql",
+      "version": "20261008010000",
+      "sha256": "269d4f73458720c2fc0e3282688b8b05c6ce3c52be60f826cc3689a4acbef367",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:19.964Z",
+      "endedAt": "2026-11-14T15:34:20.220Z",
+      "error": null
+    },
+    {
+      "name": "20261009000000_core_quote_retention_gateway.sql",
+      "version": "20261009000000",
+      "sha256": "e1078541de7a13b62254f42bab7511081aef5e1203d3305624d4c7f65233eb06",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:20.220Z",
+      "endedAt": "2026-11-14T15:34:20.475Z",
+      "error": null
+    },
+    {
+      "name": "20261009010000_quote_retention_workspace_plan.sql",
+      "version": "20261009010000",
+      "sha256": "824ab166cd00402f106f9edfdf8dd749449aaace9ee01fec0b18e2871bdb8a61",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:20.475Z",
+      "endedAt": "2026-11-14T15:34:20.700Z",
+      "error": null
+    },
+    {
+      "name": "20261009175400_core_approval_task_decision_gateway.sql",
+      "version": "20261009175400",
+      "sha256": "1e405ddb6c3415a9d988dd148c308b6172a095e67db1b7731d559c0c7a812468",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:20.700Z",
+      "endedAt": "2026-11-14T15:34:20.953Z",
+      "error": null
+    },
+    {
+      "name": "20261009190000_core_contact_mutation_gateway.sql",
+      "version": "20261009190000",
+      "sha256": "756f6a4a134d893027b1bec4b5bc302e35f107f663025ef45076cef14e3fa8d6",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:20.953Z",
+      "endedAt": "2026-11-14T15:34:21.198Z",
+      "error": null
+    },
+    {
+      "name": "20261010160000_live_quote_audit_actor_fix.sql",
+      "version": "20261010160000",
+      "sha256": "4f6fe61637077b45a850a424caf4458ce88ad068a294d2886e2c74b881f38680",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:21.198Z",
+      "endedAt": "2026-11-14T15:34:21.501Z",
+      "error": null
+    },
+    {
+      "name": "20261010170000_live_quote_publication_state.sql",
+      "version": "20261010170000",
+      "sha256": "458141cb489758165fd8fea63ab7760f3fa96852c496455ef15768e87279dcfa",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:21.501Z",
+      "endedAt": "2026-11-14T15:34:21.729Z",
+      "error": null
+    },
+    {
+      "name": "20261010180000_auth_profile_provisioning.sql",
+      "version": "20261010180000",
+      "sha256": "cbac47121edd1fdd42b18fd74bcff2f1bbcaaa1197010b357370bb6410143189",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:21.729Z",
+      "endedAt": "2026-11-14T15:34:21.978Z",
+      "error": null
+    },
+    {
+      "name": "20261014145836_google_only_closed_pilot.sql",
+      "version": "20261014145836",
+      "sha256": "cf63c9b41e045e9c6686e7c3bbf4f816d31973bac204e500166b451bebbab4a0",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:21.978Z",
+      "endedAt": "2026-11-14T15:34:22.270Z",
+      "error": null
+    },
+    {
+      "name": "20261014152518_restrict_pilot_recovery_to_synthetic_scope.sql",
+      "version": "20261014152518",
+      "sha256": "e6688f783b424917e9b026aedebf57259d529edad31d43cb455f328584a18c35",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:22.270Z",
+      "endedAt": "2026-11-14T15:34:22.533Z",
+      "error": null
+    },
+    {
+      "name": "20261014160000_google_pilot_gate_fails_closed.sql",
+      "version": "20261014160000",
+      "sha256": "0e270ab99981f128e1617408f667e4c2cd23ca0733342dba5db77a16eafe255c",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:22.533Z",
+      "endedAt": "2026-11-14T15:34:22.786Z",
+      "error": null
+    },
+    {
+      "name": "20261016010000_personal_profile_gateway.sql",
+      "version": "20261016010000",
+      "sha256": "12735b92f3327f3b8376a7b47d617455a0b2838db1d7122118a1560e7389eafa",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:22.786Z",
+      "endedAt": "2026-11-14T15:34:23.054Z",
+      "error": null
+    },
+    {
+      "name": "20261016020000_wia_request_provenance.sql",
+      "version": "20261016020000",
+      "sha256": "a51a3c7e932faaf6daf8fecdb1055d054a03d25d05916e6a176d960a482e1258",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:23.054Z",
+      "endedAt": "2026-11-14T15:34:23.277Z",
+      "error": null
+    },
+    {
+      "name": "20261016030000_meta_whatsapp_connections.sql",
+      "version": "20261016030000",
+      "sha256": "fa154b94c7e8aae6dcd626c69975746562eb22694424aed3b0bab2b3ca3f7432",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:23.277Z",
+      "endedAt": "2026-11-14T15:34:23.565Z",
+      "error": null
+    },
+    {
+      "name": "20261016050000_meta_whatsapp_performance_indexes.sql",
+      "version": "20261016050000",
+      "sha256": "6e46bfa3dbe23fef63166e8fb92dd6315f7b85243e9a37424e4ba1c08afa85ca",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:23.565Z",
+      "endedAt": "2026-11-14T15:34:23.799Z",
+      "error": null
+    },
+    {
+      "name": "20261016060000_commercial_billing_pulso.sql",
+      "version": "20261016060000",
+      "sha256": "aaba842e2303947f47f2ac0cb6ad1f264dca0b90becbd4a8f0248244b9ebb093",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:23.799Z",
+      "endedAt": "2026-11-14T15:34:24.092Z",
+      "error": null
+    },
+    {
+      "name": "20261016182215_billing_native_lifecycle.sql",
+      "version": "20261016182215",
+      "sha256": "6f2d9e1eaab9baebc8038d1de1804efe32b2a9b3fce5bf6ab16e4351447c25c6",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:24.092Z",
+      "endedAt": "2026-11-14T15:34:24.372Z",
+      "error": null
+    },
+    {
+      "name": "20261023162021_meta_unique_client_match.sql",
+      "version": "20261023162021",
+      "sha256": "7f80a967668d167a8e0f157dc61883134c72f417ae3c06c3a84bf86f91d5abd4",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:24.372Z",
+      "endedAt": "2026-11-14T15:34:24.598Z",
+      "error": null
+    },
+    {
+      "name": "20261026164542_meta_disconnect_guard.sql",
+      "version": "20261026164542",
+      "sha256": "e43f3052d8a913ff28b14b94bce9693797fd48e016ae3a5c8188ca4835748ff0",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:24.598Z",
+      "endedAt": "2026-11-14T15:34:24.815Z",
+      "error": null
+    },
+    {
+      "name": "20261027111004_meta_unsupported_message_notice.sql",
+      "version": "20261027111004",
+      "sha256": "0d9916aa1b0b07822f37c6c8b7773654b2fd17ff9a7ddf55c84f80f285e37c03",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:24.815Z",
+      "endedAt": "2026-11-14T15:34:25.040Z",
+      "error": null
+    },
+    {
+      "name": "20261029224850_wia_private_chat_history.sql",
+      "version": "20261029224850",
+      "sha256": "67b777002eae4d6308534f7edb57bc377bf7796e983c426fd195287de003d144",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:25.040Z",
+      "endedAt": "2026-11-14T15:34:25.275Z",
+      "error": null
+    },
+    {
+      "name": "20261113143102_wia_atomic_completion.sql",
+      "version": "20261113143102",
+      "sha256": "fc5b68ec512d64305aaefdea01632997f99873329532a73d40f95a8f60cbc197",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:25.275Z",
+      "endedAt": "2026-11-14T15:34:25.671Z",
+      "error": null
+    },
+    {
+      "name": "20261114151736_wia_sales_confirmation.sql",
+      "version": "20261114151736",
+      "sha256": "4215d5a04393503ed27c09b3a2aa9e8ee0a0dd452d0a1d8f1932e666a00b820a",
+      "status": "PASS",
+      "startedAt": "2026-11-14T15:34:25.671Z",
+      "endedAt": "2026-11-14T15:34:26.085Z",
+      "error": null
+    }
+  ],
+  "assertions": [
+    {
+      "name": "RLS and browser grants",
+      "status": "PASS"
+    },
+    {
+      "name": "workspace memberships and legacy backfills",
+      "status": "PASS"
+    },
+    {
+      "name": "tenant A/B isolation and cross-tenant constraints",
+      "status": "PASS"
+    },
+    {
+      "name": "constraints, foreign keys, and indexes",
+      "status": "PASS"
+    },
+    {
+      "name": "legacy rows and trigger restoration",
+      "status": "PASS"
+    },
+    {
+      "name": "Starter active proposal limit: fixture 1 + 4 = 5; next rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "Scale entitlement and expired-trial rejection",
+      "status": "PASS"
+    }
+  ],
+  "inventory": null,
+  "inventorySha256": null,
+  "remoteComparison": "NOT_EVALUATED_IN_REPLAY",
+  "authGate": "MANUAL_AUTH_CONFIGURATION_REQUIRED",
+  "failure": "Security contract and negative assertions failed with exit code 3:\npsql:C:/Users/sobooa7iqytvqheo/Documents/Codex/Orktoverdeiro-real-system-2027/supabase/tests/assert_wia_request_provenance.sql:2: WARNING:  there is already a transaction in progress\r\npsql:C:/Users/sobooa7iqytvqheo/Documents/Codex/Orktoverdeiro-real-system-2027/supabase/tests/assert_wia_sales.sql:62: ERROR:  new row for relation \"orkto_audit_log\" violates check constraint \"orkto_audit_log_actor_type_check\"\r\nDETAIL:  Failing row contains (50fbcdc6-0bda-4b1e-91ba-2196b5dafff0, 97000000-0000-4000-8000-000000000001, null, null, wia.sale.confirmed, user, 97000000-0000-4000-8000-000000000001, 8e30e54f-17d0-4dbe-953e-d9ecdf133172, {\"run_id\": \"e14368a7-1fef-496f-abb2-b31b3d8f3ef7\", \"deal_id\": \"1..., 2026-11-14 12:34:28.404449-03, 97000000-0000-4000-8000-000000000001).\r\nCONTEXT:  SQL statement \"insert into public.orkto_audit_log(user_id,workspace_id,event_type,actor_type,actor_id,trace_id,event_data)\r\n values(p_actor_user_id,p_workspace_id,'wia.sale.confirmed','user',p_actor_user_id::text,v_run.trace_id,\r\n  jsonb_build_object('run_id',p_run_id,'deal_id',v_deal#>>'{deal,id}','client_id',v_client.id,'request_id',p_request_id))\"\r\nPL/pgSQL function public.orkto_confirm_wia_sale_command(uuid,uuid,text,uuid,text,uuid,uuid,text) line 77 at SQL statement\r\nPL/pgSQL function inline_code_block line 27 at assignment\r\n\nBEGIN\r\nINSERT 0 2\r\nCREATE FUNCTION\r\nCREATE TRIGGER\r\nDO\r\nROLLBACK\r\nBEGIN\r\nDO\r\nDO\r\nDO\r\nDO\r\nSET\r\nDO\r\nRESET\r\nDO\r\nINSERT 0 1\r\nDO\r\nDELETE 1\r\nDELETE 1\r\nDELETE 1\r\nSET\r\n              set_config              \r\n--------------------------------------\r\n eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee\r\n(1 row)\r\n\r\nDO\r\nRESET\r\nSET\r\n              set_config              \r\n--------------------------------------\r\n aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\r\n(1 row)\r\n\r\nDO\r\n              set_config              \r\n--------------------------------------\r\n bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\r\n(1 row)\r\n\r\nDO\r\nRESET\r\nSET\r\nDO\r\nRESET\r\nROLLBACK\r\nBEGIN\r\nINSERT 0 3\r\nINSERT 0 1\r\nDO\r\n              set_config              \r\n--------------------------------------\r\n 97500000-0000-4000-8000-000000000001\r\n(1 row)\r\n\r\nSET\r\nDO\r\nRESET\r\n              set_config              \r\n--------------------------------------\r\n 97500000-0000-4000-8000-000000000002\r\n(1 row)\r\n\r\nSET\r\nDO\r\nRESET\r\nROLLBACK\r\nBEGIN\r\nDO\r\nROLLBACK\r\nBEGIN\r\nINSERT 0 2\r\nINSERT 0 1\r\nINSERT 0 3\r\nSET\r\n              set_config              \r\n--------------------------------------\r\n 97000000-0000-4000-8000-000000000001\r\n(1 row)\r\n\r\n                              set_config                               \r\n-----------------------------------------------------------------------\r\n {\"sub\":\"97000000-0000-4000-8000-000000000001\",\"role\":\"authenticated\"}\r\n(1 row)\r\n\r\nDO\r\nRESET\r\nROLLBACK\r\nBEGIN\r\nINSERT 0 2\r\nCREATE FUNCTION\r\nCREATE TRIGGER\r\n"
+}

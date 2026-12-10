@@ -8,8 +8,6 @@ import {
   Plus, 
   Trash2, 
   CheckCircle, 
-  Send, 
-  Copy, 
   Download, 
   Calendar, 
   ChevronRight, 
@@ -19,14 +17,12 @@ import {
   DollarSign,
   AlertCircle,
   Clock,
-  Printer,
-  ExternalLink,
   Mail,
   Briefcase,
   Sparkles
 } from 'lucide-react';
 import { Quote, QuoteItem, SavedClient, SavedService, UserProfile, Timestamp } from '../types';
-import { formatCurrency, formatBRL, formatPhone, getCleanPhoneForWhatsApp } from '../utils/format';
+import { formatCurrency, formatBRL, formatPhone } from '../utils/format';
 import { improveQuoteCopy, QuoteTone } from '../lib/localCopywriter';
 import { supabase } from '../lib/supabase';
 
@@ -58,6 +54,7 @@ export default function CreateQuote({
   // Step 1: Client Data
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
+  const [customerId, setCustomerId] = useState<string | null>(null);
   const [clientEmail, setClientEmail] = useState('');
   const [clientVehicleOrService, setClientVehicleOrService] = useState('');
   const [notes, setNotes] = useState('');
@@ -73,12 +70,8 @@ export default function CreateQuote({
 
   // Step 3: Terms
   const [validValueDays, setValidValueDays] = useState(10);
-  const [paymentInstructions, setPaymentInstructions] = useState(
-    userProfile?.paymentInfo || 'Chave Pix CNPJ: 14.502.836/0001-90\nBanco Cora - Favorecido: Orkto Pro Solutions Ltda'
-  );
+  const [paymentInstructions, setPaymentInstructions] = useState(userProfile?.paymentInfo || '');
   const [taxes, setTaxes] = useState<number>(0);
-  const [linkCopied, setLinkCopied] = useState(false);
-  const [proposalLink, setProposalLink] = useState<string | null>(null);
   const [quoteTone, setQuoteTone] = useState<QuoteTone>((userProfile?.brandTone as QuoteTone) || 'comercial');
 
   // Use useEffect to prefill if duplication or editing source is active
@@ -87,6 +80,7 @@ export default function CreateQuote({
     if (source) {
       setClientName(source.clientName || '');
       setClientPhone(source.clientPhone || '');
+      setCustomerId(source.customerId || null);
       setClientEmail(source.clientEmail || '');
       setClientVehicleOrService(source.clientVehicleOrService || '');
       setNotes(source.notes || '');
@@ -232,7 +226,8 @@ export default function CreateQuote({
       ...updated[index],
       name: service.name,
       description: service.description || '',
-      unitPrice: service.unitPrice
+      unitPrice: service.unitPrice,
+      catalogItemId: service.id,
     };
     setItems(updated);
     setActiveItemIndexForServiceSearch(null);
@@ -240,6 +235,7 @@ export default function CreateQuote({
 
   // Autocomplete client selection
   const handleQuickSelectClient = (client: SavedClient) => {
+    setCustomerId(client.id);
     setClientName(client.name);
     setClientPhone(client.phone);
     setClientVehicleOrService(client.vehicleOrService || '');
@@ -254,10 +250,12 @@ export default function CreateQuote({
     if (currentStep === 1) {
       if (!clientName.trim()) {
         setErrorMessage('Por favor, informe o nome do cliente.');
+        document.getElementById('quote-client-name')?.focus();
         return false;
       }
       if (!clientPhone.trim()) {
         setErrorMessage('Por favor, informe o telefone do cliente.');
+        document.getElementById('quote-client-phone')?.focus();
         return false;
       }
     }
@@ -323,6 +321,7 @@ export default function CreateQuote({
         quoteNumber: quoteNumberStr,
         clientName,
         clientPhone,
+        customerId,
         clientEmail,
         clientVehicleOrService,
         notes,
@@ -358,20 +357,6 @@ export default function CreateQuote({
       }
 
       setCreatedQuote(persistedQuote);
-      if (!editQuoteSource) {
-        try {
-          const token = (await supabase.auth.getSession()).data.session?.access_token;
-          const response = await fetch('/api/proposal/generate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-            body: JSON.stringify({ quoteId: persistedQuote.id }),
-          });
-          const result = await response.json();
-          if (response.ok && result.link) setProposalLink(result.link);
-        } catch (linkError) {
-          console.warn('Orçamento salvo, mas o link seguro não pôde ser gerado:', linkError);
-        }
-      }
       setStep(4);
     } catch (err: any) {
       console.error(err);
@@ -383,24 +368,6 @@ export default function CreateQuote({
 
   const serverTimestampOrNow = () => {
     return Timestamp.now();
-  };
-
-  // Share text builder
-  const getWhatsAppLink = () => {
-    if (!createdQuote) return '';
-    const origin = window.location.origin;
-    const viewLink = proposalLink || origin;
-    
-    // Custom template replace
-    let text = userProfile?.whatsappTemplate || 
-      'Olá *[CLIENT_NAME]*, aqui está a proposta de *[SERVICE_TYPE]* no valor de *[TOTAL]*. Clique no link abaixo para visualizar os detalhes e aprovar:\n\n*[LINK]*';
-    
-    text = text.replace('[CLIENT_NAME]', createdQuote.clientName);
-    text = text.replace('[SERVICE_TYPE]', createdQuote.clientVehicleOrService || 'serviços');
-    text = text.replace('[TOTAL]', formatBRL(createdQuote.total));
-    text = text.replace('[LINK]', viewLink);
-
-    return `https://wa.me/${getCleanPhoneForWhatsApp(createdQuote.clientPhone)}?text=${encodeURIComponent(text)}`;
   };
 
   // Helper date adder
@@ -419,7 +386,7 @@ export default function CreateQuote({
             {step === 4 ? 'Proposta Comercial Pronta!' : 'Criar Nova Proposta'}
           </h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            {step === 4 ? 'Envie para o cliente agora e acelere o fechamento comercial' : `Passo ${step} de 3 - ${step === 1 ? 'Identificação do Cliente' : step === 2 ? 'Escopo & Proposta' : 'Envio & Condições Comercial'}`}
+            {step === 4 ? 'Orçamento salvo; gere o link no detalhe antes de compartilhar' : `Passo ${step} de 3 - ${step === 1 ? 'Identificação do Cliente' : step === 2 ? 'Escopo & Proposta' : 'Envio & Condições Comercial'}`}
           </p>
         </div>
         <button 
@@ -435,11 +402,12 @@ export default function CreateQuote({
         <div className="lg:col-span-7">
           <AnimatePresence mode="wait">
             {errorMessage && (
-              <motion.div 
+              <motion.div role="alert" id="quote-validation-error"
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
-                className="p-4 bg-red-500/10 border border-red-500/20 text-red-500 text-xs rounded-2xl flex items-center gap-2 mb-6"
+                className="p-4 border text-sm rounded-xl flex items-center gap-2 mb-6 orkto-product-border"
+                style={{ color: 'var(--orkto-critical)', background:'var(--orkto-surface-1)' }}
               >
                 <AlertCircle className="w-4 h-4" />
                 {errorMessage}
@@ -461,8 +429,9 @@ export default function CreateQuote({
 
                 {/* Autocomplete sugestão de clientes */}
                 <div className="relative">
-                  <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Nome do Cliente *</label>
+                  <label htmlFor="quote-client-name" className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Nome do Cliente *</label>
                   <input
+                    id="quote-client-name"
                     type="text"
                     value={clientName}
                     onChange={(e) => {
@@ -506,11 +475,12 @@ export default function CreateQuote({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">WhatsApp / Celular *</label>
+                    <label htmlFor="quote-client-phone" className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">WhatsApp / Celular *</label>
                     <div className="relative">
                       <Phone className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" />
                       <input
-                        type="text"
+                        id="quote-client-phone" inputMode="tel" autoComplete="tel"
+                        type="tel"
                         value={clientPhone}
                         onChange={(e) => setClientPhone(e.target.value)}
                         placeholder="Ex: (11) 98765-4321"
@@ -521,10 +491,11 @@ export default function CreateQuote({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">E-mail do Cliente</label>
+                    <label htmlFor="quote-client-email" className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">E-mail do Cliente</label>
                     <div className="relative">
                       <Mail className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" />
                       <input
+                        id="quote-client-email"
                         type="email"
                         value={clientEmail}
                         onChange={(e) => setClientEmail(e.target.value)}
@@ -537,10 +508,11 @@ export default function CreateQuote({
 
                 <div className="grid grid-cols-1 gap-6">
                   <div>
-                    <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Projeto / Escopo de Serviço</label>
+                    <label htmlFor="quote-client-scope" className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Projeto / Escopo de Serviço</label>
                     <div className="relative">
                       <Briefcase className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" />
                       <input
+                        id="quote-client-scope"
                         type="text"
                         value={clientVehicleOrService}
                         onChange={(e) => setClientVehicleOrService(e.target.value)}
@@ -552,10 +524,11 @@ export default function CreateQuote({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Observações Adicionais (Aparece no Orçamento)</label>
+                  <label htmlFor="quote-client-notes" className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Observações Adicionais (Aparece no Orçamento)</label>
                   <div className="relative">
                     <FileText className="w-5 h-5 absolute left-4 top-4 text-zinc-400" />
                     <textarea
+                      id="quote-client-notes"
                       rows={3}
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
@@ -597,7 +570,7 @@ export default function CreateQuote({
                     className="px-3.5 py-2 bg-orange-50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 font-bold text-xs rounded-xl hover:bg-orange-100 transition-colors flex items-center gap-1.5"
                   >
                     <Plus className="w-4 h-4" />
-                    Add Item
+                    Adicionar item
                   </button>
                 </div>
 
@@ -605,7 +578,7 @@ export default function CreateQuote({
                   <div className="flex flex-col sm:flex-row sm:items-end gap-3">
                     <div className="flex-1">
                       <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5">Tom do orçamento</label>
-                      <select value={quoteTone} onChange={(event) => setQuoteTone(event.target.value as QuoteTone)} className="w-full px-3 py-2.5 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm focus:outline-none focus:ring-1 focus:ring-orange-500">
+                      <select aria-label="Tom do orçamento" value={quoteTone} onChange={(event) => setQuoteTone(event.target.value as QuoteTone)} className="w-full px-3 py-2.5 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm focus:outline-none focus:ring-1 focus:ring-orange-500">
                         <option value="comercial">Comercial — direto para fechar</option>
                         <option value="técnico">Técnico — preciso e detalhado</option>
                         <option value="formal">Formal — sóbrio e institucional</option>
@@ -645,6 +618,7 @@ export default function CreateQuote({
                         <div className="md:col-span-2 relative">
                           <input
                             type="text"
+                            aria-label={`Nome do item ${index + 1}`}
                             value={item.name}
                             onChange={(e) => handleUpdateItemField(index, 'name', e.target.value)}
                             onFocus={() => setActiveItemIndexForServiceSearch(index)}
@@ -680,6 +654,7 @@ export default function CreateQuote({
                         <div>
                           <input
                             type="text"
+                            aria-label={`Descrição do item ${index + 1}`}
                             value={item.description}
                             onChange={(e) => handleUpdateItemField(index, 'description', e.target.value)}
                             placeholder="Descritivo do escopo / entregas"
@@ -702,11 +677,12 @@ export default function CreateQuote({
                         <span className="text-[10px] text-zinc-400 italic">Conversão baseada em copy de alta relevância</span>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div>
                           <label className="block text-[10px] text-zinc-400 font-bold tracking-wider mb-1">Quantidade</label>
                           <input
                             type="number"
+                            aria-label={`Quantidade do item ${index + 1}`}
                             min="1"
                             value={item.quantity}
                             onChange={(e) => handleUpdateItemField(index, 'quantity', parseInt(e.target.value) || 1)}
@@ -718,6 +694,7 @@ export default function CreateQuote({
                           <label className="block text-[10px] text-zinc-400 font-bold tracking-wider mb-1">Valor Unitário (R$)</label>
                           <input
                             type="number"
+                            aria-label={`Valor unitário do item ${index + 1}`}
                             min="0"
                             step="0.01"
                             value={item.unitPrice || ''}
@@ -731,6 +708,7 @@ export default function CreateQuote({
                           <label className="block text-[10px] text-zinc-400 font-bold tracking-wider mb-1">Desconto (%)</label>
                           <input
                             type="number"
+                            aria-label={`Desconto do item ${index + 1} em porcentagem`}
                             min="0"
                             max="100"
                             value={item.discount || ''}
@@ -782,6 +760,7 @@ export default function CreateQuote({
                   <div>
                     <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Validade do Orçamento (Dias) *</label>
                     <select
+                      aria-label="Validade do Orçamento (Dias)"
                       value={validValueDays}
                       onChange={(e) => setValidValueDays(parseInt(e.target.value) || 10)}
                       className="w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/35"
@@ -800,6 +779,7 @@ export default function CreateQuote({
                     <div className="relative">
                       <span className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 text-xs font-bold font-mono">R$</span>
                       <input
+                        aria-label="Ajustes / Taxa Extra (Opcional)"
                         type="number"
                         min="0"
                         step="0.01"
@@ -813,8 +793,9 @@ export default function CreateQuote({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Instruções de Pagamento / Cobrança</label>
+                  <label htmlFor="quote-payment-instructions" className="block text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1.5">Instruções de Pagamento / Cobrança</label>
                   <textarea
+                    id="quote-payment-instructions"
                     rows={4}
                     value={paymentInstructions}
                     onChange={(e) => setPaymentInstructions(e.target.value)}
@@ -861,55 +842,9 @@ export default function CreateQuote({
                   <p className="text-zinc-400 text-xs mt-1">Orçamento número #{createdQuote.quoteNumber} para {createdQuote.clientName}</p>
                 </div>
 
-                <div className="bg-zinc-950 p-4 border border-zinc-800 rounded-2xl font-mono text-xs break-all space-y-2">
-                  <p className="font-bold text-zinc-500 uppercase tracking-widest text-[9px] mb-2">LINK DO ORÇAMENTO PARA O CLIENTE</p>
-                  <p className="text-orange-400 select-all underline">{proposalLink || 'Link seguro disponível na tela de detalhes'}</p>
-                </div>
-
-                <div className="space-y-3 pt-3">
-                  <a
-                    href={getWhatsAppLink()}
-                    target="_blank"
-                    referrerPolicy="no-referrer"
-                    className="w-full py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl transition-all shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 active:scale-95"
-                  >
-                    <Send className="w-5 h-5" />
-                    Enviar pelo WhatsApp ao Cliente
-                  </a>
-
-                  <div className="grid grid-cols-3 gap-2">
-                    <a
-                    href={proposalLink || '#'}
-                      target="_blank"
-                      className="py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold text-[10px] sm:text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                      Tela Cheia
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const link = proposalLink;
-                        if (!link) return;
-                        navigator.clipboard.writeText(link);
-                        setLinkCopied(true);
-                        setTimeout(() => setLinkCopied(false), 2000);
-                      }}
-                      className={`py-3 font-bold text-[10px] sm:text-xs rounded-xl transition-all flex items-center justify-center gap-1.5 ${linkCopied ? 'bg-emerald-600 text-white animate-pulse' : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-100'}`}
-                    >
-                      <Copy className="w-4 h-4" />
-                      {linkCopied ? 'Copiado!' : 'Copiar Link'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => window.print()}
-                      className="py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-bold text-[10px] sm:text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5"
-                    >
-                      <Printer className="w-4 h-4" />
-                      Imprimir
-                    </button>
-                  </div>
-                </div>
+                <p className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4 text-xs text-zinc-300">
+                  O orçamento foi salvo. Abra o detalhe para gerar um link validado pelo Catálogo. Nenhuma entrega foi confirmada.
+                </p>
 
                 <div className="pt-4 border-t border-zinc-800 text-center">
                   <button
@@ -930,9 +865,9 @@ export default function CreateQuote({
           <div className="flex items-center justify-between mb-3 px-1">
             <span className="text-xs font-extrabold uppercase tracking-widest text-zinc-400 flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
-              Live Preview do Cliente
+              Prévia da proposta
             </span>
-            <span className="text-[10px] text-zinc-400 font-mono font-bold bg-zinc-200 dark:bg-zinc-800 px-2 py-0.5 rounded">PDF-Ready</span>
+            <span className="text-[10px] text-zinc-400 font-medium bg-zinc-200 dark:bg-zinc-800 px-2 py-0.5 rounded">Não salva</span>
           </div>
 
           {/* Quote Bill Mock Container */}
@@ -944,15 +879,15 @@ export default function CreateQuote({
                   {userProfile?.companyName || 'Sua Empresa'}
                 </h4>
                 <p className="text-[9px] text-zinc-400 font-mono mt-0.5">
-                  {userProfile?.address || 'Seu Endereço de Negócio'}
+                  {userProfile?.address || 'Endereço não informado'}
                 </p>
                 <p className="text-[9px] text-zinc-400 font-mono">
-                  WhatsApp: {formatPhone(userProfile?.whatsappNumber || '11999999999')}
+                  WhatsApp: {userProfile?.whatsappNumber ? formatPhone(userProfile.whatsappNumber) : 'não informado'}
                 </p>
               </div>
               <div className="text-right">
                 <span className="text-[8px] font-bold px-1.5 py-0.5 bg-orange-100 text-orange-700 dark:bg-orange-950/20 dark:text-orange-400 rounded-md uppercase">ORÇAMENTO</span>
-                <p className="text-xs font-bold font-mono text-zinc-500 dark:text-zinc-400 mt-1">#1040</p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Número definido ao salvar</p>
                 <p className="text-[8px] text-zinc-400 font-mono">{new Date().toLocaleDateString('pt-BR')}</p>
               </div>
             </div>

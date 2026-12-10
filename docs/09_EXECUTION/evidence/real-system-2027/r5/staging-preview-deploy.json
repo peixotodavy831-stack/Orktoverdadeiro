@@ -1,0 +1,22 @@
+{
+  "status": "ok",
+  "deployment": {
+    "id": "dpl_6VA6ThkMPtL8eECeRdcBsZ9473i7",
+    "url": "https://orkto-staging-bh4krj3ze-peixoto-s-projects1.vercel.app",
+    "inspectorUrl": "https://vercel.com/peixoto-s-projects1/orkto-staging/6VA6ThkMPtL8eECeRdcBsZ9473i7",
+    "readyState": "READY",
+    "target": null,
+    "deploymentApiUrl": "https://api.vercel.com/v13/deployments/dpl_6VA6ThkMPtL8eECeRdcBsZ9473i7"
+  },
+  "message": "Deployment orkto-staging-bh4krj3ze-peixoto-s-projects1.vercel.app ready.",
+  "next": [
+    {
+      "command": "vercel inspect orkto-staging-bh4krj3ze-peixoto-s-projects1.vercel.app --scope peixoto-s-projects1",
+      "when": "Inspect deployment"
+    },
+    {
+      "command": "vercel deploy --prod --scope peixoto-s-projects1",
+      "when": "Promote to production"
+    }
+  ]
+}

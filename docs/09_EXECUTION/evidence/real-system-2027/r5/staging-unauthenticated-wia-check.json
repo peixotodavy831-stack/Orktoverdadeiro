@@ -1,0 +1,9 @@
+{
+  "status": 401,
+  "body": {
+    "error": "Não autorizado. Faça login novamente."
+  },
+  "boundary": "ORKTO_AUTH",
+  "sameOriginAccepted": true,
+  "providerCalled": false
+}

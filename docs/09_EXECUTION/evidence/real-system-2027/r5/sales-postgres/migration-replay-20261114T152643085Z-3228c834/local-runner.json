@@ -1,0 +1,20 @@
+{
+  "runId": "migration-replay-20261114T152643085Z-3228c834",
+  "status": "BLOCKED_ENVIRONMENT",
+  "phase": "POSTGRES_PREFLIGHT",
+  "startedAtUtc": "2026-11-14T15:26:43.1421025Z",
+  "endedAtUtc": "2026-11-14T15:26:44.6088248Z",
+  "postgresBin": null,
+  "postgresVersion": null,
+  "coreExitCode": null,
+  "coreReport": null,
+  "cluster": {
+    "path": "C:\\Users\\sobooa7iqytvqheo\\AppData\\Local\\Temp\\orkto-disposable-migration-replay-20261114T152643085Z-3228c834",
+    "createdByThisRun": false,
+    "started": false,
+    "stopped": true,
+    "serverLogCopied": false,
+    "removed": false
+  },
+  "failure": "PostgreSQL 17 bin completo não encontrado. A execução deve ocorrer no CI PostgreSQL 17 ou em Windows com PostgreSQL 17 local; nenhum SQL foi executado."
+}

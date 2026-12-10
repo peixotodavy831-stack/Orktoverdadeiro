@@ -1,0 +1,34 @@
+[
+  {
+    "path": "supabase/functions/orkto-core-mutations/index.ts",
+    "sha256": "b9e8f4222e12ab029bf72eb52ec1ed10fbed78f5a38a44fb5c581e29f192f806"
+  },
+  {
+    "path": "supabase/functions/orkto-core-mutations/_shared/wia-context.ts",
+    "sha256": "6cf30a36c38b12689f72ac8ca5e64dcdc82bceccf48421cc72b0f5246ebb9ef7"
+  },
+  {
+    "path": "supabase/functions/orkto-core-mutations/_shared/wia-request.ts",
+    "sha256": "186ac98fef1a63f264cf7a4de07ff4e93677a8dc912de7d776e232e3836c2966"
+  },
+  {
+    "path": "supabase/functions/orkto-core-mutations/_shared/wia-gemini.ts",
+    "sha256": "c6dadf3511bbe1f4d20a00d109f5f86cf5aa56d236ce77b1cd2c4701e59c8240"
+  },
+  {
+    "path": "backend/core-app.ts",
+    "sha256": "49585232b9708f307fae4b3dd0aa290cfb62e6bfef6615a3df39e39ba6359f71"
+  },
+  {
+    "path": "backend/operational-routes.ts",
+    "sha256": "54bab156e09339960cb6ed9d0c89efad8f4a62f12a55d251b503d9a83ad9fba1"
+  },
+  {
+    "path": "src/components/ReportsPage.tsx",
+    "sha256": "8c524de397fb94496f2dbc0cc008a884cd4cc5bcf95a32cbd2a8860998af45c5"
+  },
+  {
+    "path": "src/product/screens/wia-workspace.tsx",
+    "sha256": "f95a5c0390d53b7740092c891deb83d8b7ea75c6e0bb80ba661071b868d64ce9"
+  }
+]

@@ -1,9 +1,12 @@
+import { loadContextualMemories } from '../supabase/functions/orkto-core-mutations/_shared/wia-context.js';
 import * as Sentry from "@sentry/node";
 import { Resend } from "resend";
+import {loadMessageHistory,messageHistoryCursor} from './channels/message-history.js';
 import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { createClient } from "@supabase/supabase-js";
+import { verifyPilotSession } from '../supabase/functions/orkto-core-mutations/_shared/pilot-access.mjs';
 import dotenv from "dotenv";
 import { z } from "zod";
 import cors from "cors";
@@ -11,29 +14,92 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import crypto from "crypto";
 import { decideWithWia } from './wiaos/wia-service.js';
+import { calculateObservedFinanceMetrics, DEFAULT_FINANCE_ASSUMPTIONS, estimateAiUsageCost, isTechnicalCogsCategory, projectFinance, summarizeChannelUsageCosts, validateFinanceAssumptions } from './finance/finance-model.js';
 import { createT0ToolRegistry, SupabaseT0DataSource } from './wiaos/t0-tools.js';
+import { ModelProviderError } from './wiaos/model-provider.js';
+import { readWiaChat } from './wiaos/chat-history.js';
+import { ProviderConfigurationError } from './wiaos/model-router.js';
+import { registerOperationalRoutes } from './operational-routes.js';
+import { invokeCoreMutation } from './core-mutation-client.js';
+import { quoteCreateInput } from './orkto-core/quote-input.js';
+import { onboardingInput, personalProfileInput } from './orkto-core/profile-input.js';
+import { deriveMessageMemoryCandidates, routeSwarmAgent } from './orkto-core/full-operational.js';
+import { prepareResponseDraft } from './wiaos/response-pipeline.js';
+import { scheduleRepurchaseCandidate } from './orkto-core/repurchase-scheduler.js';
+import { buildVerifiedCommercialFact, persistAutomaticMemory } from './orkto-core/memory-engine.js';
 import {
   createOwnerTenantContext,
+  createWorkspaceTenantContext,
   requireTenantContext,
   resolveWebhookTenantContext,
   type TenantContext,
 } from './tenancy/tenant-context.js';
+import { selectActiveWorkspaceMembership, WorkspaceSelectionError } from './tenancy/workspace-selection.js';
+import { createRequestScopedClient } from './tenancy/request-scoped-client.js';
+import { checkPlanLimit, hasPlanFeature, loadWorkspacePlanAccess } from './billing/plan-access.js';
+import { applyPixIntentProviderEvent } from './billing/pix-intent.js';
+import { isQuoteEmailRecipientAuthorized } from './quote-email-policy.js';
+import { assertStagingBoundary, stagingPreviewOrigin } from './staging-boundary.js';
+import { logStructured } from './observability/structured-logger.js';
+import { resolvePublicAppBaseUrl } from './public-app-url.js';
+import { reserveTarget, cashForecast13Weeks } from './finance/economic-controls.js';
 
 dotenv.config();
+assertStagingBoundary(process.env);
 
 Sentry.init({
-  dsn: "https://a6c3c309574f8be78c252ea79aec2294@o4511734416605184.ingest.us.sentry.io/4511734426042368",
-  tracesSampleRate: 1.0,
-  environment: process.env.VERCEL_ENV || "development",
+  dsn: process.env.APP_ENV === 'staging' ? undefined : process.env.SENTRY_DSN,
+  enabled: process.env.APP_ENV !== 'staging' && Boolean(process.env.SENTRY_DSN),
+  tracesSampleRate: 0.1,
+  sendDefaultPii: false,
+  environment: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
   integrations: [Sentry.expressIntegration()],
 });
 
-const resend = new Resend(process.env.RESEND_API_KEY || "");
+const resendApiKey = process.env.RESEND_API_KEY?.trim();
+const resend = resendApiKey ? new Resend(resendApiKey) : null;
 
 const app = express();
 
+app.use((req, res, next) => {
+  const supplied = req.get('x-request-id') || '';
+  const requestId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(supplied)
+    ? supplied
+    : crypto.randomUUID();
+  req.requestId = requestId;
+  res.setHeader('x-request-id', requestId);
+  next();
+});
+
+// Public probes return before the remaining API stack. Apply the same headers
+// to their success and failure responses, including database-unavailable cases.
+app.use('/api', helmet());
+
 app.get("/api/health", (_req, res) => {
   res.status(200).json({ status: "ok", service: "orkto" });
+});
+
+app.get('/api/ready', async (req, res) => {
+  if (!supabase) return res.status(503).json({ status: 'not_ready', category: 'configuration_required', requestId: req.requestId });
+  try {
+    if (process.env.APP_ENV === 'staging') {
+      // Migration 17 intentionally gives anon no table grants. Probe Supabase
+      // Auth with the public key; never add a service-role key for readiness.
+      const response = await fetch(`${supabaseUrl}/auth/v1/health`, {
+        headers: { apikey: supabaseAnonKey!, Authorization: `Bearer ${supabaseAnonKey}` },
+        signal: AbortSignal.timeout(5000),
+        cache: 'no-store',
+      });
+      if (!response.ok) throw new Error(`Supabase Auth health HTTP ${response.status}`);
+      return res.json({ status: 'ready', environment: 'staging', checks: { supabaseAuth: 'reachable' } });
+    }
+    const { error } = await supabase.from('orkto_workspaces').select('id', { head: true }).limit(1);
+    if (error) throw error;
+    return res.json({ status: 'ready', environment: process.env.APP_ENV || process.env.VERCEL_ENV || 'development' });
+  } catch (error) {
+    logStructured('error', 'readiness.database_unavailable', { requestId: req.requestId, errorCode: (error as { code?: string })?.code || 'unknown' });
+    return res.status(503).json({ status: 'not_ready', category: 'database_unavailable', requestId: req.requestId });
+  }
 });
 
 app.get("/api/hermes/health", (_req, res) => {
@@ -58,23 +124,33 @@ const PORT = 3000;
 // primeiro proxy mantém o rate limiter correto sem aceitar uma cadeia arbitrária.
 app.set('trust proxy', 1);
 
-app.use(express.json({ limit: '10mb' }));
+const configuredOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map(origin => origin.trim()).filter(Boolean);
+const allowedOrigins = process.env.APP_ENV === 'staging'
+  ? [...configuredOrigins, process.env.APP_URL, stagingPreviewOrigin(process.env)].filter((origin): origin is string => Boolean(origin))
+  : [
+      'http://localhost:3000', 'http://localhost:4173', 'http://localhost:5173',
+      'https://orktoverdeiro.vercel.app', 'https://orkto.co', 'https://www.orkto.co',
+      'https://orkto.vercel.app', 'https://project-ao409.vercel.app',
+      ...configuredOrigins,
+    ];
 
-const allowedOrigins = [
-  'http://localhost:3000', 'http://localhost:4173', 'http://localhost:5173',
-  'https://orktoverdeiro.vercel.app', 'https://orkto.co', 'https://www.orkto.co',
-  'https://orkto.vercel.app', 'https://project-ao409.vercel.app',
-  ...(process.env.ALLOWED_ORIGINS || '').split(',').map(origin => origin.trim()).filter(Boolean),
-];
-
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) callback(null, true);
-    else callback(new Error('Não permitido por CORS'));
-  }, credentials: true,
+app.use((req, res, next) => {
+  const origin = req.get('origin');
+  // Same-origin requests (e.g. Vite modules served by this server on
+  // 127.0.0.1 or a non-default PORT) are always allowed.
+  const sameOrigin = Boolean(origin) && origin === `${req.protocol}://${req.get('host')}`;
+  if (origin && !sameOrigin && !allowedOrigins.includes(origin)) {
+    logStructured('warn', 'security.origin_denied', { requestId: req.requestId });
+    return res.status(403).json({ error: 'Origem não permitida.', category: 'origin_not_allowed', requestId: req.requestId });
+  }
+  next();
+});
+app.use(cors((req, callback) => {
+  const origin = req.headers.origin;
+  const sameOrigin = Boolean(origin) && origin === `${(req as express.Request).protocol}://${req.headers.host}`;
+  if (!origin || sameOrigin || allowedOrigins.includes(origin)) callback(null, { origin: true, credentials: true });
+  else callback(new Error('Não permitido por CORS'));
 }));
-
-app.use('/api', helmet());
 
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, max: 200,
@@ -85,9 +161,30 @@ const globalLimiter = rateLimit({
 });
 app.use('/api/', globalLimiter);
 
+// Additional technical abuse ceilings for the most expensive/enumerable
+// surfaces. Each limiter uses its own process-local in-memory store; these are
+// defense-in-depth, not distributed quotas or plan entitlements.
+const technicalLimiter = (windowMs: number, max: number, category: string) => rateLimit({
+  windowMs, max, standardHeaders: 'draft-7', legacyHeaders: false,
+  validate: { forwardedHeader: false },
+  message: { error: 'Muitas requisições. Tente novamente mais tarde.', category: 'rate_limited', limitClass: category },
+});
+app.use('/api/wia', technicalLimiter(15 * 60 * 1000, 30, 'wia_cost_protection'));
+app.use('/api/reports', technicalLimiter(15 * 60 * 1000, 30, 'report_resource_protection'));
+app.use('/api/imports', technicalLimiter(15 * 60 * 1000, 20, 'import_resource_protection'));
+app.use('/api/proposal', technicalLimiter(15 * 60 * 1000, 60, 'proposal_token_abuse_protection'));
+app.use('/api/public', technicalLimiter(15 * 60 * 1000, 60, 'public_token_abuse_protection'));
+
+// Bound unauthenticated work before allocating/parsing request bodies.
+// Public, unauthenticated routes only ever receive small JSON bodies (S-05);
+// the first parser that runs marks the body as parsed, so the 10 MB parser
+// below is skipped for them.
+const publicJson = express.json({ limit: '100kb' });
+app.use(['/api/public', '/api/proposal', '/api/waitlist'], publicJson);
+app.use(express.json({ limit: '10mb' }));
+
 const supabaseUrl = process.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 // Tipos auxiliares para corrigir lint estrito
 declare global {
@@ -95,13 +192,59 @@ declare global {
     interface Request {
       user?: { id: string; email?: string };
       tenantContext?: TenantContext;
+      authenticatedSupabase?: ReturnType<typeof createClient>;
+      requestId?: string;
     }
   }
 }
 
-const supabase = supabaseUrl && supabaseServiceKey ? createClient(supabaseUrl, supabaseServiceKey) : null;
 const supabaseClient = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
+// The web runtime never receives or consumes service-role credentials. Every
+// environment uses the same request-scoped publishable client and the caller's
+// JWT, so legacy direct writes stay constrained by grants/RLS and fail closed.
+// Privileged core mutations cross CoreMutationClient -> Edge command RPC.
+const requestDb = supabaseClient ? createRequestScopedClient(supabaseClient) : null;
+const supabase = requestDb?.client || null;
+if (requestDb) {
+  app.use((_req, _res, next) => requestDb.run(next));
+}
 const wiaToolRegistry = supabase ? createT0ToolRegistry(new SupabaseT0DataSource(supabase)) : null;
+
+async function workspaceOwnerUserId(workspaceId: string): Promise<string> {
+  if (!supabase) throw new Error('Banco de dados indisponível.');
+  const { data, error } = await supabase.from('orkto_workspaces').select('owner_user_id').eq('id',workspaceId).maybeSingle();
+  if (error) throw error;
+  if (!data?.owner_user_id) throw new Error('Workspace sem proprietário ativo.');
+  return data.owner_user_id;
+}
+
+async function requireWritablePlan(req, res, feature?: string) {
+  const context = requireTenantContext(req);
+  if (!supabase) {
+    res.status(503).json({ error:'Billing exige banco e configuração de plano.', category:'configuration_required' });
+    return null;
+  }
+  try {
+    const access = await loadWorkspacePlanAccess(supabase, context.workspaceId);
+    if (access.configurationRequired) {
+      res.status(503).json({ error:'Versão de plano/entitlements não configurada para este workspace.', category:'configuration_required' });
+      return null;
+    }
+    if (access.readOnly) {
+      res.status(423).json({ error:'Este workspace está somente para leitura após o trial ou por status da assinatura.', category:'workspace_read_only', status:access.status, trialEndsAt:access.trialEndsAt });
+      return null;
+    }
+    if (feature && !hasPlanFeature(access, feature)) {
+      res.status(403).json({ error:'O plano atual não inclui esta capacidade.', category:'entitlement_required', feature });
+      return null;
+    }
+    return access;
+  } catch (error) {
+    console.error('[Billing] plan access check failed', { code:(error as {code?:string})?.code || 'unknown' });
+    res.status(503).json({ error:'Não foi possível validar o acesso do plano.', category:'configuration_required' });
+    return null;
+  }
+}
 
 async function authenticate(req, res, next) {
   const authHeader = req.headers.authorization;
@@ -117,9 +260,327 @@ async function authenticate(req, res, next) {
     return res.status(401).json({ error: 'Sessão expirada. Faça login novamente.' });
   }
   req.user = user;
-  req.tenantContext = createOwnerTenantContext(user.id);
-  next();
+  // The user's JWT, rather than a shared elevated credential, determines the
+  // database role and row visibility for Preview reads.
+  req.authenticatedSupabase = createClient(supabaseUrl!, supabaseAnonKey!, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  requestDb?.useAuthenticatedClient(req.authenticatedSupabase);
+  if (process.env.ORKTO_AUTH_MODE === 'google_pilot') {
+    const pilotAccess = await verifyPilotSession(req.authenticatedSupabase);
+    if (pilotAccess !== 'allowed') return res.status(pilotAccess === 'unavailable' ? 503 : 403)
+      .json({ error: 'Acesso ao piloto indisponível ou não autorizado.',
+        category: pilotAccess === 'unavailable' ? 'pilot_access_unavailable' : 'pilot_access_denied' });
+  }
+  // Invitation acceptance is the only authenticated path available before a
+  // user belongs to any workspace. Its high-entropy token, verified session
+  // email, and compare-and-set invite claim establish the target workspace.
+  if (req.method === 'POST' && req.path === '/api/team/invites/accept') {
+    req.tenantContext = undefined;
+    return next();
+  }
+  const requestedWorkspace = typeof req.headers['x-orkto-workspace'] === 'string' ? req.headers['x-orkto-workspace'].trim() : undefined;
+  const membershipDb = req.authenticatedSupabase;
+  if (!membershipDb) {
+    if (requestedWorkspace) return res.status(503).json({ error: 'A seleção de workspace exige a camada de persistência.', category: 'configuration_error' });
+    req.tenantContext = createOwnerTenantContext(user.id);
+    return next();
+  }
+
+  try {
+    const { data: memberships, error: membershipError } = await membershipDb.from('orkto_workspace_members')
+      .select('workspace_id,user_id,role,status').eq('user_id', user.id).eq('status', 'active');
+    if (membershipError) {
+      const missingSchema = membershipError.code === '42P01' || membershipError.code === 'PGRST205';
+      return res.status(503).json({
+        error: missingSchema ? 'O schema de workspace ainda não foi aplicado.' : 'Não foi possível resolver seu workspace ativo.',
+        category: missingSchema ? 'workspace_schema_not_applied' : 'workspace_resolution_unavailable',
+      });
+    }
+    const selection = selectActiveWorkspaceMembership(user.id, memberships || [], requestedWorkspace);
+    req.tenantContext = createWorkspaceTenantContext(user.id, selection.workspaceId, selection.role);
+    return next();
+  } catch (workspaceError) {
+    if (workspaceError instanceof WorkspaceSelectionError) {
+      return res.status(workspaceError.statusCode).json({ error: workspaceError.message, category: workspaceError.statusCode === 409 ? 'workspace_selection_required' : 'workspace_access_denied' });
+    }
+    console.error('[Auth] workspace_resolution_failed', { code: (workspaceError as { code?: string })?.code || 'unknown' });
+    return res.status(503).json({ error: 'Não foi possível resolver seu workspace ativo.', category: 'workspace_resolution_unavailable' });
+  }
 }
+
+const financeTransactionSchema = z.object({
+  transactionType: z.enum(['revenue', 'expense']),
+  category: z.enum(['infrastructure', 'ai', 'channel', 'payment_processor', 'people', 'tax', 'support', 'marketing', 'administrative', 'extraordinary', 'other']),
+  basis: z.enum(['actual', 'normalized']),
+  cashStatus: z.enum(['paid', 'forecast']),
+  amountCents: z.number().int().positive().max(100_000_000_000),
+  occurredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }, 'Data inválida.'),
+  workspaceId: z.string().uuid().nullable().optional(),
+  provider: z.string().trim().max(80).optional(),
+  model: z.string().trim().max(120).optional(),
+  feature: z.string().trim().max(120).optional(),
+  reference: z.string().trim().max(160).optional(),
+  note: z.string().trim().max(500).default(''),
+}).refine(value => value.transactionType !== 'revenue' || value.category === 'other', {
+  message: 'Receita de assinatura é derivada das cobranças confirmadas; registre apenas outras receitas aqui.',
+});
+
+const financeAssumptionSchema = z.object({
+  assumptions: z.unknown(),
+  changeNote: z.string().trim().max(500).default(''),
+});
+
+async function isInternalFinanceAdmin(userId: string): Promise<boolean> {
+  if (!supabase) return false;
+  const { data, error } = await supabase.from('profiles').select('is_founder').eq('id', userId).maybeSingle();
+  if (error) throw error;
+  return data?.is_founder === true;
+}
+
+async function requireFinanceAdmin(req, res): Promise<boolean> {
+  const userId = req.user?.id;
+  if (!userId) {
+    res.status(401).json({ error: 'Sessão necessária.' });
+    return false;
+  }
+  if (!supabase) {
+    res.status(503).json({ error: 'Banco de dados financeiro indisponível.' });
+    return false;
+  }
+  try {
+    if (await isInternalFinanceAdmin(userId)) return true;
+    res.status(403).json({ error: 'Área exclusiva da operação ORKTO.' });
+    return false;
+  } catch (error) {
+    console.error('[Finance] falha ao validar permissão interna:', error instanceof Error ? error.message : 'erro desconhecido');
+    res.status(503).json({ error: 'Não foi possível validar a permissão financeira.' });
+    return false;
+  }
+}
+
+app.get('/api/internal/finance/dashboard', authenticate, async (req, res) => {
+  if (!await requireFinanceAdmin(req, res)) return;
+  const month = typeof req.query.month === 'string' && /^\d{4}-\d{2}$/.test(req.query.month)
+    ? req.query.month
+    : new Date().toISOString().slice(0, 7);
+  const start = `${month}-01`;
+  const nextMonthDate = new Date(`${start}T00:00:00.000Z`);
+  if (!Number.isFinite(nextMonthDate.getTime()) || nextMonthDate.toISOString().slice(0, 7) !== month) {
+    return res.status(400).json({ error: 'Mês inválido.' });
+  }
+  nextMonthDate.setUTCMonth(nextMonthDate.getUTCMonth() + 1);
+  const end = nextMonthDate.toISOString().slice(0, 10);
+  const yearAgo = new Date(Date.now() - 400 * 24 * 60 * 60 * 1000).toISOString();
+  try {
+    const [assumptionsResult, transactionsResult, profilesResult, paymentsResult, monthPaymentsResult, aiUsageResult, channelUsageResult] = await Promise.all([
+      supabase!.from('orkto_finance_assumptions').select('id,version,status,assumptions,change_note,created_at').order('version', { ascending: false }).limit(50),
+      supabase!.from('orkto_finance_transactions').select('*').gte('occurred_on', start).lt('occurred_on', end).order('occurred_on', { ascending: false }).limit(500),
+      supabase!.from('profiles').select('id,active_plan,plan_period'),
+      supabase!.from('payment_records').select('user_id,amount,confirmed_at,quote_id,status,payment_id').is('quote_id', null).eq('status', 'confirmed').gte('confirmed_at', yearAgo).order('confirmed_at', { ascending: false }).limit(5000),
+      supabase!.from('payment_records').select('user_id,amount,confirmed_at,quote_id,status,payment_id').is('quote_id', null).eq('status', 'confirmed').gte('confirmed_at', `${start}T00:00:00.000Z`).lt('confirmed_at', `${end}T00:00:00.000Z`).limit(5000),
+      supabase!.from('orkto_model_usage').select('workspace_id,user_id,provider,model,prompt_tokens,cached_input_tokens,completion_tokens,mode,created_at,actual_cash_cost_cents,normalized_cost_cents,cost_currency,cost_source,cost_assumption_version,task_class,feature,gateway,billing_period_start').eq('billing_period_start', start).limit(10000),
+      supabase!.from('orkto_channel_usage').select('channel,period_start,revenue_cents,cost_cents,actual_cash_cost_cents,normalized_cost_cents,infrastructure_allocation_cents,cost_currency,cost_source,billing_period_start').eq('billing_period_start', start).limit(10000),
+    ]);
+    for (const result of [assumptionsResult, transactionsResult, profilesResult, paymentsResult, monthPaymentsResult, channelUsageResult]) {
+      if (result.error) throw result.error;
+    }
+    let assumptions = DEFAULT_FINANCE_ASSUMPTIONS;
+    const history = assumptionsResult.data || [];
+    if (history[0]?.assumptions) assumptions = validateFinanceAssumptions(history[0].assumptions);
+    const transactions = transactionsResult.data || [];
+    const costs = transactions.filter(row => row.transaction_type === 'expense' && row.basis === 'actual');
+    const normalizedCosts = transactions.filter(row => row.transaction_type === 'expense' && row.basis === 'normalized');
+    const sum = (rows, predicate) => rows.filter(predicate).reduce((total, row) => total + Number(row.amount_cents || 0), 0);
+    const costByCategory = Object.fromEntries(['infrastructure', 'ai', 'channel', 'payment_processor', 'people', 'tax', 'support', 'marketing', 'administrative', 'extraordinary', 'other'].map(category => [
+      category,
+      sum(costs, row => row.category === category),
+    ]));
+    const planCounts = Object.fromEntries(['free', 'starter', 'pro', 'business', 'scale', 'enterprise'].map(plan => [
+      plan,
+      (profilesResult.data || []).filter(profile => (profile.active_plan || 'free') === plan).length,
+    ]));
+    const activePlanUsers = (profilesResult.data || []).filter(profile => profile.active_plan && profile.active_plan !== 'free').length;
+    const payments = paymentsResult.data || [];
+    const profileByUser = new Map<string, { plan: string; period: string }>((profilesResult.data || []).map(profile => [profile.id, {
+      plan: profile.active_plan || 'free', period: profile.plan_period || 'monthly',
+    }]));
+    const latestPaymentByUser = new Map<string, number>();
+    for (const payment of payments) {
+      const activePlan = payment.user_id ? profileByUser.get(payment.user_id) : null;
+      if (payment.user_id && !String(payment.payment_id || '').startsWith('checkout:')
+        && activePlan && activePlan.plan !== 'free' && !latestPaymentByUser.has(payment.user_id)) {
+        const paidAt=new Date(payment.confirmed_at);
+        if(!Number.isFinite(paidAt.getTime())||paidAt.getTime()>Date.now())continue;
+        const coveredUntil=new Date(paidAt);
+        coveredUntil.setUTCMonth(coveredUntil.getUTCMonth()+(activePlan.period==='annual'?12:1));
+        if(coveredUntil.getTime()<=Date.now())continue;
+        const periodDivisor = activePlan.period === 'annual' ? 12 : 1;
+        latestPaymentByUser.set(payment.user_id, Math.round(Number(payment.amount || 0) * 100 / periodDivisor));
+      }
+    }
+    const observedMrrCents = [...latestPaymentByUser.values()].reduce((total, amount) => total + amount, 0);
+    const actualMrrCoverageCount = latestPaymentByUser.size;
+    const subscriptionCashInCents = (monthPaymentsResult.data || []).filter(row => !String(row.payment_id || '').startsWith('checkout:'))
+      .reduce((total, row) => total + Math.round(Number(row.amount || 0) * 100), 0);
+    const otherRevenueCents = sum(transactions, row => row.transaction_type === 'revenue' && row.basis === 'actual' && row.cash_status === 'paid');
+    const cashOutCents = sum(transactions, row => row.transaction_type === 'expense' && row.basis === 'actual' && row.cash_status === 'paid');
+    const technicalCogsCents = sum(costs, row => isTechnicalCogsCategory(row.category));
+    const channelCents = sum(costs, row => row.category === 'channel');
+    const normalizedTechnicalCogsCents = normalizedCosts.length > 0
+      ? sum(normalizedCosts, row => isTechnicalCogsCategory(row.category))
+      : null;
+    const normalizedChannelCents = sum(normalizedCosts, row => row.category === 'channel');
+    const cashInCents = subscriptionCashInCents + otherRevenueCents;
+    const paidSubscribers = actualMrrCoverageCount;
+    const cashClosingEstimateCents = assumptions.openingCashCents + cashInCents - cashOutCents;
+    const forecastUntil=new Date(Date.now()+13*7*86400000).toISOString().slice(0,10);
+    const forecastResult=await supabase!.from('orkto_finance_transactions').select('occurred_on,transaction_type,amount_cents,cash_status')
+      .eq('basis','actual').eq('cash_status','forecast').gte('occurred_on',new Date().toISOString().slice(0,10)).lt('occurred_on',forecastUntil).limit(5000);
+    if(forecastResult.error)throw forecastResult.error;
+    const observedMetrics = calculateObservedFinanceMetrics({
+      mrrCents: observedMrrCents,
+      actualTechnicalCogsCents: technicalCogsCents,
+      actualChannelCostsCents: channelCents,
+      normalizedTechnicalCogsCents,
+      normalizedChannelCostsCents: normalizedChannelCents,
+    });
+    const cogsPercent = observedMetrics.actualTechnicalCogsPercent;
+    const alerts: string[] = [];
+    if (cashClosingEstimateCents < 0) alerts.push('Alerta POK Caixa: caixa final observado/estimado abaixo de zero.');
+    if (paidSubscribers < activePlanUsers) alerts.push('MRR observado cobre menos assinantes do que os perfis marcados com plano pago; verifique reconciliação do Asaas.');
+    if (cogsPercent !== null && cogsPercent > assumptions.cogsHardCapPercent) alerts.push(`COGS técnico está acima do hard cap de ${assumptions.cogsHardCapPercent}%.`);
+    else if (cogsPercent !== null && cogsPercent > assumptions.cogsTargetPercent) alerts.push(`COGS técnico está acima da meta de ${assumptions.cogsTargetPercent}%.`);
+    if (observedMetrics.normalizedTechnicalCogsPercent !== null && observedMetrics.normalizedTechnicalCogsPercent > assumptions.cogsHardCapPercent) {
+      alerts.push(`COGS técnico normalizado está acima do hard cap de ${assumptions.cogsHardCapPercent}%.`);
+    } else if (observedMetrics.normalizedTechnicalCogsPercent !== null && observedMetrics.normalizedTechnicalCogsPercent > assumptions.cogsTargetPercent) {
+      alerts.push(`COGS técnico normalizado está acima da meta de ${assumptions.cogsTargetPercent}%.`);
+    }
+    if (transactions.length === 0) alerts.push('Nenhum lançamento financeiro foi registrado neste mês.');
+    const aiUsageEstimate = aiUsageResult.error
+      ? null
+      : estimateAiUsageCost(aiUsageResult.data || [], assumptions);
+    const usageRows = aiUsageResult.error ? [] : aiUsageResult.data || [];
+    const channelUsageTelemetry = summarizeChannelUsageCosts(channelUsageResult.data || []);
+    const trackedCostCents = (field: 'actual_cash_cost_cents' | 'normalized_cost_cents') => usageRows
+      .filter(row => row[field] !== null && row[field] !== undefined && String(row.cost_currency || '').toUpperCase() === 'BRL')
+      .reduce((total, row) => total + Number(row[field]), 0);
+    const foreignTrackedCostEvents = usageRows.filter(row =>
+      (row.actual_cash_cost_cents !== null && row.actual_cash_cost_cents !== undefined
+        || row.normalized_cost_cents !== null && row.normalized_cost_cents !== undefined)
+      && String(row.cost_currency || '').toUpperCase() !== 'BRL').length;
+    const workspaceCosts = new Map<string, { workspaceId: string; actualTechnicalCogsCents: number; actualChannelCents: number; estimatedAiUsageCents: number }>();
+    for (const row of costs) {
+      if (!row.workspace_id) continue;
+      const workspace = workspaceCosts.get(row.workspace_id) || { workspaceId: row.workspace_id, actualTechnicalCogsCents: 0, actualChannelCents: 0, estimatedAiUsageCents: 0 };
+      if (row.category === 'channel') workspace.actualChannelCents += Number(row.amount_cents || 0);
+      else if (isTechnicalCogsCategory(row.category)) workspace.actualTechnicalCogsCents += Number(row.amount_cents || 0);
+      workspaceCosts.set(row.workspace_id, workspace);
+    }
+    for (const row of aiUsageEstimate?.byWorkspace || []) {
+      const workspace = workspaceCosts.get(row.workspaceId) || { workspaceId: row.workspaceId, actualTechnicalCogsCents: 0, actualChannelCents: 0, estimatedAiUsageCents: 0 };
+      workspace.estimatedAiUsageCents += row.costCents;
+      workspaceCosts.set(row.workspaceId, workspace);
+    }
+    if (aiUsageResult.error) alerts.push('Uso de IA indisponível. Verifique a migration de telemetria WIA.');
+    else if (aiUsageEstimate && aiUsageEstimate.unpricedEvents > 0) {
+      alerts.push(`${aiUsageEstimate.unpricedEvents} chamada(s) Gemini/IA sem tarifa configurada; custo estimado incompleto.`);
+    }
+    res.json({
+      month,
+      reserve:reserveTarget({receivedCents:cashInCents,availableCashCents:cashClosingEstimateCents,constitutedCents:null}),
+      cashForecast:cashForecast13Weeks(cashClosingEstimateCents,forecastResult.data||[]),
+      growth:{cac:null,churn:null,retention:null,nrr:null,payback:null,reason:'cohort_and_acquisition_data_not_reconciled'},
+      cashCoverage:'13-week forecast uses registered forecast entries only; missing entries are not expected zero costs.',
+      assumptions: history[0] ? { ...history[0], assumptions } : null,
+      assumptionsHistory: history,
+      assumptionsFallback: history.length === 0 ? assumptions : null,
+      projections: [0, 1, 5, 10, 25, 50, 100, 200, 250, 500, 1000].flatMap(customers => (['pok', 'base', 'favorable'] as const).map(scenario => ({
+        ...projectFinance(assumptions, customers, scenario),
+        projectionKey: `${customers}:${scenario}`,
+      }))),
+      actual: {
+        planCounts, activePlanCustomers: activePlanUsers, paidSubscribers,
+        mrrCents: observedMrrCents, arrCents: observedMrrCents * 12,
+        arpaCents: paidSubscribers ? Math.round(observedMrrCents / paidSubscribers) : 0,
+        cogsTargetPercent: assumptions.cogsTargetPercent, cogsHardCapPercent: assumptions.cogsHardCapPercent,
+        technicalCogsCents, technicalCogsPercent: cogsPercent,
+        economicMarginCents: observedMetrics.actualEconomicMarginCents,
+        channelAdjustedOperatingResultCents: observedMetrics.actualChannelAdjustedResultCents,
+        channelCostsCents: channelCents, costByCategory,
+        normalizedTechnicalCogsCents,
+        normalizedTechnicalCogsPercent: observedMetrics.normalizedTechnicalCogsPercent,
+        normalizedEconomicMarginCents: observedMetrics.normalizedEconomicMarginCents,
+        normalizedChannelCostsCents: normalizedChannelCents,
+        normalizedChannelAdjustedOperatingResultCents: observedMetrics.normalizedChannelAdjustedResultCents,
+        aiUsageEstimate: aiUsageEstimate ? {
+          ...aiUsageEstimate,
+          recordedActualCashCostCents: usageRows.some(row => row.actual_cash_cost_cents !== null && row.actual_cash_cost_cents !== undefined) ? trackedCostCents('actual_cash_cost_cents') : null,
+          recordedNormalizedCostCents: usageRows.some(row => row.normalized_cost_cents !== null && row.normalized_cost_cents !== undefined) ? trackedCostCents('normalized_cost_cents') : null,
+          foreignTrackedCostEvents,
+          note:'Telemetria separada do ledger conciliado para evitar dupla contagem do COGS.',
+        } : null,
+        channelUsageTelemetry: {
+          ...channelUsageTelemetry,
+          note:'Telemetria separada do ledger; custos legados não têm classificação de caixa/normalização e não entram no POK.',
+        },
+        workspaceCosts: [...workspaceCosts.values()].sort((left, right) =>
+          (right.actualTechnicalCogsCents + right.actualChannelCents + right.estimatedAiUsageCents)
+          - (left.actualTechnicalCogsCents + left.actualChannelCents + left.estimatedAiUsageCents)),
+        cashInCents, cashOutCents, netCashFlowCents: cashInCents - cashOutCents,
+        cashClosingEstimateCents,
+        burnRateCents:Math.max(0,cashOutCents-cashInCents),
+        runwayMonths:cashOutCents>cashInCents?Math.max(0,cashClosingEstimateCents)/(cashOutCents-cashInCents):null,
+        alerts,
+      },
+      transactions,
+    });
+  } catch (error) {
+    console.error('[Finance] falha ao carregar dashboard:', error instanceof Error ? error.message : 'erro desconhecido');
+    res.status(503).json({ error: 'Não foi possível carregar os dados financeiros. Verifique se a migration financeira foi aplicada.' });
+  }
+});
+
+app.post('/api/internal/finance/assumptions', authenticate, async (req, res) => {
+  if (!await requireFinanceAdmin(req, res)) return;
+  const parsed = financeAssumptionSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Premissas inválidas.', details: parsed.error.issues.map(issue => issue.message) });
+  try {
+    const assumptions = validateFinanceAssumptions(parsed.data.assumptions);
+    const { data, error } = await supabase!.from('orkto_finance_assumptions').insert({
+      assumptions, status: 'draft', change_note: parsed.data.changeNote, created_by: req.user!.id,
+    }).select('id,version,status,assumptions,change_note,created_at').single();
+    if (error) throw error;
+    res.status(201).json(data);
+  } catch (error) {
+    console.error('[Finance] falha ao versionar premissas:', error instanceof Error ? error.message : 'erro desconhecido');
+    res.status(400).json({ error: error instanceof Error ? error.message : 'Não foi possível salvar as premissas.' });
+  }
+});
+
+app.post('/api/internal/finance/transactions', authenticate, async (req, res) => {
+  if (!await requireFinanceAdmin(req, res)) return;
+  const parsed = financeTransactionSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Lançamento inválido.', details: parsed.error.issues.map(issue => issue.message) });
+  try {
+    const value = parsed.data;
+    const { data, error } = await supabase!.from('orkto_finance_transactions').insert({
+      transaction_type: value.transactionType, category: value.category, basis: value.basis,
+      cash_status: value.cashStatus, amount_cents: value.amountCents, occurred_on: value.occurredOn,
+      workspace_id: value.workspaceId || null, provider: value.provider || null, model: value.model || null,
+      feature: value.feature || null, reference: value.reference || null, note: value.note, created_by: req.user!.id,
+    }).select('*').single();
+    if (error) throw error;
+    res.status(201).json(data);
+  } catch (error) {
+    console.error('[Finance] falha ao registrar lançamento:', error instanceof Error ? error.message : 'erro desconhecido');
+    res.status(503).json({ error: 'Não foi possível registrar o lançamento.' });
+  }
+});
 
 const profileSchema = z.object({
   display_name: z.string().trim().min(1).max(120),
@@ -141,78 +602,253 @@ const profileSchema = z.object({
 
 const wiaRequestSchema = z.object({
   message: z.string().trim().min(1).max(4000),
+  sessionId: z.string().uuid().optional(),
+  clientMessageId: z.string().uuid().optional(),
+  contextRefs: z.object({ customerId:z.string().uuid().optional(), conversationId:z.string().uuid().optional(), dealId:z.string().uuid().optional(), quoteId:z.string().uuid().optional() }).strict().optional(),
+}).strict().refine(value => Boolean(value.sessionId) === Boolean(value.clientMessageId), { message: 'sessionId e clientMessageId devem ser enviados juntos.' });
+
+async function persistObservedMessageMemories(database: any, input: { workspaceId:string; customerId:string; conversationId:string; messageId:string; direction:'incoming'|'outgoing'; content:string; occurredAt:string; userId?:string }) {
+  const candidates = deriveMessageMemoryCandidates({ messageId:input.messageId,conversationId:input.conversationId,direction:input.direction,content:input.content,occurredAt:input.occurredAt });
+  for (const candidate of candidates) {
+    const saved = await persistAutomaticMemory(database,{
+      workspaceId:input.workspaceId,entityType:'customer',entityRef:input.customerId,memoryType:candidate.type,content:candidate.content,
+      provenance:{source:'channel_message',sourceRef:input.messageId,conversationId:input.conversationId},confidence:candidate.confidence,
+      idempotencyKey:candidate.idempotencyKey,createdBy:input.userId || null,
+    });
+    if (saved.inserted && saved.id) await recordCoreEvent(input.workspaceId,input.userId || null,'memory.candidate_captured','customer',input.customerId,{memory_id:saved.id,memory_type:candidate.type,source_message_id:input.messageId},'channel');
+  }
+}
+
+async function persistConversationSummary(database: any, input: { workspaceId:string; customerId:string; conversationId:string; userId?:string }) {
+  const { data: messages, error: messagesError } = await database.from('orkto_messages').select('id,direction,sent_at')
+    .eq('workspace_id',input.workspaceId).eq('conversation_id',input.conversationId).order('sent_at',{ascending:false}).limit(30);
+  if (messagesError) throw messagesError;
+  const rows = messages || [];
+  if (!rows.length) return;
+  const content = { eventType:'conversation_activity_summary',messageCount:rows.length,incomingCount:rows.filter((row:any)=>row.direction === 'incoming').length,
+    outgoingCount:rows.filter((row:any)=>row.direction === 'outgoing').length,lastActivityAt:rows[0].sent_at,sourceMessageIds:rows.slice(0,10).map((row:any)=>row.id) };
+  const { data, error } = await database.from('orkto_wia_memories').upsert({
+    workspace_id:input.workspaceId,memory_type:'summary',entity_type:'conversation',entity_ref:input.conversationId,content,
+    provenance:{source:'conversation_activity',sourceRef:input.conversationId,algorithm:'message-count-summary-v1'},confidence:0.8,status:'active',
+    idempotency_key:`conversation:${input.conversationId}:summary:v1`,created_by:input.userId || null,updated_at:new Date().toISOString(),
+  },{onConflict:'workspace_id,idempotency_key'}).select('id').maybeSingle();
+  if (error) throw error;
+  if (data?.id) await recordCoreEvent(input.workspaceId,input.userId || null,'memory.summary_refreshed','conversation',input.conversationId,{memory_id:data.id,message_count:rows.length},'channel');
+}
+
+// Compatibility endpoint: execution, memory context, usage and persistence belong to Edge.
+app.post('/api/wia/decide', authenticate, async (req,res)=>{
+ const parsed=wiaRequestSchema.safeParse(req.body);
+ if(!parsed.success)return res.status(400).json({error:'Mensagem inválida.',category:'VALIDATION_FAILED'});
+ const tenant=requireTenantContext(req);
+ if(parsed.data.clientMessageId&&req.get('x-idempotency-key')!==parsed.data.clientMessageId)
+  return res.status(400).json({error:'Chave de mensagem inválida.',category:'VALIDATION_FAILED'});
+ const result=await invokeCoreMutation(req,res,{id:tenant.workspaceId},'PREPARE_WIA_REQUEST',{
+  message:parsed.data.message,...(parsed.data.sessionId?{sessionId:parsed.data.sessionId}:{}),
+  ...(parsed.data.contextRefs?{contextRefs:parsed.data.contextRefs}:{})});
+ if(result)res.json({success:true,...result});
 });
 
-app.post('/api/wia/decide', authenticate, async (req, res) => {
-  const parsed = wiaRequestSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: 'Mensagem inválida.' });
+app.get('/api/wia/chat-sessions', authenticate, async (req,res) => {
+  const db = req.authenticatedSupabase;
+  if (!db) return res.status(503).json({error:'Histórico da WIA indisponível.',category:'configuration_error'});
+  const tenant = requireTenantContext(req);
+  try { return res.json(await readWiaChat(db,tenant.workspaceId,tenant.userId)); }
+  catch { return res.status(503).json({error:'Não foi possível recuperar as conversas.',category:'persistence_unavailable'}); }
+});
+
+app.get('/api/wia/chat-history', authenticate, async (req,res) => {
+  const parsed = z.object({ sessionId: z.string().uuid() }).safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error:'Identificador de conversa inválido.' });
+  const historyDb = req.authenticatedSupabase;
+  if (!historyDb) return res.status(503).json({ error:'Histórico da WIA indisponível.', category:'configuration_error' });
+  const tenantContext = requireTenantContext(req);
+  try {
+    return res.json(await readWiaChat(historyDb,tenantContext.workspaceId,tenantContext.userId,parsed.data.sessionId));
+  } catch (error) {
+    const code = (error as { code?: string })?.code || 'unknown';
+    console.error('[WIA] chat_history_unavailable', { code });
+    return res.status(503).json({ error:'Não foi possível recuperar a conversa persistida.', category: code === '42P01' || code === 'PGRST205' ? 'schema_not_applied' : 'persistence_unavailable' });
+  }
+});
+
+const wiaHistoryQuerySchema = z.object({
+  cursor: z.string().trim().min(1).max(512).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  status: z.enum(['running','succeeded','failed','cancelled']).optional(),
+  feature: z.string().trim().min(1).max(80).optional(),
+  runId: z.string().uuid().optional(),
+});
+
+type WiaHistoryCursor = { startedAt: string; id: string };
+const isUuid = (value: unknown): value is string => typeof value === 'string'
+  && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+
+function decodeWiaHistoryCursor(value?: string): WiaHistoryCursor | null | undefined {
+  if (!value) return undefined;
+  try {
+    const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
+    if (!parsed || typeof parsed.startedAt !== 'string' || !Number.isFinite(Date.parse(parsed.startedAt)) || !isUuid(parsed.id)) return null;
+    return { startedAt: parsed.startedAt, id: parsed.id };
+  } catch { return null; }
+}
+
+function encodeWiaHistoryCursor(cursor: WiaHistoryCursor): string {
+  return Buffer.from(JSON.stringify(cursor)).toString('base64url');
+}
+
+/** Read-only, workspace-scoped history. Deliberately maps allowlisted fields instead of returning provider/event payloads. */
+app.get('/api/wia/history', authenticate, async (req, res) => {
+  const parsed = wiaHistoryQuerySchema.safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: 'Parâmetros do histórico inválidos.', category: 'validation_failed' });
+  const cursor = decodeWiaHistoryCursor(parsed.data.cursor);
+  if (cursor === null) return res.status(400).json({ error: 'Cursor do histórico inválido.', category: 'validation_failed' });
+  const historyDb = req.authenticatedSupabase;
+  if (!historyDb) return res.status(503).json({ error: 'Histórico da WIA indisponível.', category: 'configuration_required' });
 
   const tenantContext = requireTenantContext(req);
-  const userId = tenantContext.tenantId;
-  const traceId = crypto.randomUUID();
+  const workspaceId = tenantContext.workspaceId;
+  const limit = parsed.data.limit;
+  const queryRuns = () => {
+    let query = historyDb!.from('orkto_wia_runs')
+      .select('id,workspace_id,user_id,feature,agent,task_type,status,provider,model,trace_id,started_at,completed_at,created_at')
+      .eq('workspace_id', workspaceId);
+    if (parsed.data.status) query = query.eq('status', parsed.data.status);
+    if (parsed.data.feature) query = query.eq('feature', parsed.data.feature);
+    if (parsed.data.runId) query = query.eq('id', parsed.data.runId);
+    return query;
+  };
+
   try {
-    let quotes: Array<{ id: string; total: number | string | null }> = [];
-    let companyName: string | undefined;
-    if (supabase) {
-      const [quotesResult, profileResult] = await Promise.all([
-        supabase.from('quotes').select('id,total').eq('user_id', tenantContext.tenantId).in('status', ['pending', 'sent', 'viewed']).limit(30),
-        supabase.from('profiles').select('company_name').eq('id', userId).maybeSingle(),
+    let candidates: any[] = [];
+    if (!cursor) {
+      const { data, error } = await queryRuns().order('started_at', { ascending: false }).order('id', { ascending: false }).limit(limit + 1);
+      if (error) throw error;
+      candidates = data || [];
+    } else {
+      // Split the composite keyset boundary into older timestamps and same-timestamp IDs.
+      // This avoids offset pagination drift when new runs arrive between requests.
+      const [olderResult, tieResult] = await Promise.all([
+        queryRuns().lt('started_at', cursor.startedAt).order('started_at', { ascending: false }).order('id', { ascending: false }).limit(limit + 1),
+        queryRuns().eq('started_at', cursor.startedAt).lt('id', cursor.id).order('started_at', { ascending: false }).order('id', { ascending: false }).limit(limit + 1),
       ]);
-      if (!quotesResult.error) quotes = quotesResult.data || [];
-      companyName = profileResult.data?.company_name || undefined;
+      if (olderResult.error) throw olderResult.error;
+      if (tieResult.error) throw tieResult.error;
+      const olderRows: any[] = (olderResult.data || []) as any[];
+      const tieRows: any[] = (tieResult.data || []) as any[];
+      candidates = [...olderRows, ...tieRows]
+        .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at) || String(b.id).localeCompare(String(a.id)))
+        .slice(0, limit + 1);
     }
 
-    const sourceIds = quotes.map(quote => `quote:${quote.id}`);
-    const result = await decideWithWia({
-      message: parsed.data.message,
-      context: {
-        openQuotes: quotes.length,
-        pendingValue: quotes.reduce((sum, quote) => sum + Number(quote.total || 0), 0),
-        clients: 0,
-        companyName,
-      },
-      sourceIds,
-      ...(wiaToolRegistry ? { toolRuntime: { registry: wiaToolRegistry, context: { tenant: tenantContext, traceId } } } : {}),
-    });
+    const hasMore = candidates.length > limit;
+    const runs: any[] = candidates.slice(0, limit);
+    const runIds = runs.map(run => run.id);
+    const traceIds = runs.map(run => run.trace_id).filter(Boolean);
+    const relatedResults: Array<{ data: any[] | null; error: unknown }> = runIds.length ? await Promise.all([
+      historyDb.from('orkto_wia_actions').select('id,run_id,action_type,status,requires_approval,approved_by,approved_at,executed_at,created_at,updated_at')
+        .eq('workspace_id', workspaceId).in('run_id', runIds).order('created_at', { ascending: true }).order('id', { ascending: true }),
+      historyDb.from('orkto_wia_events').select('id,run_id,actor_user_id,event_type,source,entity_type,entity_ref,occurred_at')
+        .eq('workspace_id', workspaceId).in('run_id', runIds).order('occurred_at', { ascending: true }).order('id', { ascending: true }),
+      traceIds.length ? historyDb.from('orkto_audit_log').select('id,trace_id,event_type,actor_type,actor_id,conversation_id,approval_task_id,created_at')
+        .eq('workspace_id', workspaceId).in('trace_id', traceIds).order('created_at', { ascending: true }).order('id', { ascending: true })
+        : Promise.resolve({ data: [], error: null }),
+    ]) : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
+    const [actionsResult, eventsResult, auditResult] = relatedResults;
+    for (const result of [actionsResult, eventsResult, auditResult]) if (result.error) throw result.error;
 
-    if (supabase) {
-      const auditRows = [{
-          user_id: userId, event_type: 'wia.decision.proposed', actor_type: 'bot', actor_id: 'wia', trace_id: traceId,
-          event_data: { action: result.decision.action, reason_code: result.decision.reasonCode, requires_approval: result.decision.requiresApproval, mode: result.mode, path: result.path },
-        }, ...result.toolExecutions.map(execution => ({
-          user_id: userId, event_type: 'wia.tool.executed', actor_type: 'bot', actor_id: 'wia', trace_id: traceId,
-          event_data: { tool: execution.toolName, status: execution.status, duration_ms: execution.durationMs, source_ids: execution.sourceIds, error: execution.error },
-        }))];
-      const writes: Array<PromiseLike<unknown>> = [supabase.from('orkto_audit_log').insert(auditRows)];
-      if (result.path === 'model') writes.push(supabase.from('orkto_model_usage').insert({
-          user_id: userId, trace_id: traceId, provider: result.usage.provider, model: result.usage.model,
-          prompt_tokens: result.usage.promptTokens, completion_tokens: result.usage.completionTokens,
-          total_tokens: result.usage.totalTokens, latency_ms: result.usage.latencyMs, mode: result.mode,
-        }));
-      await Promise.allSettled(writes);
+    const actionsByRun = new Map<string, any[]>();
+    for (const action of actionsResult.data || []) {
+      const list = actionsByRun.get(action.run_id) || [];
+      list.push({
+        id: action.id, type: action.action_type, status: action.status, requiresApproval: Boolean(action.requires_approval),
+        approvedBy: action.approved_by || null, approvedAt: action.approved_at || null, executedAt: action.executed_at || null,
+        createdAt: action.created_at, updatedAt: action.updated_at,
+        approvalPath: action.status === 'awaiting_approval' ? `/api/wia/actions/${action.id}/approve` : null,
+      });
+      actionsByRun.set(action.run_id, list);
     }
-
-    return res.json({ success: true, traceId, ...result });
+    const eventsByRun = new Map<string, any[]>();
+    for (const event of eventsResult.data || []) {
+      const list = eventsByRun.get(event.run_id) || [];
+      list.push({
+        id: event.id, type: event.event_type, source: event.source, actorUserId: event.actor_user_id || null,
+        target: event.entity_type ? { type: event.entity_type, id: isUuid(event.entity_ref) ? event.entity_ref : null } : null,
+        occurredAt: event.occurred_at,
+      });
+      eventsByRun.set(event.run_id, list);
+    }
+    const auditByTrace = new Map<string, any[]>();
+    for (const event of auditResult.data || []) {
+      const list = auditByTrace.get(event.trace_id) || [];
+      list.push({
+        id: event.id, type: event.event_type, actorType: event.actor_type,
+        actorId: isUuid(event.actor_id) ? event.actor_id : null,
+        target: event.conversation_id ? { type: 'conversation', id: event.conversation_id } : null,
+        approvalId: event.approval_task_id || null, occurredAt: event.created_at,
+      });
+      auditByTrace.set(event.trace_id, list);
+    }
+    const data = runs.map(run => ({
+      id: run.id, traceId: run.trace_id, feature: run.feature, agent: run.agent || null, taskClass: run.task_type || null,
+      status: run.status, provider: run.provider || null, model: run.model || null, actorUserId: run.user_id || null,
+      startedAt: run.started_at, completedAt: run.completed_at || null,
+      summary: run.status === 'succeeded' ? 'Execução concluída.' : run.status === 'failed' ? 'Execução falhou.' : run.status === 'cancelled' ? 'Execução cancelada.' : 'Execução em andamento.',
+      actions: actionsByRun.get(run.id) || [], events: [...(eventsByRun.get(run.id) || []), ...(auditByTrace.get(run.trace_id) || [])],
+    }));
+    const last = runs.at(-1);
+    return res.json({ data, page: { limit, nextCursor: hasMore && last ? encodeWiaHistoryCursor({ startedAt: last.started_at, id: last.id }) : null } });
   } catch (error) {
-    console.error('[WiaOS] falha ao decidir:', error instanceof Error ? error.message : 'erro desconhecido');
-    return res.status(503).json({ error: 'A WIA não conseguiu preparar uma resposta agora. Nenhuma ação foi executada.', traceId });
+    const code = (error as { code?: string })?.code || 'unknown';
+    console.error('[WIA] audit_history_unavailable', { workspaceId, code });
+    return res.status(503).json({ error: 'Não foi possível recuperar o histórico operacional.', category: code === '42P01' || code === 'PGRST205' ? 'schema_not_applied' : 'persistence_unavailable' });
   }
+});
+
+app.patch('/api/account/profile', authenticate, async (req, res) => {
+  const parsed = personalProfileInput.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Informe um nome entre 1 e 100 caracteres, sem caracteres de controle.', category: 'VALIDATION_FAILED' });
+  const result = await invokeCoreMutation(req, res,
+    { id: requireTenantContext(req).workspaceId }, 'UPDATE_SELF_PROFILE', parsed.data);
+  if (!result) return;
+  if (result.profile?.id !== requireTenantContext(req).userId || typeof result.profile.display_name !== 'string') {
+    return res.status(503).json({ error: 'Não foi possível confirmar a atualização do perfil.', category: 'mutation_gateway_unavailable' });
+  }
+  return res.json({ data: { displayName: result.profile.display_name } });
 });
 
 app.put('/api/profile', authenticate, async (req, res) => {
   if (!supabase) return res.status(500).json({ error: 'Banco de dados indisponível.' });
+  if (requireTenantContext(req).role !== 'owner') {
+    return res.status(403).json({ error: 'Somente o proprietário pode alterar o perfil da empresa.', category: 'permission_denied' });
+  }
   const parsed = profileSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dados da empresa inválidos.' });
   }
   try {
-    const payload = Object.fromEntries(Object.entries(parsed.data).filter(([, value]) => value !== undefined));
-    const { data, error } = await supabase.from('profiles').upsert({
-      id: requireTenantContext(req).tenantId,
-      ...payload,
-    }, { onConflict: 'id' }).select('id').single();
-    if (error) throw error;
-    return res.json({ success: true, id: data.id });
+    const profile = parsed.data;
+    if (profile.onboarding_completed !== true) {
+      return res.status(400).json({ error:'É necessário confirmar a conclusão da configuração.' });
+    }
+    const input = onboardingInput.safeParse({
+      companyName:profile.company_name,
+      taxId:profile.tax_id,
+      whatsappNumber:profile.whatsapp_number || '',
+      whatsappTemplate:profile.whatsapp_template,
+      companyLogo:profile.company_logo,
+      address:profile.address,
+      paymentInfo:profile.payment_info,
+      profession:profile.profession,
+      brandName:profile.brand_name,
+      brandTone:profile.brand_tone,
+      quoteColor:profile.quote_color,
+    });
+    if (!input.success) return res.status(400).json({ error:'Dados da empresa inválidos.' });
+    const result = await invokeCoreMutation(req,res,
+      {id:requireTenantContext(req).workspaceId},'COMPLETE_ONBOARDING',input.data);
+    if (!result) return;
+    return res.json({ success:true,id:result.profile?.id });
   } catch (error) {
     console.error(`[ERRO] ${req.method} ${req.path}:`, error);
     return res.status(500).json({ error: 'Não foi possível salvar os dados da empresa.' });
@@ -221,7 +857,7 @@ app.put('/api/profile', authenticate, async (req, res) => {
 
 // ===== Protected quote routes =====
 const ALLOWED_UPDATE_FIELDS = new Set([
-  'client_name', 'client_phone', 'client_email', 'client_company',
+  'client_name', 'client_phone', 'client_email', 'client_company', 'customer_id', 'deal_id',
   'client_vehicle_or_service', 'notes', 'items', 'subtotal',
   'discount_total', 'taxes', 'total', 'valid_value_days',
   'payment_instructions', 'status',
@@ -230,6 +866,7 @@ const ALLOWED_UPDATE_FIELDS = new Set([
 const FIELD_MAP_CAMEL_TO_SNAKE = {
   quoteNumber: 'quote_number', clientName: 'client_name', clientPhone: 'client_phone',
   clientEmail: 'client_email', clientCompany: 'client_company', clientVehicleOrService: 'client_vehicle_or_service',
+  customerId: 'customer_id', dealId: 'deal_id',
   notes: 'notes', items: 'items', subtotal: 'subtotal', discountTotal: 'discount_total',
   taxes: 'taxes', total: 'total', validValueDays: 'valid_value_days', paymentInstructions: 'payment_instructions',
   status: 'status',
@@ -262,6 +899,7 @@ function calculateQuoteMoney(rawItems, rawTaxes = 0) {
 
     return {
       id: String(rawItem?.id || crypto.randomUUID()),
+      ...(rawItem?.catalogItemId || rawItem?.serviceId || rawItem?.catalog_item_id ? { catalogItemId: String(rawItem.catalogItemId || rawItem.serviceId || rawItem.catalog_item_id) } : {}),
       name: name.slice(0, 160),
       description: description.slice(0, 2000),
       quantity,
@@ -282,6 +920,84 @@ function calculateQuoteMoney(rawItems, rawTaxes = 0) {
   };
 }
 
+async function normalizeQuoteCatalogItems(workspaceId, rawItems) {
+  if (!Array.isArray(rawItems)) return rawItems;
+  const catalogIds = [...new Set(rawItems.map(item => item?.catalogItemId || item?.serviceId || item?.catalog_item_id).filter(value => typeof value === 'string' && value.trim()).map(value => value.trim()))];
+  if (!catalogIds.length) return rawItems;
+  const { data, error } = await supabase.from('services').select('id,name,description,unit_price')
+    .eq('workspace_id', workspaceId).in('id', catalogIds).is('archived_at', null);
+  if (error) throw error;
+  const catalog = new Map((data || []).map(service => [service.id, service]));
+  return rawItems.map((item, index) => {
+    const catalogId = item?.catalogItemId || item?.serviceId || item?.catalog_item_id;
+    if (!catalogId) return item;
+    const service = catalog.get(String(catalogId).trim());
+    if (!service) throw new Error(`O item de catálogo ${index + 1} não pertence a este workspace ou está arquivado.`);
+    return {
+      ...item,
+      catalogItemId: service.id,
+      name: service.name,
+      description: String(item.description || service.description || ''),
+      // Catalog-linked lines always use the current server-side price.
+      unitPrice: Number(service.unit_price),
+    };
+  });
+}
+
+async function validateQuoteRelations(workspaceId: string, input: Record<string, any>, prior: Record<string, any> = {}) {
+  const phone = String(input.clientPhone ?? input.client_phone ?? prior.client_phone ?? '').trim();
+  const phoneChanged = input.clientPhone !== undefined || input.client_phone !== undefined;
+  const rawCustomerId = input.customerId ?? input.customer_id ?? (phoneChanged ? null : prior.customer_id) ?? null;
+  const rawDealId = input.dealId ?? input.deal_id ?? prior.deal_id ?? null;
+  let customer = null;
+  if (rawCustomerId) {
+    const { data, error } = await supabase.from('clients').select('id,phone').eq('workspace_id', workspaceId).eq('id', rawCustomerId).is('archived_at', null).maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('O cliente informado não pertence a este workspace ou está arquivado.');
+    if (phone && data.phone !== phone) throw new Error('O telefone informado não corresponde ao cliente selecionado.');
+    customer = data;
+  } else if (phone) {
+    const { data, error } = await supabase.from('clients').select('id,phone').eq('workspace_id', workspaceId).eq('phone', phone).is('archived_at', null).limit(1).maybeSingle();
+    if (error) throw error;
+    customer = data || null;
+  }
+  let deal = null;
+  if (rawDealId) {
+    const { data, error } = await supabase.from('orkto_deals').select('id,customer_ref,status').eq('workspace_id', workspaceId).eq('id', rawDealId).neq('status', 'archived').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('O negócio informado não pertence a este workspace ou está arquivado.');
+    deal = data;
+  }
+  if (deal?.customer_ref && customer && ![customer.id, customer.phone].includes(deal.customer_ref)) {
+    throw new Error('O cliente e o negócio da proposta não correspondem.');
+  }
+  return { customer_id: customer?.id || null, deal_id: deal?.id || null };
+}
+
+async function recordCoreEvent(workspaceId, userId, eventType, entityType, entityRef, payload = {}, source = 'user') {
+  const { error } = await supabase.from('orkto_wia_events').insert({
+    workspace_id: workspaceId, actor_user_id: userId || null, event_type: eventType, source,
+    entity_type: entityType, entity_ref: String(entityRef), payload,
+  });
+  if (error) throw error;
+}
+
+async function cancelQuoteRecovery(workspaceId, quoteId, userId, reason) {
+  const now = new Date().toISOString();
+  const [jobs, actions] = await Promise.all([
+    supabase.from('orkto_automation_jobs').update({ status:'cancelled', updated_at:now }).eq('workspace_id',workspaceId).eq('entity_type','quote').eq('entity_ref',quoteId).eq('status','scheduled').select('id'),
+    supabase.from('orkto_wia_actions').update({ status:'cancelled', updated_at:now }).eq('workspace_id',workspaceId).eq('action_type','send_proposal_followup').in('status',['prepared','awaiting_approval']).contains('payload',{ quoteId }).select('id'),
+  ]);
+  if (jobs.error) throw jobs.error;
+  if (actions.error) throw actions.error;
+  const cancelledJobs = jobs.data?.length || 0;
+  const cancelledActions = actions.data?.length || 0;
+  if (cancelledJobs || cancelledActions) {
+    await recordCoreEvent(workspaceId,userId,'proposal_recovery.cancelled','quote',quoteId,{ reason,cancelled_jobs:cancelledJobs,cancelled_actions:cancelledActions });
+  }
+  return { cancelledJobs,cancelledActions };
+}
+
 function makeQuoteNumber() {
   const now = new Date();
   const date = now.toISOString().slice(2, 10).replace(/-/g, '');
@@ -293,65 +1009,111 @@ function escapeHtml(value: unknown) {
   return String(value ?? '').replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]!));
 }
 
+async function attachLiveQuoteLifecycle(workspaceId: string, quotes: any[]) {
+  if (!quotes.length) return quotes;
+  if (!supabase) throw new Error('Banco de dados indisponível.');
+
+  const quoteIds = quotes.map(quote => String(quote.id)).filter(Boolean);
+  const { data: liveQuotes, error: liveQuotesError } = await supabase
+    .from('orkto_live_quotes')
+    .select('id,quote_ref,version,status,created_at,valid_until,accepted_at')
+    .eq('workspace_id', workspaceId)
+    .in('quote_ref', quoteIds)
+    .order('version', { ascending: false });
+  if (liveQuotesError) throw liveQuotesError;
+
+  const latestByQuote = new Map<string, any>();
+  for (const liveQuote of liveQuotes || []) {
+    const quoteRef = String(liveQuote.quote_ref);
+    if (!latestByQuote.has(quoteRef)) latestByQuote.set(quoteRef, liveQuote);
+  }
+
+  const latestLinks = [...latestByQuote.values()];
+  if (!latestLinks.length) return quotes.map(quote => ({ ...quote, live_quote: null }));
+
+  const liveQuoteIds = latestLinks.map(liveQuote => String(liveQuote.id));
+  const { data: events, error: eventsError } = await supabase
+    .from('orkto_live_quote_events')
+    .select('live_quote_id,event_type,occurred_at')
+    .eq('workspace_id', workspaceId)
+    .in('live_quote_id', liveQuoteIds)
+    .in('event_type', ['viewed', 'accepted', 'rejected']);
+  if (eventsError) throw eventsError;
+
+  const eventTimesByLink = new Map<string, Record<string, string>>();
+  for (const event of events || []) {
+    const linkId = String(event.live_quote_id);
+    const eventTimes = eventTimesByLink.get(linkId) || {};
+    const eventType = String(event.event_type);
+    const occurredAt = String(event.occurred_at || '');
+    if (occurredAt && (!eventTimes[eventType] || occurredAt < eventTimes[eventType])) {
+      eventTimes[eventType] = occurredAt;
+    }
+    eventTimesByLink.set(linkId, eventTimes);
+  }
+
+  const lifecycleByQuote = new Map<string, any>();
+  for (const liveQuote of latestLinks) {
+    const eventTimes = eventTimesByLink.get(String(liveQuote.id)) || {};
+    lifecycleByQuote.set(String(liveQuote.quote_ref), {
+      status: liveQuote.status,
+      version: Number(liveQuote.version),
+      created_at: liveQuote.created_at || null,
+      valid_until: liveQuote.valid_until || null,
+      viewed_at: eventTimes.viewed || null,
+      accepted_at: eventTimes.accepted || liveQuote.accepted_at || null,
+      rejected_at: eventTimes.rejected || null,
+    });
+  }
+
+  return quotes.map(quote => ({
+    ...quote,
+    live_quote: lifecycleByQuote.get(String(quote.id)) || null,
+  }));
+}
+
 if (supabase && supabaseClient) {
   app.get("/api/quotes/list", authenticate, async (req, res) => {
     try {
       const offset = Math.max(0, Number.parseInt(String(req.query.offset || '0'), 10) || 0);
       const limit = Math.min(500, Math.max(1, Number.parseInt(String(req.query.limit || '250'), 10) || 250));
       const tenantContext = requireTenantContext(req);
-      const { data, error } = await supabase.from('quotes').select().eq('user_id', tenantContext.tenantId).or(`retention_expires_at.is.null,retention_expires_at.gt.${new Date().toISOString()}`).order('created_at', { ascending: false }).range(offset, offset + limit - 1);
+      const { data, error } = await supabase.from('quotes').select().eq('workspace_id', tenantContext.workspaceId).is('archived_at', null).or(`retention_expires_at.is.null,retention_expires_at.gt.${new Date().toISOString()}`).order('created_at', { ascending: false }).range(offset, offset + limit - 1);
       if (error) throw error;
-      res.json(data);
+      res.json(await attachLiveQuoteLifecycle(tenantContext.workspaceId, data || []));
     } catch (error) {
       console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-      res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
+      const message = error instanceof Error ? error.message : '';
+      const invalidInput = /item|taxas|cliente|neg[oó]cio|workspace|correspondem|arquivado|telefone informado/i.test(message);
+      res.status(invalidInput ? 400 : 500).json({ error: invalidInput ? message : 'Erro interno do servidor. Tente novamente.' });
     }
   });
 
   app.post("/api/quotes", authenticate, async (req, res) => {
     try {
       const body = req.body;
-      const userId = requireTenantContext(req).tenantId;
-
-      // Verificar limite do plano (Starter: 5 propostas ativas)
-      const { data: profile } = await supabase.from('profiles').select('active_plan').eq('id', userId).maybeSingle();
-      const plan = profile?.active_plan || 'free';
-      const planLimits = { free: 5, starter: 5, pro: 50, business: 999 };
-      const maxQuotes = planLimits[plan] || 5;
-
-      const { count } = await supabase.from('quotes').select('*', { count: 'exact', head: true })
-        .eq('user_id', userId)
-        .not('status', 'in', '(rejected,expired)');
-
-      if (count && count >= maxQuotes) {
-        return res.status(403).json({ error: `Limite de ${maxQuotes} propostas ativas atingido no plano ${plan}. Faça upgrade para criar mais.`, limitReached: true });
-      }
-
-      const clientName = String(body.clientName || body.client_name || '').trim();
-      const clientPhone = String(body.clientPhone || body.client_phone || '').trim();
-      if (!clientName || !clientPhone) return res.status(400).json({ error: 'Nome e telefone do cliente são obrigatórios.' });
-
-      const money = calculateQuoteMoney(body.items, body.taxes);
-      const insertData: Record<string, any> = {
-        user_id: userId,
-        quote_number: makeQuoteNumber(),
-        client_name: clientName.slice(0, 160),
-        client_phone: clientPhone.slice(0, 40),
-        ...money,
-      };
-      for (const [camel, snake] of Object.entries(FIELD_MAP_CAMEL_TO_SNAKE)) {
-        if (['quoteNumber', 'items', 'subtotal', 'discountTotal', 'taxes', 'total'].includes(camel)) continue;
-        if (body[camel] !== undefined) insertData[snake] = body[camel];
-      }
-      insertData.created_at = new Date().toISOString();
-      insertData.updated_at = new Date().toISOString();
-      const { data, error } = await supabase.from('quotes').insert([insertData]).select().single();
-      if (error) throw error;
-      res.json(data);
+      const tenantContext = requireTenantContext(req);
+      const input = quoteCreateInput.safeParse({
+          clientName:body.clientName ?? body.client_name,clientPhone:body.clientPhone ?? body.client_phone,
+          clientEmail:body.clientEmail ?? body.client_email,clientCompany:body.clientCompany ?? body.client_company,
+          clientVehicleOrService:body.clientVehicleOrService ?? body.client_vehicle_or_service,
+          customerId:body.customerId || body.customer_id || undefined,dealId:body.dealId || body.deal_id || undefined,
+          notes:body.notes,items:Array.isArray(body.items) ? body.items.map((item:any)=>({
+            id:item?.id,catalogItemId:item?.catalogItemId || item?.serviceId || item?.catalog_item_id || undefined,
+            name:item?.name,description:item?.description,quantity:item?.quantity,unitPrice:item?.unitPrice,discount:item?.discount,
+          })) : body.items,
+          taxes:body.taxes,validValueDays:body.validValueDays ?? body.valid_value_days,
+          paymentInstructions:body.paymentInstructions ?? body.payment_instructions,
+        });
+        if (!input.success) return res.status(400).json({ error:'Dados da proposta inválidos.', category:'validation_failed' });
+        const result = await invokeCoreMutation(req,res,{id:tenantContext.workspaceId},'CREATE_QUOTE',input.data);
+        if (result) res.status(result.result==='REPLAY' ? 200 : 201).json(result.quote);
+        return;
     } catch (error) {
-      console.error(`[ERRO] ${req.method} ${req.path}:`, error);
+      logStructured('error', 'quote.create_failed', { requestId: req.requestId, errorCode: safeRouteErrorCode(error) });
       const message = error instanceof Error ? error.message : '';
-      res.status(message.includes('item') || message.includes('Taxas') ? 400 : 500).json({ error: message || 'Erro interno do servidor. Tente novamente.' });
+      const invalidInput = /item|taxas|cliente|neg[oó]cio|workspace|correspondem|arquivado|telefone informado/i.test(message);
+      res.status(invalidInput ? 400 : 500).json({ error: invalidInput ? 'Dados da proposta inválidos.' : 'Erro interno do servidor. Tente novamente.' });
     }
   });
 
@@ -359,10 +1121,13 @@ if (supabase && supabaseClient) {
     try {
       const { quoteId } = req.params;
       const tenantContext = requireTenantContext(req);
-      const { data, error } = await supabase.from('quotes').select().eq('id', quoteId).eq('user_id', tenantContext.tenantId).maybeSingle();
+      const { data, error } = await supabase.from('quotes').select().eq('id', quoteId).eq('workspace_id', tenantContext.workspaceId).is('archived_at', null).maybeSingle();
       if (error || !data) return res.status(404).json({ error: 'Orçamento não encontrado' });
       if (data.retention_expires_at && new Date(data.retention_expires_at).getTime() <= Date.now()) return res.status(410).json({ error: 'Orçamento expirado e indisponível.' });
-      res.json(data);
+      const entities = [{type:'quote',ref:String(data.id)}, ...(data.customer_id ? [{type:'customer',ref:String(data.customer_id)}] : []), ...(data.deal_id ? [{type:'deal',ref:String(data.deal_id)}] : [])];
+      const contextualMemories = await loadContextualMemories(supabase,tenantContext.workspaceId,entities,6);
+      const [quoteWithLifecycle] = await attachLiveQuoteLifecycle(tenantContext.workspaceId, [data]);
+      res.json({ ...quoteWithLifecycle, contextual_memories:contextualMemories });
     } catch (error) {
       console.error(`[ERRO] ${req.method} ${req.path}:`, error);
       res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
@@ -373,29 +1138,31 @@ if (supabase && supabaseClient) {
     try {
       const { quoteId } = req.params;
       const tenantContext = requireTenantContext(req);
-      const { data: existing } = await supabase.from('quotes').select('user_id, items, taxes').eq('id', quoteId).eq('user_id', tenantContext.tenantId).maybeSingle();
-      if (!existing) return res.status(404).json({ error: 'Orçamento não encontrado' });
-      const updates: Record<string, any> = {};
       const body = req.body;
-      for (const [camel, snake] of Object.entries(FIELD_MAP_CAMEL_TO_SNAKE)) {
-        if (body[camel] !== undefined) updates[snake] = body[camel];
-      }
-      for (const key of ALLOWED_UPDATE_FIELDS) {
-        if (body[key] !== undefined) updates[key] = body[key];
-      }
-      delete updates.user_id; delete updates.id; delete updates.created_at;
-      delete updates.quote_number; delete updates.sequence_number;
-      if (body.items !== undefined || body.taxes !== undefined) {
-        Object.assign(updates, calculateQuoteMoney(body.items ?? existing.items, body.taxes ?? existing.taxes));
-      }
-      if (Object.keys(updates).length === 0) return res.status(400).json({ error: 'Nenhum campo válido para atualização' });
-      updates.updated_at = new Date().toISOString();
-      const { data, error } = await supabase.from('quotes').update(updates).eq('id', quoteId).eq('user_id', tenantContext.tenantId).select();
-      if (error) throw error;
-      res.json(data?.[0]);
+        if (!body || typeof body !== 'object' || Array.isArray(body))
+          return res.status(400).json({error:'Dados da proposta inválidos.',category:'validation_failed'});
+        const fields = ['clientName','clientPhone','clientEmail','clientCompany','clientVehicleOrService',
+          'customerId','dealId','notes','items','taxes','validValueDays','paymentInstructions'] as const;
+        const columns:Record<string,string> = {clientName:'client_name',clientPhone:'client_phone',
+          clientEmail:'client_email',clientCompany:'client_company',clientVehicleOrService:'client_vehicle_or_service',
+          customerId:'customer_id',dealId:'deal_id',validValueDays:'valid_value_days',
+          paymentInstructions:'payment_instructions'};
+        const changes:Record<string,unknown> = {};
+        for (const field of fields) {
+          const value = body[field] !== undefined ? body[field] : body[columns[field] || field];
+          if (value !== undefined) changes[field] = value;
+        }
+        if (!Object.keys(changes).length)
+          return res.status(400).json({error:'Nenhum campo válido para atualização',category:'validation_failed'});
+        const result = await invokeCoreMutation(req,res,{id:tenantContext.workspaceId},'UPDATE_QUOTE',
+          {quoteId,changes,...(body.status !== undefined ? {status:body.status} : {})});
+        if (result) res.json(result.quote);
+        return;
     } catch (error) {
-      console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-      res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
+      logStructured('error', 'quote.update_failed', { requestId: req.requestId, errorCode: safeRouteErrorCode(error) });
+      const message = error instanceof Error ? error.message : '';
+      const invalidInput = /item|taxas|cliente|neg[oó]cio|workspace|correspondem|arquivado|telefone informado/i.test(message);
+      res.status(invalidInput ? 400 : 500).json({ error: invalidInput ? 'Dados da proposta inválidos.' : 'Erro interno do servidor. Tente novamente.' });
     }
   });
 
@@ -403,13 +1170,11 @@ if (supabase && supabaseClient) {
     try {
       const { quoteId } = req.params;
       const tenantContext = requireTenantContext(req);
-      const { data: existing } = await supabase.from('quotes').select('user_id').eq('id', quoteId).eq('user_id', tenantContext.tenantId).maybeSingle();
-      if (!existing) return res.status(404).json({ error: 'Orçamento não encontrado' });
-      const { error } = await supabase.from('quotes').delete().eq('id', quoteId).eq('user_id', tenantContext.tenantId);
-      if (error) throw error;
+      const result = await invokeCoreMutation(req,res,{id:tenantContext.workspaceId},'ARCHIVE_QUOTE',{quoteId});
+      if (!result) return;
       res.json({ success: true });
     } catch (error) {
-      console.error(`[ERRO] ${req.method} ${req.path}:`, error);
+      logStructured('error','quote.archive_failed',{requestId:req.requestId,errorCode:safeRouteErrorCode(error)});
       res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
     }
   });
@@ -423,132 +1188,36 @@ app.get("/api/quote/public/:id", (_req, res) => {
   res.status(410).json({ error: 'Link antigo desativado. Solicite um novo link seguro da proposta.' });
 });
 
-async function getActiveProposal(slug) {
-  if (!supabase) return null;
-  if (!/^[A-Za-z0-9]{8}$/.test(String(slug || ''))) return null;
-  const { data } = await supabase.from('proposals')
-    .select('id, quote_id, user_id, is_active, expires_at')
-    .eq('slug', slug).maybeSingle();
-  if (!data || !data.is_active || new Date(data.expires_at).getTime() <= Date.now()) return null;
-  return data;
+function safeRouteErrorCode(error: unknown): string {
+  const code = error && typeof error === 'object' && 'code' in error
+    ? String((error as { code?: unknown }).code || '')
+    : '';
+  return /^[a-z0-9_-]{1,64}$/i.test(code) ? code : 'internal_error';
 }
 
-async function validateQuoteStatusTransition(id, newStatus, allowedFrom) {
-  if (!supabase) return "Supabase not configured";
-  const { data } = await supabase.from('quotes').select('status').eq('id', id).single();
-  if (!data) return "Orçamento não encontrado";
-  if (!allowedFrom.includes(data.status)) return `Orçamento já está como "${data.status}". Não é possível alterar para "${newStatus}".`;
-  return null;
-}
-
-app.post("/api/proposal/:slug/approve", async (req, res) => {
-  if (!supabase) return res.status(500).json({ error: "Supabase not configured" });
-  try {
-    const proposal = await getActiveProposal(req.params.slug);
-    if (!proposal) return res.status(410).json({ error: 'Proposta inválida ou expirada.' });
-    const id = proposal.quote_id;
-    const { clientName } = req.body || {};
-    const validationError = await validateQuoteStatusTransition(id, 'approved', ['sent', 'viewed', 'pending', 'draft']);
-    if (validationError) return res.status(400).json({ error: validationError });
-
-    // Buscar dados do quote + perfil para envio de email
-    const { data: quote } = await supabase.from('quotes')
-      .select('id, quote_number, client_name, client_email, total, profiles!inner(company_name, email)')
-      .eq('id', id).single();
-
-    const approvedAt = new Date().toISOString();
-    const { data: transitioned, error } = await supabase.from('quotes').update({ status: 'approved', approved_at: approvedAt, updated_at: approvedAt }).eq('id', id).in('status', ['sent', 'viewed', 'pending', 'draft']).select('id');
-    if (error) throw error;
-    if (!transitioned?.length) return res.status(409).json({ error: 'A proposta já foi atualizada.' });
-    await supabase.from('proposals').update({ approved_at: approvedAt }).eq('id', proposal.id);
-
-    // Email de confirmação ao CLIENTE
-    const quoteProfile = Array.isArray(quote?.profiles) ? quote.profiles[0] : quote?.profiles;
-    if (process.env.RESEND_API_KEY && quote?.client_email) {
-      const companyName = quoteProfile?.company_name || 'o profissional';
-      resend.emails.send({
-        from: process.env.RESEND_FROM || 'ORKTO <onboarding@resend.dev>',
-        to: [quote.client_email],
-        subject: `Proposta #${quote.quote_number} aprovada com sucesso!`,
-        html: `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#111;color:#fff;border-radius:16px">
-          <h2 style="color:#25D366;margin:0 0 12px">Proposta Aprovada!</h2>
-          <p style="color:#aaa;font-size:14px;margin:0 0 8px">Sua proposta <strong style="color:#fff">#${quote.quote_number}</strong> foi aprovada com sucesso.</p>
-          <p style="color:#aaa;font-size:14px;margin:0 0 16px">Profissional: <strong style="color:#fff">${companyName}</strong></p>
-          <div style="background:#1a1a1a;border-radius:12px;padding:16px;margin:0 0 16px">
-            <p style="color:#888;font-size:12px;margin:0 0 4px">Valor total</p>
-            <p style="color:#FF9F1C;font-size:24px;font-weight:bold;margin:0">R$ ${Number(quote.total).toFixed(2).replace('.', ',')}</p>
-          </div>
-          <p style="color:#666;font-size:12px;margin:0">O profissional entrará em contato para prosseguir com o pagamento.</p>
-          <p style="color:#555;font-size:11px;margin-top:20px">ORKTO — Sistema operacional de vendas</p>
-        </div>`,
-      }).catch(e => console.error('[ERRO] Resend cliente:', e));
-    }
-
-    // Notificar o DONO da proposta
-    if (process.env.RESEND_API_KEY && quoteProfile?.email) {
-      resend.emails.send({
-        from: process.env.RESEND_FROM || 'ORKTO <onboarding@resend.dev>',
-        to: [quoteProfile.email],
-        subject: `Orçamento aprovado por ${escapeHtml(clientName || quote?.client_name || 'cliente')}!`,
-        html: `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#111;color:#fff;border-radius:16px">
-          <h2 style="color:#FF9F1C;margin:0 0 8px">Orçamento Aprovado!</h2>
-          <p style="color:#aaa;font-size:14px;margin:0 0 16px"><strong style="color:#fff">${escapeHtml(clientName || quote?.client_name || 'Cliente')}</strong> acabou de aprovar o orçamento <strong style="color:#fff">#${escapeHtml(quote?.quote_number)}</strong>.</p>
-          <p style="color:#555;font-size:11px;margin-top:20px">ORKTO — Sistema operacional de vendas</p>
-        </div>`,
-      }).catch(e => console.error('[ERRO] Resend dono:', e));
-    }
-
-    res.json({ success: true });
-  } catch (error) {
-    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-    res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
-  }
+app.post("/api/proposal/:slug/approve", (_req, res) => {
+  return res.status(410).json({ error:'Link legado desativado. Solicite uma versão atualizada da proposta.', category:'LEGACY_LINK_DISABLED' });
 });
 
-app.post("/api/proposal/:slug/reject", async (req, res) => {
-  if (!supabase) return res.status(500).json({ error: "Supabase not configured" });
-  try {
-    const proposal = await getActiveProposal(req.params.slug);
-    if (!proposal) return res.status(410).json({ error: 'Proposta inválida ou expirada.' });
-    const id = proposal.quote_id;
-    const validationError = await validateQuoteStatusTransition(id, 'rejected', ['sent', 'viewed', 'pending', 'draft']);
-    if (validationError) return res.status(400).json({ error: validationError });
-    const { data: transitioned, error } = await supabase.from('quotes').update({ status: 'rejected', rejected_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', id).in('status', ['sent', 'viewed', 'pending', 'draft']).select('id');
-    if (error) throw error;
-    if (!transitioned?.length) return res.status(409).json({ error: 'A proposta já foi atualizada.' });
-    await supabase.from('proposals').update({ is_active: false }).eq('id', proposal.id);
-    res.json({ success: true });
-  } catch (error) {
-    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-    res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
-  }
+app.post("/api/proposal/:slug/reject", (_req, res) => {
+  return res.status(410).json({ error:'Link legado desativado. Solicite uma versão atualizada da proposta.', category:'LEGACY_LINK_DISABLED' });
 });
 
 app.post("/api/auth/demo-login", async (req, res) => {
-  if (process.env.VERCEL_ENV === 'production' || process.env.ASAAS_ENVIRONMENT === 'production') {
+  const appEnvironment = (process.env.APP_ENV || '').trim().toLowerCase();
+  const vercelEnvironment = (process.env.VERCEL_ENV || '').trim().toLowerCase();
+  if (process.env.ORKTO_ENABLE_DEMO_LOGIN !== 'true' || process.env.NODE_ENV === 'production'
+    || vercelEnvironment === 'production' || vercelEnvironment === 'preview' || Boolean(process.env.VERCEL)
+    || appEnvironment === 'production' || appEnvironment === 'staging'
+    || process.env.ASAAS_ENVIRONMENT === 'production') {
     return res.status(403).json({ error: 'Modo demo indisponível em produção. Crie uma conta.' });
   }
+  const demoEmail = process.env.ORKTO_DEMO_EMAIL?.trim();
+  const demoPassword = process.env.ORKTO_DEMO_PASSWORD;
+  if (!demoEmail || !demoPassword) return res.status(503).json({ error: 'Conta demo não configurada neste ambiente.', category: 'configuration_required' });
   if (!supabaseClient || !supabase) return res.status(500).json({ error: "Supabase not configured" });
   try {
-    const { data, error } = await supabaseClient.auth.signInWithPassword({ email: 'demo@orkto.co', password: 'demo123456' });
-    if (!error && data.session) {
-      return res.json({ session: data.session });
-    }
-    // Create demo user with admin API (auto-confirms email, bypasses confirmation)
-    const { data: createData, error: createError } = await supabase.auth.admin.createUser({
-      email: 'demo@orkto.co',
-      password: 'demo123456',
-      email_confirm: true,
-      user_metadata: { full_name: 'Dono do Negócio' },
-    });
-    console.log('[DEMO] createUser result:', JSON.stringify({ createData: !!createData, createError: createError?.message }));
-    if (createError && !createError.message?.includes('already been registered')) {
-      throw createError;
-    }
-    // Now sign in
-    const { data: sessionData, error: sessionError } = await supabaseClient.auth.signInWithPassword({
-      email: 'demo@orkto.co', password: 'demo123456',
-    });
+    const { data: sessionData, error: sessionError } = await supabaseClient.auth.signInWithPassword({ email: demoEmail, password: demoPassword });
     if (sessionError) throw sessionError;
     res.json({ session: sessionData.session });
   } catch (error: any) {
@@ -639,6 +1308,13 @@ function isMatchingWebhookToken(received: unknown, expected: string) {
   return crypto.timingSafeEqual(Buffer.from(received), Buffer.from(expected));
 }
 
+function stableWebhookJson(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableWebhookJson).join(',')}]`;
+  const record = value as Record<string, unknown>;
+  return `{${Object.keys(record).sort().map(key => `${JSON.stringify(key)}:${stableWebhookJson(record[key])}`).join(',')}}`;
+}
+
 async function requestAsaas(method, path, body = null, apiKey) {
   const key = apiKey || getAsaasApiKey();
   let response;
@@ -669,66 +1345,13 @@ async function requestAsaas(method, path, body = null, apiKey) {
   return data;
 }
 
-function billingReference(userId: string, plan: string) {
-  return `orkto-plan:${userId}:${plan}`;
-}
-
-function parseBillingReference(value: unknown) {
-  if (typeof value !== 'string') return { userId: '', plan: '' };
-  const match = /^orkto-plan:([^:]+):(pro|business)$/.exec(value);
-  if (match) return { userId: match[1], plan: match[2] };
-  return { userId: value, plan: '' };
-}
-
-function publicAppUrl(req) {
-  const candidate = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
-  try {
-    const url = new URL(candidate);
-    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('invalid protocol');
-    return url.origin;
-  } catch {
-    return 'https://orkto.vercel.app';
-  }
-}
-
-app.post("/api/asaas/checkout", authenticate, async (req, res) => {
-  try {
-    const userId = requireTenantContext(req).tenantId;
-    const { plan } = req.body;
-    if (!['pro', 'business'].includes(plan)) return res.status(400).json({ error: "Plano inválido" });
-    const apiKey = getAsaasApiKey();
-    const prices = { pro: 79, business: 299 };
-    const names = { pro: 'ORKTO Pro', business: 'ORKTO Business' };
-    const appUrl = publicAppUrl(req);
-    const nextDueDate = `${new Date().toISOString().split('T')[0]} 12:00:00`;
-    const checkout = await requestAsaas('POST', '/checkouts', {
-      billingTypes: ['CREDIT_CARD'],
-      chargeTypes: ['RECURRENT'],
-      minutesToExpire: 60,
-      externalReference: billingReference(userId, plan),
-      callback: {
-        successUrl: `${appUrl}/?checkout=success`,
-        cancelUrl: `${appUrl}/?checkout=cancel`,
-        expiredUrl: `${appUrl}/?checkout=expired`,
-      },
-      items: [{ name: names[plan], description: 'Assinatura mensal ORKTO', quantity: 1, value: prices[plan] }],
-      subscription: { cycle: 'MONTHLY', nextDueDate },
-    }, apiKey);
-    if (!checkout?.id) throw new AsaasApiError('O Asaas não retornou o checkout.', 502, 'missing_checkout_id');
-    const checkoutUrl = checkout.link || `https://asaas.com/checkoutSession/show?id=${encodeURIComponent(checkout.id)}`;
-    res.json({
-      success: true,
-      checkoutId: checkout.id,
-      url: checkoutUrl,
-      status: checkout.status || 'ACTIVE',
-    });
-  } catch (error) {
-    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-    sendAsaasError(res, error);
-  }
+app.post("/api/asaas/checkout", authenticate, (_req, res) => {
+  // Prices are approved; real automated recurring charges still require explicit activation approval.
+  return res.status(503).json({ error:'Checkout ORKTO está desativado até aprovação comercial e configuração de billing.', category:'configuration_required' });
 });
 
 app.post("/api/asaas/webhook", async (req, res) => {
+  let webhookClaim: { eventId: string; fingerprint: string; claimToken: string } | null = null;
   try {
     if (!supabase) return res.status(503).json({ error: 'Banco indisponível.' });
     const asaasSecret = process.env.ASAAS_WEBHOOK_SECRET;
@@ -738,462 +1361,245 @@ app.post("/api/asaas/webhook", async (req, res) => {
     if (!isMatchingWebhookToken(req.headers['asaas-access-token'], asaasSecret)) {
       return res.status(401).json({ error: 'Token de webhook inválido.' });
     }
-    const { event, payment, checkout, subscription } = req.body;
-    if (!event || (!payment && !checkout && !subscription)) return res.status(400).json({ error: "Invalid webhook" });
-    const eventId = String(req.body?.id || '');
-    if (!eventId) return res.status(400).json({ error: 'Webhook sem identificador de evento.' });
-    const { data: processed, error: processedError } = await supabase.from('asaas_webhook_events').select('event_id').eq('event_id', eventId).maybeSingle();
-    if (processedError) throw processedError;
-    if (processed) return res.json({ received: true, duplicate: true });
+    const body = req.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return res.status(400).json({ error: 'Webhook inválido.', category: 'validation_failed', requestId: req.requestId });
+    const { event, payment, checkout, subscription } = body;
+    const eventId = typeof body.id === 'string' ? body.id.trim() : '';
+    if (typeof event !== 'string' || !event.trim() || event.length > 120 || ![payment, checkout, subscription].some(value => value && typeof value === 'object' && !Array.isArray(value))) {
+      return res.status(400).json({ error: 'Webhook inválido.', category: 'validation_failed', requestId: req.requestId });
+    }
+    if (!eventId || eventId.length > 240) return res.status(400).json({ error: 'Webhook sem identificador de evento válido.', category: 'validation_failed', requestId: req.requestId });
+    const fingerprint = crypto.createHash('sha256').update(stableWebhookJson(body)).digest('hex');
+    const occurredAtCandidate = typeof body.dateCreated === 'string' ? new Date(body.dateCreated) : null;
+    const occurredAt = occurredAtCandidate && Number.isFinite(occurredAtCandidate.getTime()) ? occurredAtCandidate.toISOString() : null;
+    const { data: claimRows, error: claimError } = await supabase.rpc('orkto_claim_payment_webhook_event', {
+      p_provider: 'asaas', p_provider_event_id: eventId, p_event_type: event.trim(),
+      p_request_fingerprint: fingerprint, p_occurred_at: occurredAt,
+    });
+    if (claimError) throw claimError;
+    const claim = Array.isArray(claimRows) ? claimRows[0] : claimRows;
+    const decision = claim?.decision;
+    if (decision === 'DUPLICATE') return res.json({ received: true, duplicate: true, requestId: req.requestId });
+    if (decision === 'PAYLOAD_CONFLICT') return res.status(409).json({ error: 'Identificador de webhook reutilizado com conteúdo diferente.', category: 'idempotency_conflict', requestId: req.requestId });
+    if (decision === 'IN_PROGRESS') return res.status(503).setHeader('retry-after', '30').json({ error: 'Webhook já está sendo processado.', category: 'processing_in_progress', requestId: req.requestId });
+    if (decision === 'RETRY_LIMIT') return res.status(503).json({ error: 'Limite de tentativas de webhook atingido; reconciliação necessária.', category: 'reconciliation_required', requestId: req.requestId });
+    if (!['CLAIMED', 'RETRY'].includes(decision) || typeof claim?.claim_token !== 'string') {
+      return res.status(503).json({ error: 'Não foi possível reservar o processamento do webhook.', category: 'persistence_unavailable', requestId: req.requestId });
+    }
+    webhookClaim = { eventId, fingerprint, claimToken: claim.claim_token };
 
     const confirmedAt = new Date().toISOString();
-    if (event === 'CHECKOUT_PAID' && checkout) {
-      const { userId, plan } = parseBillingReference(checkout.externalReference);
-      if (userId && ['pro', 'business'].includes(plan)) {
-        const { data: profile, error: profileError } = await supabase.from('profiles').update({ active_plan: plan }).eq('id', userId).select('id').maybeSingle();
-        if (profileError) throw profileError;
-        if (!profile) throw new Error('Perfil da assinatura não encontrado.');
-        const amount = Array.isArray(checkout.items)
-          ? checkout.items.reduce((sum, item) => sum + Number(item?.value || 0) * Number(item?.quantity || 1), 0)
-          : Number(checkout.value || 0);
-        const { error: recordError } = await supabase.from('payment_records').upsert({
-          payment_id: `checkout:${checkout.id}`, user_id: userId, quote_id: null,
-          amount, status: 'confirmed', confirmed_at: confirmedAt,
-        }, { onConflict: 'payment_id' });
-        if (recordError) throw recordError;
+    let matchedIntentQuoteId: string | null = null;
+    let matchedIntentWorkspaceId: string | null = null;
+    let skipPaymentMutation = false;
+    let webhookCompletionStatus: 'processed' | 'ignored_stale' = 'processed';
+    if ((event === 'PAYMENT_RECEIVED' || event === 'PAYMENT_CONFIRMED' || event === 'PAYMENT_OVERDUE' || event === 'PAYMENT_DELETED')
+      && payment && !payment.subscription && typeof payment.id === 'string' && payment.id.trim()) {
+      const providerEventStatus = event === 'PAYMENT_RECEIVED' || event === 'PAYMENT_CONFIRMED'
+        ? 'succeeded'
+        : event === 'PAYMENT_DELETED' ? 'failed' : 'observed';
+      const parsedValue = Number(payment.value);
+      const amountCents = Number.isFinite(parsedValue) && parsedValue > 0 ? Math.round(parsedValue * 100) : 0;
+      if (providerEventStatus === 'succeeded' && (!Number.isSafeInteger(amountCents) || amountCents <= 0)) {
+        throw new Error('payment_amount_invalid');
+      }
+      if (amountCents > 0) {
+        const eventCurrency = typeof payment.currency === 'string' ? payment.currency.trim().toUpperCase() : 'BRL';
+        const intentEvent = await applyPixIntentProviderEvent(supabase, {
+          provider: 'asaas', providerReference: payment.id.trim(), eventId, requestFingerprint: fingerprint,
+          claimToken: webhookClaim.claimToken,
+          occurredAt: occurredAt || confirmedAt, targetStatus: providerEventStatus, providerStatus: event.trim(),
+          amountCents, currency: eventCurrency,
+        });
+        if (intentEvent.decision === 'AMOUNT_OR_CURRENCY_MISMATCH' || intentEvent.decision === 'EVENT_NOT_CLAIMED') {
+          throw new Error(intentEvent.decision === 'EVENT_NOT_CLAIMED' ? 'webhook_claim_not_bound' : 'payment_amount_or_currency_mismatch');
+        }
+        if (providerEventStatus === 'succeeded' && intentEvent.decision === 'NOT_FOUND') {
+          throw new Error('payment_intent_not_found');
+        }
+        if (intentEvent.decision !== 'NOT_FOUND') {
+          matchedIntentQuoteId = intentEvent.quoteId;
+          matchedIntentWorkspaceId = intentEvent.workspaceId;
+          if (intentEvent.decision === 'STALE' || intentEvent.decision === 'TERMINAL_CONFLICT') {
+            skipPaymentMutation = true;
+            webhookCompletionStatus = 'ignored_stale';
+          } else if (intentEvent.decision === 'NOT_READY') {
+            throw new Error('payment_intent_not_ready');
+          }
+        }
       }
     }
-    if ((event === 'PAYMENT_RECEIVED' || event === 'PAYMENT_CONFIRMED') && payment) {
-      const ref = payment.externalReference;
+    // SaaS activation requires a server-created subscription binding and provider reconciliation.
+    if (event === 'CHECKOUT_PAID' || payment?.subscription || event === 'SUBSCRIPTION_CANCELED') {
+      throw new Error('subscription_reconciliation_required');
+    }
+    if (!skipPaymentMutation && (event === 'PAYMENT_RECEIVED' || event === 'PAYMENT_CONFIRMED') && payment) {
+      const ref = matchedIntentQuoteId;
       if (ref && !payment.subscription) {
-        const { data: quote, error: quoteLookupError } = await supabase.from('quotes').select('id,user_id,total').eq('id', ref).maybeSingle();
+        let quoteQuery = supabase.from('quotes').select('id,user_id,workspace_id,total,customer_id,client_phone,client_vehicle_or_service,quote_number').eq('id', ref);
+        if (matchedIntentWorkspaceId) quoteQuery = quoteQuery.eq('workspace_id', matchedIntentWorkspaceId) as typeof quoteQuery;
+        const { data: quote, error: quoteLookupError } = await quoteQuery.maybeSingle();
         if (quoteLookupError) throw quoteLookupError;
         if (!quote) throw new Error('Orçamento do pagamento não encontrado.');
-        const { error: quoteError } = await supabase.from('quotes').update({ status: 'approved', approved_at: confirmedAt, updated_at: confirmedAt }).eq('id', quote.id);
+        const receivedValue = Number(payment.value);
+        const receivedCents = Number.isFinite(receivedValue) && receivedValue > 0 ? Math.round(receivedValue * 100) : 0;
+        const expectedCents = Number.isFinite(Number(quote.total)) ? Math.round(Number(quote.total) * 100) : 0;
+        const receivedCurrency = typeof payment.currency === 'string' ? payment.currency.trim().toUpperCase() : 'BRL';
+        if (!Number.isSafeInteger(receivedCents) || receivedCents <= 0 || receivedCents !== expectedCents || receivedCurrency !== 'BRL') {
+          throw new Error('payment_amount_or_currency_mismatch');
+        }
+        const { error: quoteError } = await supabase.from('quotes').update({ status: 'approved', approved_at: confirmedAt, updated_at: confirmedAt }).eq('id', quote.id).eq('workspace_id',quote.workspace_id);
         if (quoteError) throw quoteError;
         const { error: recordError } = await supabase.from('payment_records').upsert({
-          payment_id: payment.id, user_id: quote.user_id, quote_id: quote.id,
-          amount: Number(payment.value || quote.total), status: 'confirmed', confirmed_at: confirmedAt,
+          payment_id: payment.id, user_id: quote.user_id, workspace_id:quote.workspace_id, quote_id: quote.id,
+          amount: receivedValue, status: 'confirmed', confirmed_at: confirmedAt,
         }, { onConflict: 'payment_id' });
         if (recordError) throw recordError;
-      }
-      const parsedReference = parseBillingReference(ref);
-      const userId = parsedReference.userId;
-      if (userId && payment.subscription) {
-        let plan = parsedReference.plan || 'pro';
-        try {
-          const sub = await requestAsaas('GET', `/subscriptions/${payment.subscription}`, null, process.env.ASAAS_API_KEY);
-          if (sub && Number(sub.value) >= 299) plan = 'business';
-        } catch {}
-        const { error: profileError } = await supabase.from('profiles').update({ active_plan: plan }).eq('id', userId);
-        if (profileError) throw profileError;
-        const { error: recordError } = await supabase.from('payment_records').upsert({
-          payment_id: payment.id, user_id: userId, quote_id: null,
-          amount: Number(payment.value || 0), status: 'confirmed', confirmed_at: confirmedAt,
-        }, { onConflict: 'payment_id' });
-        if (recordError) throw recordError;
+        let customer: any = null;
+        if (quote.customer_id) {
+          const {data,error}=await supabase.from('clients').select('id,phone').eq('workspace_id',quote.workspace_id).eq('id',quote.customer_id).is('archived_at',null).maybeSingle();
+          if(error) throw error; customer=data;
+        } else if (quote.client_phone) {
+          const {data,error}=await supabase.from('clients').select('id,phone').eq('workspace_id',quote.workspace_id).eq('phone',quote.client_phone).is('archived_at',null).limit(2);
+          if(error) throw error; customer=data?.length===1 ? data[0] : null;
+        }
+        if (customer) {
+          const occurredAtCandidate = payment.paymentDate || payment.confirmedDate || confirmedAt;
+          const purchasedAt = Number.isFinite(new Date(occurredAtCandidate).getTime()) ? new Date(occurredAtCandidate).toISOString() : confirmedAt;
+          const {data:purchase,error:purchaseError}=await supabase.from('orkto_purchases').upsert({
+            workspace_id:quote.workspace_id,customer_ref:customer.id,product_ref:null,product_name:String(quote.client_vehicle_or_service || quote.quote_number || 'Proposta aceita').slice(0,180),
+            quantity:1,amount_cents:Math.round(Number(payment.value || quote.total || 0)*100),purchased_at:purchasedAt,source:'asaas_confirmed_quote',idempotency_key:`payment:${payment.id}`,
+          },{onConflict:'workspace_id,idempotency_key',ignoreDuplicates:true}).select('id').maybeSingle();
+          if(purchaseError) throw purchaseError;
+          if(purchase?.id){
+            await recordCoreEvent(quote.workspace_id,null,'purchase.confirmed','purchase',purchase.id,{quote_id:quote.id,payment_id:String(payment.id),source:'asaas_confirmed_quote'},'channel');
+            const purchaseFact = buildVerifiedCommercialFact({
+              workspaceId:String(quote.workspace_id),customerId:String(customer.id),factType:'confirmed_purchase',source:'asaas_confirmed_payment',sourceRef:String(purchase.id),
+              facts:{ productName:String(quote.client_vehicle_or_service || quote.quote_number || 'Proposta aceita').slice(0,180),amountCents:Math.round(Number(payment.value || quote.total || 0)*100),purchasedAt,quoteId:String(quote.id),paymentId:String(payment.id) },
+            });
+            if (purchaseFact) {
+              try {
+                const saved = await persistAutomaticMemory(supabase,purchaseFact);
+                if (saved.inserted && saved.id) await recordCoreEvent(quote.workspace_id,null,'memory.commercial_fact_captured','customer',String(customer.id),{memory_id:saved.id,fact_type:'confirmed_purchase',source_ref:String(purchase.id)},'channel');
+              } catch (memoryError) { console.error('[WiaOS] purchase_fact_capture_failed',{workspaceId:quote.workspace_id,code:(memoryError as {code?:string})?.code || 'persistence_error'}); }
+            }
+            try { await scheduleRepurchaseCandidate(supabase,{workspaceId:quote.workspace_id,customerId:String(customer.id),actorUserId:null}); }
+            catch (candidateError) { console.error('[Repurchase] payment_candidate_schedule_failed',{code:(candidateError as {code?:string})?.code || 'persistence_error'}); }
+          }
+        }
       }
     }
     if ((event === 'PAYMENT_OVERDUE' || event === 'PAYMENT_DELETED') && payment?.id) {
       const status = event === 'PAYMENT_OVERDUE' ? 'overdue' : 'deleted';
-      const { error: recordError } = await supabase.from('payment_records').update({ status }).eq('payment_id', payment.id);
+      // A late provider event must never downgrade an already confirmed payment.
+      const { error: recordError } = await supabase.from('payment_records').update({ status }).eq('payment_id', payment.id).neq('status', 'confirmed');
       if (recordError) throw recordError;
     }
-    if (event === 'SUBSCRIPTION_CANCELED' && subscription) {
-      const { userId } = parseBillingReference(subscription.externalReference);
-      if (userId) {
-        const { error: profileError } = await supabase.from('profiles').update({ active_plan: 'free' }).eq('id', userId);
-        if (profileError) throw profileError;
-      }
-    }
-
-    // The event is acknowledged only after every side effect succeeds. If anything
-    // fails Asaas can retry without leaving a partially processed event behind.
-    const { error: eventError } = await supabase.from('asaas_webhook_events').insert({ event_id: eventId, event_type: String(event) });
-    if (eventError?.code === '23505') return res.json({ received: true, duplicate: true });
-    if (eventError) throw eventError;
-    res.json({ received: true });
+    // Preserve the legacy ledger for existing operational queries; the new
+    // claim ledger is authoritative for idempotency and has a fencing token.
+    const { error: legacyEventError } = await supabase.from('asaas_webhook_events').insert({ event_id: eventId, event_type: event.trim() });
+    if (legacyEventError && legacyEventError.code !== '23505') throw legacyEventError;
+    const { data: finalized, error: finalizeError } = await supabase.rpc('orkto_finish_payment_webhook_event', {
+      p_provider: 'asaas', p_provider_event_id: eventId, p_request_fingerprint: fingerprint,
+      p_claim_token: webhookClaim.claimToken, p_target_status: webhookCompletionStatus, p_error_category: null,
+    });
+    if (finalizeError) throw finalizeError;
+    if (finalized !== true) throw new Error('webhook_claim_lost');
+    webhookClaim = null;
+    return res.json({ received: true, processingState: webhookCompletionStatus, requestId: req.requestId });
   } catch (error) {
-    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-    res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
+    if (webhookClaim && supabase) {
+      try {
+        await supabase.rpc('orkto_finish_payment_webhook_event', {
+          p_provider: 'asaas', p_provider_event_id: webhookClaim.eventId, p_request_fingerprint: webhookClaim.fingerprint,
+          p_claim_token: webhookClaim.claimToken, p_target_status: 'failed', p_error_category: (error as { code?: string })?.code || 'processing_error',
+        });
+      } catch { /* Preserve the original safe response; provider retry/reconciliation remains possible. */ }
+    }
+    logStructured('error', 'billing.asaas_webhook_failed', {
+      requestId: req.requestId, eventId: webhookClaim?.eventId || null,
+      errorCode: (error as { code?: string })?.code || (error instanceof Error ? error.message : 'unknown_error'),
+    });
+    const errorCode = (error as { code?: string })?.code || (error instanceof Error ? error.message : 'unknown_error');
+    if (errorCode === 'payment_intent_not_found') {
+      return res.status(503).json({ error: 'Pagamento sem intenção durável associada; reconciliação necessária.', category: 'payment_intent_required', requestId: req.requestId });
+    }
+    res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.', category: 'persistence_unavailable', requestId: req.requestId });
   }
 });
 
 // ===== PIX para orçamentos =====
-app.post("/api/proposal/:slug/pix", async (req, res) => {
-  try {
-    if (!supabase) return res.status(500).json({ error: "Supabase not configured" });
-    const proposal = await getActiveProposal(req.params.slug);
-    if (!proposal) return res.status(410).json({ error: 'Proposta inválida ou expirada.' });
-    const id = proposal.quote_id;
-    const { data: quote, error } = await supabase.from('quotes').select('id, total, status, user_id').eq('id', id).single();
-    if (error || !quote) return res.status(404).json({ error: "Orçamento não encontrado" });
-    if (quote.status !== 'approved' && quote.status !== 'pending') return res.status(400).json({ error: "Orçamento precisa estar aprovado para gerar PIX" });
-    const apiKey = process.env.ASAAS_API_KEY;
-    if (!apiKey) return res.status(503).json({ error: 'PIX indisponível: Asaas não configurado.' });
-    let customerId = process.env.ASAAS_GLOBAL_CUSTOMER_ID;
-    if (!customerId) {
-      try {
-        const existingCustomers = await requestAsaas('GET', `/customers?name=Orkto+Platform&limit=1`, null, apiKey);
-        customerId = existingCustomers?.data?.[0]?.id;
-      } catch {}
-      if (!customerId) {
-        const newCustomer = await requestAsaas('POST', '/customers', { name: 'Orkto Platform', email: 'pix@orkto.co', cpfCnpj: '000.000.000-00', notificationDisabled: true }, apiKey);
-        customerId = newCustomer?.id;
-      }
-    }
-    const payment = await requestAsaas('POST', '/payments', {
-      customer: customerId, billingType: 'PIX', value: Number(quote.total),
-      dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-      description: `Orçamento #${quote.id.substring(0, 8)}`, externalReference: quote.id,
-    }, apiKey);
-    if (!payment || !payment.id) return res.status(500).json({ error: "Falha ao gerar cobrança PIX" });
-    const { error: recordError } = await supabase.from('payment_records').upsert({ payment_id: payment.id, user_id: quote.user_id, quote_id: quote.id, amount: Number(quote.total), status: payment.status || 'pending' }, { onConflict: 'payment_id' });
-    if (recordError) throw recordError;
-    let pixData = null;
-    try {
-      pixData = await requestAsaas('GET', `/payments/${payment.id}/pixQrCode`, null, apiKey);
-    } catch (e) {
-      const paymentDetails = await requestAsaas('GET', `/payments/${payment.id}`, null, apiKey);
-      pixData = paymentDetails?.pixQrCode ? { encodedImage: paymentDetails.pixQrCode.encodedImage, payload: paymentDetails.pixQrCode.payload } : null;
-    }
-    res.json({
-      success: true, paymentId: payment.id,
-      pix: pixData ? { qrCode: pixData.encodedImage || null, key: pixData.payload || null } : null,
-      value: Number(quote.total), status: payment.status,
-    });
-  } catch (error) {
-    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-    res.status(500).json({ error: 'Erro interno do servidor. Tente novamente.' });
-  }
+app.post("/api/proposal/:slug/pix", (_req, res) => {
+  // Public payment creation cannot be enabled until a durable quote-scoped
+  // payment intent and provider reconciliation make retries idempotent.
+  return res.status(503).json({ error: 'PIX temporariamente indisponível. A criação segura de cobrança ainda não está configurada.', category: 'payment_idempotency_required' });
 });
 
-// ===== Propostas (links compartilháveis) =====
-const SLUG_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
-function generateSlug(): string {
-  let slug = '';
-  const bytes = crypto.randomBytes(8);
-  for (let i = 0; i < 8; i++) slug += SLUG_CHARS[bytes[i] % SLUG_CHARS.length];
-  return slug;
-}
-
 app.post('/api/quotes/:quoteId/extend', authenticate, async (req, res) => {
-  if (!supabase) return res.status(503).json({ error: 'Banco indisponível' });
-  if (!z.string().datetime({ offset: true }).safeParse(req.body.expectedExpiry).success) return res.status(400).json({ error: 'Atualize o orçamento antes de prorrogar.' });
-  const { data, error } = await supabase.rpc('extend_quote_retention', { p_quote_id: req.params.quoteId, p_user_id: requireTenantContext(req).tenantId, p_expected_expiry: req.body.expectedExpiry });
-  if (error) return res.status(400).json({ error: error.message });
-  res.json({ expiresAt: data });
+  const parsed = z.object({ expectedExpiry: z.string().datetime({ offset: true }) }).strict().safeParse(req.body);
+  if (!z.string().uuid().safeParse(req.params.quoteId).success || !parsed.success)
+    return res.status(400).json({ error: 'Atualize o orçamento antes de prorrogar.', category: 'VALIDATION_FAILED' });
+  if (!await requireWritablePlan(req,res,'proposals')) return;
+  const tenantContext = requireTenantContext(req);
+  const result = await invokeCoreMutation(req, res, { id: tenantContext.workspaceId },
+    'EXTEND_QUOTE_RETENTION', { quoteId: req.params.quoteId, expectedExpiry: parsed.data.expectedExpiry });
+  if (!result) return;
+  res.json({ expiresAt: result.expires_at });
 });
 
 app.post("/api/proposal/generate", authenticate, async (req, res) => {
-  try {
-    const tenantContext = requireTenantContext(req);
-    const userId = tenantContext.tenantId;
-    const { quoteId } = req.body;
-    if (!quoteId) return res.status(400).json({ error: "quoteId required" });
-    if (!supabase) return res.status(500).json({ error: "Supabase not configured" });
-
-    const { data: quote, error: qErr } = await supabase.from('quotes').select('id, user_id').eq('id', quoteId).eq('user_id', tenantContext.tenantId).maybeSingle();
-    if (qErr || !quote) return res.status(404).json({ error: "Orçamento não encontrado" });
-
-    await supabase.from('proposals').update({ is_active: false }).eq('quote_id', quoteId).eq('user_id', userId);
-
-    let slug = generateSlug();
-    let attempts = 0;
-    while (attempts < 10) {
-      const { data: existing } = await supabase.from('proposals').select('id').eq('slug', slug).maybeSingle();
-      if (!existing) break;
-      slug = generateSlug();
-      attempts++;
-    }
-
-    const { data: proposal, error: pErr } = await supabase.from('proposals').insert([{
-      slug, quote_id: quoteId, user_id: userId,
-      expires_at: new Date(Date.now() + 14 * 86400000).toISOString(),
-      is_active: true,
-    }]).select().single();
-
-    if (pErr) throw pErr;
-
-    await supabase.from('quotes').update({ status: 'sent', sent_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', quoteId).eq('user_id', userId);
-
-    const requestOrigin = `${req.protocol}://${req.get('host')}`;
-    const baseUrl = process.env.VERCEL_ENV === 'production'
-      ? (process.env.APP_URL || requestOrigin)
-      : requestOrigin;
-    const link = `${baseUrl}/p/${slug}`;
-
-    res.json({ success: true, slug, link, expiresAt: proposal.expires_at, proposalId: proposal.id });
-  } catch (error) {
-    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-    res.status(500).json({ error: 'Erro ao gerar proposta. Tente novamente.' });
-  }
+  const parsed=z.object({quoteId:z.string().uuid()}).strict().safeParse(req.body);
+  if(!parsed.success) return res.status(400).json({error:'quoteId inválido.',category:'VALIDATION_FAILED'});
+  const tenantContext=requireTenantContext(req);
+  const result=await invokeCoreMutation(req,res,{id:tenantContext.workspaceId},'PUBLISH_LIVE_QUOTE',parsed.data);
+  if(!result) return;
+  const baseUrl=resolvePublicAppBaseUrl();
+  const link=new URL(result.publicPath!,baseUrl).toString();
+  res.status(result.result==='REPLAY'?200:201).json({success:true,link,expiresAt:result.live_quote?.valid_until,
+    proposalId:result.live_quote?.id,version:result.live_quote?.version,idempotentReplay:result.result==='REPLAY'});
 });
 
-const sendQuoteEmailSchema = z.object({
-  quoteId: z.string().uuid(),
-  to: z.string().email().max(320),
-  subject: z.string().trim().min(1).max(180),
-  message: z.string().trim().min(1).max(5000),
+app.post("/api/quotes/:quoteId/email", authenticate, async (_req, res) => {
+  return res.status(503).json({ error:'Envio externo de proposta está desativado até configuração e aprovação do canal.', category:'CONFIGURATION_REQUIRED' });
 });
 
-app.post("/api/quotes/:quoteId/email", authenticate, async (req, res) => {
-  if (!process.env.RESEND_API_KEY) {
-    return res.status(503).json({ error: 'Envio de e-mail ainda não configurado.' });
-  }
-  if (!supabase) return res.status(500).json({ error: 'Supabase não configurado.' });
-
-  const parsed = sendQuoteEmailSchema.safeParse({ ...req.body, quoteId: req.params.quoteId });
-  if (!parsed.success) return res.status(400).json({ error: 'Revise o destinatário, assunto e mensagem.' });
-
-  try {
-    const { quoteId, to, subject, message } = parsed.data;
-    const tenantContext = requireTenantContext(req);
-    const { data: quote, error: quoteError } = await supabase.from('quotes')
-      .select('id, retention_expires_at, quote_number, client_name, client_vehicle_or_service, items, subtotal, discount_total, total, profiles!inner(company_name, company_logo, email, quote_color)')
-      .eq('id', quoteId)
-      .eq('user_id', tenantContext.tenantId)
-      .maybeSingle();
-    if (quoteError || !quote) return res.status(404).json({ error: 'Orçamento não encontrado.' });
-
-    await supabase.from('proposals').update({ is_active: false }).eq('quote_id', quoteId).eq('user_id', tenantContext.tenantId);
-    const slug = generateSlug();
-    const expiresAt = quote.retention_expires_at || new Date(Date.now() + 14 * 86400000).toISOString();
-    const { error: proposalError } = await supabase.from('proposals').insert([{
-      slug,
-      quote_id: quoteId,
-      user_id: tenantContext.tenantId,
-      expires_at: expiresAt,
-      is_active: true,
-    }]);
-    if (proposalError) throw proposalError;
-
-    await supabase.from('quotes').update({
-      status: 'sent',
-      sent_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }).eq('id', quoteId).eq('user_id', tenantContext.tenantId);
-
-    const requestOrigin = `${req.protocol}://${req.get('host')}`;
-    const baseUrl = process.env.VERCEL_ENV === 'production' ? (process.env.APP_URL || requestOrigin) : requestOrigin;
-    const proposalLink = `${baseUrl}/p/${slug}`;
-    const profile = Array.isArray(quote.profiles) ? quote.profiles[0] : quote.profiles;
-    const color = /^#[0-9A-Fa-f]{6}$/.test(profile?.quote_color || '') ? profile.quote_color : '#FF9F1C';
-    const items = Array.isArray(quote.items) ? quote.items : [];
-    const itemRows = items.map(item => {
-      const quantity = Number(item?.quantity || 0);
-      const unitPrice = Number(item?.unitPrice || 0);
-      const discount = Number(item?.discount || 0);
-      const itemTotal = quantity * unitPrice * (1 - discount / 100);
-      return `<tr><td style="padding:10px 6px;border-bottom:1px solid #eee"><strong>${escapeHtml(item?.name)}</strong></td><td style="padding:10px 6px;border-bottom:1px solid #eee;text-align:center">${quantity}</td><td style="padding:10px 6px;border-bottom:1px solid #eee;text-align:right">${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(itemTotal)}</td></tr>`;
-    }).join('');
-
-    const { data, error } = await resend.emails.send({
-      from: process.env.RESEND_FROM || 'ORKTO <onboarding@resend.dev>',
-      to: [to],
-      replyTo: profile?.email || undefined,
-      subject,
-      html: `<div style="font-family:Arial,sans-serif;background:#f5f5f5;padding:28px 12px;color:#18181b"><div style="max-width:600px;margin:auto;background:#fff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden"><div style="height:6px;background:${color}"></div><div style="padding:28px"><h1 style="font-size:20px;margin:0 0 6px">${escapeHtml(profile?.company_name || 'ORKTO')}</h1><p style="color:#71717a;margin:0 0 24px">Proposta #${escapeHtml(quote.quote_number)}</p><div style="white-space:pre-line;line-height:1.6;background:#fafafa;border-left:3px solid ${color};padding:16px;margin-bottom:24px">${escapeHtml(message)}</div><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="text-align:left;padding:8px 6px">Item</th><th style="text-align:center;padding:8px 6px">Qtd.</th><th style="text-align:right;padding:8px 6px">Total</th></tr></thead><tbody>${itemRows}</tbody></table><p style="font-size:20px;font-weight:bold;text-align:right;margin:22px 0">Total: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(quote.total))}</p><p style="text-align:center;margin:28px 0"><a href="${proposalLink}" style="display:inline-block;background:#10b981;color:white;text-decoration:none;padding:14px 22px;border-radius:10px;font-weight:bold">Visualizar e aprovar proposta</a></p><p style="font-size:11px;color:#a1a1aa;text-align:center">Enviado com segurança pela ORKTO.</p></div></div></div>`,
-    });
-    if (error) throw new Error(error.message);
-    res.json({ success: true, id: data?.id, proposalLink, expiresAt });
-  } catch (error) {
-    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-    res.status(502).json({ error: 'Não foi possível enviar o e-mail agora.' });
-  }
+app.get("/api/proposal/:slug", (_req, res) => {
+  return res.status(410).json({ error:'Link legado desativado. Solicite uma versão atualizada da proposta.', expired:true, category:'LEGACY_LINK_DISABLED' });
 });
 
-app.get("/api/proposal/:slug", async (req, res) => {
-  try {
-    const { slug } = req.params;
-    if (!supabase) return res.status(500).json({ error: "Supabase not configured" });
-
-    const { data: proposal, error: pErr } = await supabase.from('proposals')
-      .select('id, slug, quote_id, is_active, expires_at, viewed_at, approved_at, created_at')
-      .eq('slug', slug).maybeSingle();
-
-    if (pErr || !proposal) return res.status(404).json({ error: "Proposta não encontrada" });
-    if (!proposal.is_active || new Date(proposal.expires_at) < new Date()) {
-      return res.status(410).json({ error: "Proposta expirada", expired: true });
-    }
-
-    // Buscar dados do orçamento + perfil do profissional
-    const { data: quote, error: qErr } = await supabase.from('quotes')
-      .select('id, quote_number, client_name, client_phone, client_email, client_vehicle_or_service, notes, items, subtotal, discount_total, taxes, total, valid_value_days, payment_instructions, status, profiles!inner(company_name, company_logo, address, whatsapp_number, quote_color, brand_name)')
-      .eq('id', proposal.quote_id).single();
-
-    if (qErr || !quote) return res.status(404).json({ error: "Orçamento não encontrado" });
-
-    res.json({ proposal, quote });
-  } catch (error) {
-    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-    res.status(500).json({ error: 'Erro ao buscar proposta.' });
-  }
+app.post("/api/proposal/:slug/viewed", (_req, res) => {
+  return res.status(410).json({ error:'Link legado desativado.', category:'LEGACY_LINK_DISABLED' });
 });
 
-app.post("/api/proposal/:slug/viewed", async (req, res) => {
-  try {
-    const { slug } = req.params;
-    if (!supabase) return res.status(500).json({ error: "Supabase not configured" });
-
-    const { data: proposal } = await supabase.from('proposals').select('id, quote_id, viewed_at, is_active, expires_at').eq('slug', slug).maybeSingle();
-    if (!proposal) return res.status(404).json({ error: "Proposta não encontrada" });
-    if (!proposal.is_active || new Date(proposal.expires_at).getTime() <= Date.now()) return res.status(410).json({ error: 'Proposta expirada' });
-
-    if (!proposal.viewed_at) {
-      const viewedAt = new Date().toISOString();
-      await supabase.from('proposals').update({ viewed_at: viewedAt }).eq('id', proposal.id);
-      await supabase.from('quotes').update({ status: 'viewed', viewed_at: viewedAt, updated_at: viewedAt })
-        .eq('id', proposal.quote_id).eq('status', 'sent');
-    }
-
-    res.json({ success: true });
-  } catch (error) {
-    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-    res.status(500).json({ error: 'Erro interno.' });
-  }
-});
-
-app.post("/api/proposal/:slug/refresh", authenticate, async (req, res) => {
-  try {
-    const userId = requireTenantContext(req).tenantId;
-    const { slug } = req.params;
-    if (!supabase) return res.status(500).json({ error: "Supabase not configured" });
-
-    const { data: proposal } = await supabase.from('proposals')
-      .select('id, user_id, quote_id').eq('slug', slug).eq('user_id', userId).maybeSingle();
-    if (!proposal) return res.status(404).json({ error: "Proposta não encontrada" });
-
-    // Invalidar antiga
-    await supabase.from('proposals').update({ is_active: false }).eq('id', proposal.id).eq('user_id', userId);
-
-    // Gerar novo slug
-    let newSlug = generateSlug();
-    let attempts = 0;
-    while (attempts < 10) {
-      const { data: existing } = await supabase.from('proposals').select('id').eq('slug', newSlug).maybeSingle();
-      if (!existing) break;
-      newSlug = generateSlug();
-      attempts++;
-    }
-
-    const { data: newProposal, error: pErr } = await supabase.from('proposals').insert([{
-      slug: newSlug, quote_id: proposal.quote_id, user_id: userId,
-      expires_at: new Date(Date.now() + 14 * 86400000).toISOString(),
-      is_active: true,
-    }]).select().single();
-
-    if (pErr) throw pErr;
-
-    const baseUrl = process.env.APP_URL || 'http://localhost:5173';
-    res.json({ success: true, slug: newSlug, link: `${baseUrl}/p/${newSlug}`, expiresAt: newProposal.expires_at });
-  } catch (error) {
-    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-    res.status(500).json({ error: 'Erro ao regenerar proposta.' });
-  }
+app.post("/api/proposal/:slug/refresh", authenticate, (_req, res) => {
+  return res.status(410).json({ error:'Versionamento legado desativado. Publique a proposta atual novamente.', category:'LEGACY_LINK_DISABLED' });
 });
 
 // ============================================================
 // ORKTO Swarm - Onda 0/1: Conversations, Inbox, Approval Tasks
 // ============================================================
 
-// In-memory stores (fallback when Supabase not configured)
-const conversationsMem: Array<{
-  id: string;
-  user_id: string;
-  contact_name: string;
-  contact_phone: string;
-  status: string;
-  source_channel: string;
-  mood_state: string;
-  last_message_at: string;
-  created_at: string;
-  updated_at: string;
-}> = [];
-
-const messagesMem: Array<{
-  id: string;
-  conversation_id: string;
-  sender_role: string;
-  content: string;
-  message_type: string;
-  sent_at: string;
-  direction: string;
-  read_at?: string;
-}> = [];
-
-const approvalTasksMem: Array<{
-  id: string;
-  conversation_id: string;
-  task_type: string;
-  bot_name: string;
-  proposed_content: string;
-  reason: string;
-  policy_applied: string;
-  status: string;
-  created_at: string;
-  decided_at?: string;
-  decided_by?: string;
-}> = [];
-
-// Helper: suggest response (mock HermesAdapter)
-function suggestResponse(content: string): string {
-  const lower = content.toLowerCase();
-  if (lower.includes('preco') || lower.includes('valor') || lower.includes('quanto')) {
-    return 'Olá! 👋 Analiso sua proposta e retorno com um valor personalizado em minutos. Me informe qual serviço você precisa.';
-  }
-  if (lower.includes('agenda') || lower.includes('horario') || lower.includes('marcar')) {
-    return 'Combino com você! 📅 Tenho disponibilidade na próxima semana. Qual dia e horário funcionam melhor?';
-  }
-  if (lower.includes('obra') || lower.includes('servico') || lower.includes('orcamento')) {
-    return 'Recebi sua solicitação! 🔧 Vou analisar os detalhes e preparo um orçamento personalizado. Pode me enviar mais informações?';
-  }
-  if (lower.includes('oi') || lower.includes('ola') || lower.includes('hello')) {
-    return 'Olá! Bem-vindo ao atendimento. 👋 Como posso ajudar você hoje?';
-  }
-  return 'Recebi sua mensagem! 👍 Vou analisar e retorno o mais rápido possível.';
-}
-
 // GET /api/conversations
 app.get("/api/conversations", authenticate, async (req, res) => {
+  if (!supabase) return res.status(503).json({ error: 'Inbox indisponível: configure a persistência Supabase antes de usar este módulo.', category: 'configuration_error' });
   try {
-    const userId = requireTenantContext(req).tenantId;
-    let conversations: any[] = [];
+    const workspaceId = requireTenantContext(req).workspaceId;
+    const { data: conversations, error: conversationsError } = await supabase
+      .from('orkto_conversations').select('*').eq('workspace_id', workspaceId).order('updated_at', { ascending: false });
+    if (conversationsError) throw conversationsError;
 
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('orkto_conversations')
-        .select('*')
-        .eq('user_id', userId)
-        .order('updated_at', { ascending: false });
-      if (error) throw error;
-      conversations = data || [];
-    } else {
-      conversations = conversationsMem
-        .filter(c => c.user_id === userId)
-        .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
-    }
+    const enriched = await Promise.all((conversations || []).map(async (conv) => {
+      const { data: messages, error: messagesError } = await supabase
+        .from('orkto_messages').select('*').eq('workspace_id',workspaceId).eq('conversation_id', conv.id).order('sent_at', { ascending: true });
+      if (messagesError) throw messagesError;
 
-    const enriched = await Promise.all(conversations.map(async (conv) => {
-      let messages: any[] = [];
-      if (supabase) {
-        const { data } = await supabase
-          .from('orkto_messages')
-          .select('*')
-          .eq('conversation_id', conv.id)
-          .order('sent_at', { ascending: true });
-        messages = data || [];
-      } else {
-        messages = messagesMem
-          .filter(m => m.conversation_id === conv.id)
-          .sort((a, b) => new Date(a.sent_at).getTime() - new Date(b.sent_at).getTime());
-      }
-
-      const lastMessage = messages[messages.length - 1];
-      const unreadCount = messages.filter(m => m.direction === 'incoming' && !m.read_at).length;
+      const lastMessage = messages?.[messages.length - 1];
+      const unreadCount = (messages || []).filter(m => m.direction === 'incoming' && !m.read_at).length;
 
       return {
         id: conv.id,
+        customer_id: conv.customer_id || null,
+        deal_id: conv.deal_id || null,
         contact_name: conv.contact_name,
         contact_phone: conv.contact_phone,
         status: conv.status,
@@ -1202,7 +1608,7 @@ app.get("/api/conversations", authenticate, async (req, res) => {
         last_message: lastMessage?.content?.slice(0, 100) || '',
         last_message_at: lastMessage?.sent_at || conv.created_at,
         unread_count: unreadCount,
-        message_count: messages.length,
+        message_count: messages?.length || 0,
         created_at: conv.created_at,
         updated_at: conv.updated_at,
       };
@@ -1217,92 +1623,106 @@ app.get("/api/conversations", authenticate, async (req, res) => {
 
 // GET /api/conversations/:id
 app.get("/api/conversations/:conversationId", authenticate, async (req, res) => {
+  if (!supabase) return res.status(503).json({ error: 'Inbox indisponível: configure a persistência Supabase antes de usar este módulo.', category: 'configuration_error' });
   try {
-    const userId = requireTenantContext(req).tenantId;
+    const workspaceId = requireTenantContext(req).workspaceId;
     const { conversationId } = req.params;
 
-    let conversation: any = null;
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('orkto_conversations')
-        .select('*')
-        .eq('id', conversationId)
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (error) throw error;
-      conversation = data;
-    } else {
-      conversation = conversationsMem.find(c => c.id === conversationId && c.user_id === userId);
-    }
+    const { data: conversation, error: conversationError } = await supabase
+      .from('orkto_conversations').select('*').eq('id', conversationId).eq('workspace_id', workspaceId).maybeSingle();
+    if (conversationError) throw conversationError;
 
     if (!conversation) {
       return res.status(404).json({ error: 'Conversa não encontrada' });
     }
 
-    let messages: any[] = [];
-    if (supabase) {
-      const { data } = await supabase
-        .from('orkto_messages')
-        .select('*')
-        .eq('conversation_id', conversationId)
-        .order('sent_at', { ascending: true });
-      messages = data || [];
-    } else {
-      messages = messagesMem
-        .filter(m => m.conversation_id === conversationId)
-        .sort((a, b) => new Date(a.sent_at).getTime() - new Date(b.sent_at).getTime());
-    }
+    const history=await loadMessageHistory(supabase,workspaceId,String(conversationId));
 
-    let approvalTasks: any[] = [];
-    if (supabase) {
-      const { data } = await supabase
-        .from('orkto_approval_tasks')
-        .select('*')
-        .eq('conversation_id', conversationId)
-        .order('created_at', { ascending: true });
-      approvalTasks = data || [];
-    } else {
-      approvalTasks = approvalTasksMem.filter(t => t.conversation_id === conversationId);
-    }
+    const { data: approvalTasks, error: approvalError } = await supabase
+      .from('orkto_approval_tasks').select('*').eq('workspace_id',workspaceId).eq('conversation_id', conversationId).order('created_at', { ascending: true });
+    if (approvalError) throw approvalError;
 
-    res.json({ ...conversation, messages, approval_tasks: approvalTasks });
+    const memoryEntities = [{ type:'conversation',ref:String(conversation.id) }, ...(conversation.customer_id ? [{type:'customer',ref:String(conversation.customer_id)}] : []), ...(conversation.deal_id ? [{type:'deal',ref:String(conversation.deal_id)}] : [])];
+    const contextualMemories = await loadContextualMemories(supabase,workspaceId,memoryEntities,8);
+
+    res.json({ ...conversation, messages: history.messages, nextMessagesCursor:history.nextCursor, approval_tasks: approvalTasks || [], contextual_memories:contextualMemories });
   } catch (error) {
     console.error(`[ERRO] ${req.method} ${req.path}:`, error);
     res.status(500).json({ error: 'Erro ao carregar conversa.' });
   }
 });
 
+app.get('/api/conversations/:conversationId/messages', authenticate, async (req, res) => {
+  if (!supabase) return res.status(503).json({ error: 'Mensagens indisponíveis sem persistência configurada.', category: 'configuration_error' });
+  let cursor:ReturnType<typeof messageHistoryCursor>;
+  try{cursor=messageHistoryCursor(req.query.before,req.query.beforeId);}catch{return res.status(400).json({error:'Cursor de histórico inválido.'});}
+  try {
+    const workspaceId = requireTenantContext(req).workspaceId;
+    const { data: conversation, error: conversationError } = await supabase.from('orkto_conversations').select('id')
+      .eq('id', req.params.conversationId).eq('workspace_id', workspaceId).maybeSingle();
+    if (conversationError) throw conversationError;
+    if (!conversation) return res.status(404).json({ error: 'Conversa não encontrada.' });
+    const history=await loadMessageHistory(supabase,workspaceId,conversation.id,cursor);
+    res.json({ data:history.messages,nextCursor:history.nextCursor });
+  } catch (error) {
+    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
+    res.status(500).json({ error: 'Não foi possível carregar as mensagens.' });
+  }
+});
+
+app.post('/api/conversations/:conversationId/read', authenticate, async (req, res) => {
+  if (!supabase) return res.status(503).json({ error: 'Inbox indisponível sem persistência configurada.', category: 'configuration_error' });
+  try {
+    const tenant = requireTenantContext(req);
+    const result = await invokeCoreMutation(req,res,{id:tenant.workspaceId},'MARK_CONVERSATION_READ',{
+        conversationId:req.params.conversationId,
+      });
+      if (result) res.json({ success:true,messagesMarkedRead:result.messages_marked_read || 0,
+        idempotentReplay:result.result === 'REPLAY' });
+      return;
+  } catch (error) {
+    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
+    res.status(500).json({ error: 'Não foi possível marcar a conversa como lida.' });
+  }
+});
+
+app.patch('/api/conversations/:conversationId', authenticate, async (req, res) => {
+  if (!supabase) return res.status(503).json({ error: 'Inbox indisponível sem persistência configurada.', category: 'configuration_error' });
+  const parsed = z.object({ status: z.enum(['open','active','paused','closed','archived']) }).strict().safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Estado da conversa inválido.' });
+  try {
+    const tenant = requireTenantContext(req);
+    const result = await invokeCoreMutation(req,res,{id:tenant.workspaceId},'SET_CONVERSATION_STATUS',{
+        conversationId:req.params.conversationId,status:parsed.data.status,
+      });
+      if (result) res.json({ data:result.conversation,idempotentReplay:result.result === 'REPLAY' });
+      return;
+  } catch (error) {
+    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
+    res.status(500).json({ error: 'Não foi possível atualizar o estado da conversa.' });
+  }
+});
+
 // GET /api/approval-tasks
 app.get("/api/approval-tasks", authenticate, async (req, res) => {
+  if (!supabase) return res.status(503).json({ error: 'Aprovações indisponíveis sem persistência configurada.', category: 'configuration_error' });
   try {
-    const userId = requireTenantContext(req).tenantId;
-    let tasks: any[] = [];
-
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('orkto_approval_tasks')
-        .select('*, orkto_conversations!inner(id, user_id)')
-        .eq('status', 'pending')
-        .eq('orkto_conversations.user_id', userId)
-        .order('created_at', { ascending: true });
-      if (error) throw error;
-      tasks = data || [];
-    } else {
-      tasks = approvalTasksMem
-        .filter(t => t.status === 'pending' && conversationsMem.some(c => c.id === t.conversation_id && c.user_id === userId))
-        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-    }
-
-    res.json(tasks);
+    const workspaceId = requireTenantContext(req).workspaceId;
+    const { data, error } = await supabase.from('orkto_approval_tasks')
+      .select('*, orkto_conversations!orkto_approval_conversation_workspace_fkey!inner(id, workspace_id)').eq('workspace_id',workspaceId).eq('status', 'pending')
+      .eq('orkto_conversations.workspace_id', workspaceId).order('created_at', { ascending: true });
+    if (error) throw error;
+    res.json(data || []);
   } catch (error) {
     console.error(`[ERRO] ${req.method} ${req.path}:`, error);
     res.status(500).json({ error: 'Erro ao carregar tarefas de aprovação.' });
   }
 });
 
-// POST /api/whatsapp/webhook - Simulated WhatsApp webhook
+// POST /api/whatsapp/webhook - Signed inbound adapter endpoint; no simulated data is accepted.
 app.post("/api/whatsapp/webhook", async (req, res) => {
   try {
+    if (!supabase) return res.status(503).json({ error: 'Webhook indisponível sem persistência configurada.', category: 'configuration_error' });
     const webhookSecret = process.env.WHATSAPP_WEBHOOK_SECRET;
     if (!webhookSecret) {
       return res.status(503).json({ error: 'Webhook real desabilitado. Configure WHATSAPP_WEBHOOK_SECRET.' });
@@ -1319,113 +1739,145 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
     }
 
     const body = req.body;
-    const userId = tenantContext.tenantId;
+    const workspaceId = tenantContext.workspaceId;
+    const userId = await workspaceOwnerUserId(workspaceId);
     const senderNumber = body.sender_number || body.from || '';
     const content = body.content || body.text || body.message || '';
+    const externalEventId = String(body.message_id || body.id || '').trim().slice(0, 240) || null;
 
     if (!senderNumber) {
       return res.status(400).json({ error: "Número de remetente inválido" });
     }
 
-    // Find or create conversation
-    let conversation: any = null;
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('orkto_conversations')
-        .select('*')
-        .eq('contact_phone', senderNumber)
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (error) throw error;
-      conversation = data;
+    const { data: customerMatches, error: customerMatchError } = await supabase.from('clients').select('id,phone')
+      .eq('workspace_id', workspaceId).eq('phone', senderNumber).is('archived_at', null).limit(2);
+    if (customerMatchError) throw customerMatchError;
+    const matchedCustomer = customerMatches?.length === 1 ? customerMatches[0] : null;
+    const dealMatches = matchedCustomer
+      ? await supabase.from('orkto_deals').select('id,customer_ref').eq('workspace_id', workspaceId).eq('status', 'open').in('customer_ref', [matchedCustomer.id, senderNumber]).limit(2)
+      : { data: [], error: null };
+    if (dealMatches.error) throw dealMatches.error;
+    const matchedDeal = dealMatches.data?.length === 1 ? dealMatches.data[0] : null;
 
-      if (!conversation) {
-        const { data: newConv, error: newErr } = await supabase
-          .from('orkto_conversations')
-          .insert({
-            user_id: userId,
-            contact_name: body.contact_name || senderNumber.slice(1) || 'Contato',
-            contact_phone: senderNumber,
-            status: 'active',
-            source_channel: 'whatsapp',
-            mood_state: 'neutral',
-          })
-          .select()
-          .single();
-        if (newErr) throw newErr;
-        conversation = newConv;
-      }
-    } else {
-      conversation = conversationsMem.find(c => c.contact_phone === senderNumber && (!userId || c.user_id === userId));
-      if (!conversation) {
-        conversation = {
-          id: crypto.randomUUID(),
-          user_id: userId,
-          contact_name: body.contact_name || senderNumber.slice(1) || 'Contato',
-          contact_phone: senderNumber,
-          status: 'active',
-          source_channel: 'whatsapp',
-          mood_state: 'neutral',
-          last_message_at: new Date().toISOString(),
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        };
-        conversationsMem.push(conversation);
-      } else {
-        conversation.updated_at = new Date().toISOString();
-        conversation.last_message_at = new Date().toISOString();
-      }
+    if (externalEventId) {
+      const { data: duplicate } = await supabase.from('orkto_messages').select('id,conversation_id').eq('workspace_id',workspaceId).eq('external_event_id', externalEventId).maybeSingle();
+      if (duplicate) return res.json({ received: true, duplicate: true, message_id: duplicate.id, conversation_id: duplicate.conversation_id, suggestion_status: 'already_processed' });
+    }
+
+    // Find or create conversation
+    let { data: conversation, error: conversationError } = await supabase.from('orkto_conversations').select('*')
+      .eq('contact_phone', senderNumber).eq('workspace_id', workspaceId).maybeSingle();
+    if (conversationError) throw conversationError;
+    if (!conversation) {
+      const created = await supabase.from('orkto_conversations').insert({
+        user_id: userId, workspace_id: workspaceId, contact_name: body.contact_name || senderNumber.slice(1) || 'Contato', contact_phone: senderNumber,
+        customer_id: matchedCustomer?.id || null, deal_id: matchedDeal?.id || null,
+        status: 'active', source_channel: 'whatsapp', mood_state: 'neutral',
+      }).select('*').single();
+      if (created.error) throw created.error;
+      conversation = created.data;
     }
 
     // Create incoming message
     const messageId = crypto.randomUUID();
     const message: any = {
       id: messageId,
+      workspace_id: workspaceId,
       conversation_id: conversation.id,
       sender_role: 'contact',
       content: content,
       message_type: 'text',
       sent_at: new Date().toISOString(),
       direction: 'incoming',
+      external_event_id: externalEventId,
     };
 
-    if (supabase) {
-      await supabase.from('orkto_messages').insert(message).select().single();
-    } else {
-      messagesMem.push(message);
+    const { error: messageError } = await supabase.from('orkto_messages').insert(message).select().single();
+    if (messageError) throw messageError;
+    const { error: conversationUpdateError } = await supabase.from('orkto_conversations').update({
+      customer_id: conversation.customer_id || matchedCustomer?.id || null,
+      deal_id: conversation.deal_id || matchedDeal?.id || null,
+      last_message_at: message.sent_at, updated_at: message.sent_at,
+    }).eq('id', conversation.id).eq('workspace_id', workspaceId);
+    if (conversationUpdateError) throw conversationUpdateError;
+    await recordCoreEvent(workspaceId, userId, 'message.received', 'conversation', conversation.id, { message_id: messageId, channel: 'whatsapp' }, 'channel');
+    const verifiedCustomerId = conversation.customer_id || matchedCustomer?.id || null;
+    if (verifiedCustomerId) {
+      try {
+        await persistObservedMessageMemories(supabase,{workspaceId,customerId:String(verifiedCustomerId),conversationId:String(conversation.id),messageId,direction:'incoming',content:String(content),occurredAt:message.sent_at,userId});
+        await persistConversationSummary(supabase,{workspaceId,customerId:String(verifiedCustomerId),conversationId:String(conversation.id),userId});
+      } catch (memoryError) {
+        console.error('[WiaOS] contextual_memory_capture_failed',{workspaceId,code:(memoryError as {code?:string})?.code || 'persistence_error'});
+      }
     }
 
-    // Create approval task via mock HermesAdapter
-    const botName = 'Hunter';
-    const suggestedResponse = suggestResponse(content);
-
-    const task: any = {
-      id: crypto.randomUUID(),
-      conversation_id: conversation.id,
-      task_type: 'response_suggestion',
-      bot_name: botName,
-      proposed_content: suggestedResponse,
-      reason: 'Primeiro contato - qualificação inicial',
-      policy_applied: 'observacao',
-      status: 'pending',
-      created_at: new Date().toISOString(),
-    };
-
-    if (supabase) {
-      await supabase.from('orkto_approval_tasks').insert(task).select().single();
-    } else {
-      approvalTasksMem.push(task);
+    // A new customer message stops stale recovery drafts/jobs for that customer.
+    try {
+        const normalizedContent = String(content).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+        const explicitOptOut = /^(stop|parar|cancelar|sair|remover|descadastrar)(\b|$)/.test(normalizedContent)
+          || normalizedContent.includes('nao me contacte')
+          || normalizedContent.includes('nao quero receber');
+        if (explicitOptOut) {
+          const { data: priorOptOut } = await supabase.from('orkto_customer_signals').select('id').eq('workspace_id', workspaceId).eq('customer_ref', senderNumber).eq('signal_type', 'explicit_opt_out').limit(1);
+          if (!priorOptOut?.length) {
+            await supabase.from('orkto_customer_signals').insert({ workspace_id: workspaceId, customer_ref: senderNumber, conversation_id: conversation.id, signal_type: 'explicit_opt_out', value: 1, provenance: { source: 'inbound_message', message_id: messageId } });
+          }
+        }
+        const { data: relatedQuotes } = await supabase.from('quotes').select('id').eq('workspace_id', workspaceId).eq('client_phone', senderNumber).in('status', ['draft','pending','sent','viewed']).limit(50);
+        for (const quote of relatedQuotes || []) {
+          await supabase.from('orkto_automation_jobs').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('workspace_id', workspaceId).eq('entity_type', 'quote').eq('entity_ref', quote.id).eq('status', 'scheduled');
+          const { data: cancelledActions } = await supabase.from('orkto_wia_actions').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('workspace_id', workspaceId).eq('action_type', 'send_proposal_followup').in('status',['prepared','awaiting_approval']).contains('payload', { quoteId: quote.id }).select('id');
+          if ((cancelledActions?.length || 0) > 0) await recordCoreEvent(workspaceId,userId,'proposal_recovery.cancelled','quote',quote.id,{ reason:explicitOptOut ? 'customer_opt_out' : 'customer_replied',message_id:messageId },'channel');
+        }
+        const customerRefs = [...new Set([senderNumber,matchedCustomer?.id].filter((value): value is string => typeof value === 'string' && value.length > 0))];
+        if (customerRefs.length) {
+          const { data: cancelledJobs } = await supabase.from('orkto_automation_jobs').update({ status:'cancelled',updated_at:new Date().toISOString() }).eq('workspace_id',workspaceId).eq('entity_type','repurchase').in('entity_ref',customerRefs).eq('status','scheduled').select('id,entity_ref');
+          for (const customerRef of customerRefs) {
+            const { data: cancelledActions } = await supabase.from('orkto_wia_actions').update({ status:'cancelled',updated_at:new Date().toISOString() }).eq('workspace_id',workspaceId).eq('action_type','prepare_repurchase_followup').in('status',['prepared','awaiting_approval']).contains('payload',{ customerPhone:customerRef }).select('id');
+            const cancelledForCustomer = (cancelledJobs || []).filter(job => job.entity_ref === customerRef).length;
+            if (cancelledForCustomer || (cancelledActions?.length || 0) > 0) await recordCoreEvent(workspaceId,userId,'repurchase_reactivation.cancelled','customer',customerRef,{ reason:explicitOptOut ? 'customer_opt_out' : 'customer_replied',message_id:messageId,cancelled_jobs:cancelledForCustomer,cancelled_actions:cancelledActions?.length || 0 },'channel');
+          }
+        }
+    } catch (automationError) {
+      console.error('[Automation] inbound_stop_processing_unavailable', { code: (automationError as { code?: string })?.code || 'unknown' });
     }
 
-    console.log(`[ORKTO Swarm] Mensagem: ${conversation.id} -> tarefa: ${task.id}`);
-
-    res.json({
-      received: true,
-      message_id: messageId,
-      conversation_id: conversation.id,
-      approval_task_id: task.id,
-      suggested_response: suggestedResponse,
-    });
+    const traceId = crypto.randomUUID();
+    try {
+      const memoryEntities = [
+        ...(verifiedCustomerId ? [{ type:'customer',ref:String(verifiedCustomerId) }] : []),
+        { type:'conversation',ref:String(conversation.id) },
+        ...(conversation.deal_id || matchedDeal?.id ? [{ type:'deal',ref:String(conversation.deal_id || matchedDeal?.id) }] : []),
+      ];
+      const relevantMemories = await loadContextualMemories(supabase,workspaceId,memoryEntities,8,String(content));
+      const sourceIds = [`message:${messageId}`,...relevantMemories.map((memory:any)=>`memory:${memory.id}`)].slice(0,20);
+      const result = await decideWithWia({
+        message: String(content).slice(0, 4000),
+        context: { openQuotes: 0, pendingValue: 0, clients: verifiedCustomerId ? 1 : 0, relevantMemories:relevantMemories.map((memory:any)=>({ id:memory.id,memoryType:memory.memory_type,entityType:memory.entity_type,entityRef:memory.entity_ref,content:memory.content,confidence:memory.confidence,provenance:memory.provenance })) },
+        sourceIds,
+        ...(wiaToolRegistry ? { toolRuntime: { registry: wiaToolRegistry, context: { tenant: tenantContext, traceId } } } : {}),
+      });
+      const safeResponse = prepareResponseDraft({ draft:result.decision.messageDraft,surface:'inbox',sourceRefs:sourceIds });
+      if (safeResponse.status === 'blocked') {
+        result.decision = { ...result.decision,action:'ask_clarification',messageDraft:'Ainda não tenho uma fonte verificada para afirmar esse valor ou condição. Posso conferir a proposta ou o catálogo antes de responder?',sourceIds:[],confidenceSignal:'low',requiresApproval:false,reasonCode:'response_policy_blocked' };
+      } else {
+        result.decision = { ...result.decision,messageDraft:safeResponse.draft };
+      }
+      const task = {
+        workspace_id:workspaceId, conversation_id: conversation.id, task_type: 'response_suggestion', bot_name: 'WIA',
+        proposed_content: result.decision.messageDraft, proposed_action: { action: result.decision.action, source_ids: result.decision.sourceIds },
+        reason: result.decision.reasonCode, policy_applied: 'human_approval_required', status: 'pending', trace_id: traceId,
+      };
+      const { data: savedTask, error: taskError } = await supabase.from('orkto_approval_tasks').insert(task).select('id').single();
+      if (taskError) throw taskError;
+      const { error: auditError } = await supabase.from('orkto_audit_log').insert({ user_id: userId, workspace_id:workspaceId, conversation_id: conversation.id, approval_task_id: savedTask.id, event_type: 'wia.response_prepared', actor_type: 'bot', actor_id: 'wia', trace_id: traceId, event_data: { requires_approval: true, provider: result.usage.provider, model: result.usage.model } });
+      if (auditError) throw auditError;
+      res.json({ received: true, message_id: messageId, conversation_id: conversation.id, approval_task_id: savedTask.id, suggestion_status: 'awaiting_approval', suggested_response: result.decision.messageDraft, trace_id: traceId });
+    } catch (wiaError) {
+      console.error('[WIA] inbound_suggestion_failed', { traceId, category: wiaError instanceof ModelProviderError || wiaError instanceof ProviderConfigurationError ? wiaError.code : 'provider_error' });
+      // The inbound message is durable; returning success prevents provider retries from duplicating it.
+      res.json({ received: true, message_id: messageId, conversation_id: conversation.id, suggestion_status: 'unavailable', trace_id: traceId });
+    }
   } catch (error) {
     console.error(`[ERRO] ${req.method} ${req.path}:`, error);
     res.status(500).json({ error: 'Erro ao processar webhook.' });
@@ -1434,214 +1886,56 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
 
 // POST /api/approval-tasks/:id/approve
 app.post("/api/approval-tasks/:taskId/approve", authenticate, async (req, res) => {
-  try {
-    const tenantContext = requireTenantContext(req);
-    const userId = tenantContext.tenantId;
-    const { taskId } = req.params;
-    const { reason } = req.body;
-
-    let task: any = null;
-    let conversation: any = null;
-
-    if (supabase) {
-      const { data: tData, error: tErr } = await supabase
-        .from('orkto_approval_tasks')
-        .select('*, orkto_conversations!inner(*)')
-        .eq('id', taskId)
-        .eq('status', 'pending')
-        .eq('orkto_conversations.user_id', userId)
-        .maybeSingle();
-      if (tErr) throw tErr;
-      task = tData;
-      conversation = tData?.orkto_conversations;
-
-      if (!task || !conversation || conversation.user_id !== userId) {
-        return res.status(404).json({ error: 'Tarefa ou conversa não encontrada' });
-      }
-
-      await supabase.from('orkto_approval_tasks').update({
-        status: 'approved',
-        decided_at: new Date().toISOString(),
-        decided_by: tenantContext.userId,
-        decision_reason: reason || '',
-      }).eq('id', taskId).eq('conversation_id', conversation.id);
-
-      await supabase.from('orkto_messages').insert({
-        conversation_id: task.conversation_id,
-        sender_role: 'operator',
-        content: task.proposed_content,
-        message_type: 'text',
-        sent_at: new Date().toISOString(),
-        direction: 'outgoing',
-      });
-
-      await supabase.from('orkto_conversations').update({
-        updated_at: new Date().toISOString(),
-        last_message_at: new Date().toISOString(),
-      }).eq('id', task.conversation_id).eq('user_id', userId);
-    } else {
-      const idx = approvalTasksMem.findIndex(t => t.id === taskId && t.status === 'pending');
-      if (idx === -1) return res.status(404).json({ error: 'Tarefa não encontrada' });
-
-      task = approvalTasksMem[idx];
-      conversation = conversationsMem.find(c => c.id === task.conversation_id);
-
-      if (!conversation || conversation.user_id !== userId) {
-        return res.status(404).json({ error: 'Conversa não encontrada' });
-      }
-
-      approvalTasksMem[idx] = {
-        ...task,
-        status: 'approved',
-        decided_at: new Date().toISOString(),
-        decided_by: userId,
-        decision_reason: reason || '',
-      };
-
-      messagesMem.push({
-        id: crypto.randomUUID(),
-        conversation_id: task.conversation_id,
-        sender_role: 'operator',
-        content: task.proposed_content,
-        message_type: 'text',
-        sent_at: new Date().toISOString(),
-        direction: 'outgoing',
-      });
-
-      conversation.updated_at = new Date().toISOString();
-      conversation.last_message_at = new Date().toISOString();
-    }
-
-    res.json({ success: true, task });
-  } catch (error) {
-    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-    res.status(500).json({ error: 'Erro ao aprovar tarefa.' });
-  }
+  const parsed = z.object({ reason:z.string().trim().max(1000).optional() }).strict().safeParse(req.body || {});
+  if (!parsed.success || !z.string().uuid().safeParse(req.params.taskId).success)
+    return res.status(400).json({ error:'Aprovação inválida.', category:'VALIDATION_FAILED' });
+  const workspaceId = requireTenantContext(req).workspaceId;
+  const result = await invokeCoreMutation(req,res,{id:workspaceId},'APPROVE_DRAFT_TASK',
+    { taskId:req.params.taskId,reason:parsed.data.reason });
+  if (!result) return;
+  res.json({ success:true,task:result.task,deliveryStatus:'CONFIGURATION_REQUIRED',
+    category:'channel_not_configured',idempotentReplay:result.result==='REPLAY',
+    message:'Rascunho aprovado; nenhum envio foi feito porque o canal de saída ainda não está conectado.' });
 });
 
 // POST /api/approval-tasks/:id/reject
 app.post("/api/approval-tasks/:taskId/reject", authenticate, async (req, res) => {
-  try {
-    const tenantContext = requireTenantContext(req);
-    const userId = tenantContext.tenantId;
-    const { taskId } = req.params;
-    const { reason } = req.body;
-
-    let task: any = null;
-    let conversation: any = null;
-
-    if (supabase) {
-      const { data: tData, error: tErr } = await supabase
-        .from('orkto_approval_tasks')
-        .select('*, orkto_conversations!inner(*)')
-        .eq('id', taskId)
-        .eq('status', 'pending')
-        .eq('orkto_conversations.user_id', userId)
-        .maybeSingle();
-      if (tErr) throw tErr;
-      task = tData;
-      conversation = tData?.orkto_conversations;
-
-      if (!task || !conversation || conversation.user_id !== userId) {
-        return res.status(404).json({ error: 'Tarefa ou conversa não encontrada' });
-      }
-
-      await supabase.from('orkto_approval_tasks').update({
-        status: 'rejected',
-        decided_at: new Date().toISOString(),
-        decided_by: tenantContext.userId,
-        decision_reason: reason || 'Rejeitado pelo operador',
-      }).eq('id', taskId).eq('conversation_id', conversation.id);
-    } else {
-      const idx = approvalTasksMem.findIndex(t => t.id === taskId && t.status === 'pending');
-      if (idx === -1) return res.status(404).json({ error: 'Tarefa não encontrada' });
-
-      task = approvalTasksMem[idx];
-      conversation = conversationsMem.find(c => c.id === task.conversation_id);
-
-      if (!conversation || conversation.user_id !== userId) {
-        return res.status(404).json({ error: 'Conversa não encontrada' });
-      }
-
-      approvalTasksMem[idx] = {
-        ...task,
-        status: 'rejected',
-        decided_at: new Date().toISOString(),
-        decided_by: userId,
-        decision_reason: reason || 'Rejeitado pelo operador',
-      };
-    }
-
-    res.json({ success: true, task });
-  } catch (error) {
-    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
-    res.status(500).json({ error: 'Erro ao rejeitar tarefa.' });
-  }
+  const parsed = z.object({ reason:z.string().trim().max(1000).optional() }).strict().safeParse(req.body || {});
+  if (!parsed.success || !z.string().uuid().safeParse(req.params.taskId).success)
+    return res.status(400).json({ error:'Rejeição inválida.', category:'VALIDATION_FAILED' });
+  const workspaceId = requireTenantContext(req).workspaceId;
+  const result = await invokeCoreMutation(req,res,{id:workspaceId},'REJECT_DRAFT_TASK',
+    { taskId:req.params.taskId,reason:parsed.data.reason });
+  if (!result) return;
+  res.json({ success:true,task:result.task,idempotentReplay:result.result==='REPLAY' });
 });
 
 // POST /api/conversations/:id/send
 app.post("/api/conversations/:conversationId/send", authenticate, async (req, res) => {
+  if (!supabase) return res.status(503).json({ error: 'Envio indisponível sem persistência configurada.', category: 'configuration_error' });
   try {
-    const userId = requireTenantContext(req).tenantId;
     const { conversationId } = req.params;
-    const { content } = req.body;
-
-    if (!content || typeof content !== 'string') {
-      return res.status(400).json({ error: 'Conteúdo da mensagem é obrigatório' });
+    const parsed = z.object({ content: z.string().trim().min(1).max(4000), idempotencyKey: z.string().trim().min(8).max(200).optional() }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Conteúdo da mensagem inválido.' });
+    const tenantContext = requireTenantContext(req);
+    const workspaceId = tenantContext.workspaceId;
+    const { data: conversation, error } = await supabase.from('orkto_conversations').select('id,source_channel').eq('id',conversationId).eq('workspace_id',workspaceId).maybeSingle();
+    if (error) throw error;
+    if (!conversation) return res.status(404).json({ error: 'Conversa não encontrada.' });
+    if (process.env.ORKTO_EXTERNAL_MESSAGING_ENABLED !== 'true') {
+      const audit = await invokeCoreMutation(req, res, { id: workspaceId }, 'AUDIT_MESSAGE_CONFIGURATION_REQUIRED', { conversationId });
+      if (!audit) return;
+      return res.status(503).json({ error:'Canal de saída não configurado. A mensagem não foi enviada.',
+        status:'CONFIGURATION_REQUIRED',category:'channel_not_configured' });
     }
-
-    let conversation: any = null;
-
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('orkto_conversations')
-        .select('*')
-        .eq('id', conversationId)
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (error) throw error;
-      conversation = data;
-
-      if (!conversation) {
-        return res.status(404).json({ error: 'Conversa não encontrada' });
-      }
-
-      const message = {
-        conversation_id: conversationId,
-        sender_role: 'operator',
-        content: content.trim(),
-        message_type: 'text',
-        sent_at: new Date().toISOString(),
-        direction: 'outgoing',
-      };
-
-      await supabase.from('orkto_messages').insert(message);
-      await supabase.from('orkto_conversations').update({
-        updated_at: new Date().toISOString(),
-        last_message_at: new Date().toISOString(),
-      }).eq('id', conversationId).eq('user_id', userId);
-    } else {
-      conversation = conversationsMem.find(c => c.id === conversationId && c.user_id === userId);
-
-      if (!conversation) {
-        return res.status(404).json({ error: 'Conversa não encontrada' });
-      }
-
-      messagesMem.push({
-        id: crypto.randomUUID(),
-        conversation_id: conversationId,
-        sender_role: 'operator',
-        content: content.trim(),
-        message_type: 'text',
-        sent_at: new Date().toISOString(),
-        direction: 'outgoing',
-      });
-
-      conversation.updated_at = new Date().toISOString();
-      conversation.last_message_at = new Date().toISOString();
-    }
-
-    res.json({ success: true });
+    req.headers['x-idempotency-key']=parsed.data.idempotencyKey||crypto.randomUUID();
+    const result=await invokeCoreMutation(req,res,{id:workspaceId},'SEND_WHATSAPP_MESSAGE',{
+      conversationId,content:parsed.data.content,
+    });
+    if(!result)return;
+    return res.status(result.result==='REPLAY'?200:202).json({status:result.status||'REQUEST_ACCEPTED',
+      requestId:result.requestId,externalMessageId:result.externalMessageId,acceptedAt:result.acceptedAt,
+      delivered:result.status==='DELIVERED',replay:result.result==='REPLAY'});
   } catch (error) {
     console.error(`[ERRO] ${req.method} ${req.path}:`, error);
     res.status(500).json({ error: 'Erro ao enviar mensagem.' });
@@ -1652,6 +1946,16 @@ app.post("/api/conversations/:conversationId/send", authenticate, async (req, re
 // END ORKTO Swarm API Routes
 // ============================================================
 
+registerOperationalRoutes(app, authenticate, supabase);
+
 Sentry.setupExpressErrorHandler(app);
+
+// Body-parser errors answer in JSON instead of Express' HTML error page (S-05).
+app.use((error: { type?: string; status?: number } | undefined, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (res.headersSent) return next(error);
+  if (error?.type === 'entity.too.large') return res.status(413).json({ error: 'Corpo da requisição grande demais.', category: 'payload_too_large' });
+  if (error?.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON inválido.', category: 'invalid_json' });
+  return next(error);
+});
 
 export default app;

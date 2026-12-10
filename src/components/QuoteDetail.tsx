@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { 
   FileText, 
@@ -22,6 +22,8 @@ import {
 import { Quote, UserProfile, Timestamp } from '../types';
 import { formatBRL, formatPhone, formatCurrency, getCleanPhoneForWhatsApp } from '../utils/format';
 import { supabase } from '../lib/supabase';
+import {artifactSignaturePrintHtml} from '../product/artifact-signature.js';
+import { completeQuotePublication, pendingQuotePublicationKey } from '../lib/quote-publication-key';
 
 interface QuoteDetailProps {
   quote: Quote;
@@ -29,8 +31,8 @@ interface QuoteDetailProps {
   onBack: () => void;
   onEdit: (quote: Quote) => void;
   onDuplicate: (quote: Quote) => void;
-  onQuoteUpdated: (updatedQuote: Quote) => void;
-  onQuoteDeleted: (quoteId: string) => void;
+  onQuoteUpdated: (updatedQuote: Quote) => Promise<void> | void;
+  onQuoteDeleted: (quoteId: string) => Promise<void> | void;
 }
 
 export default function QuoteDetail({
@@ -44,12 +46,84 @@ export default function QuoteDetail({
 }: QuoteDetailProps) {
   const [isUpdating, setIsUpdating] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [writeError, setWriteError] = useState('');
   const [proposalLink, setProposalLink] = useState<string | null>(null);
   const [proposalLoading, setProposalLoading] = useState(false);
   const [proposalCopied, setProposalCopied] = useState(false);
   const [expiresAt, setExpiresAt] = useState(quote.retentionExpiresAt || null);
   const [extending, setExtending] = useState(false);
+  const [recoveryJobs, setRecoveryJobs] = useState<Array<{ id:string; step_key:string; due_at:string; status:string }>>([]);
+  const [recoveryLoading, setRecoveryLoading] = useState(false);
+  const [recoverySaving, setRecoverySaving] = useState(false);
+  const [recoveryError, setRecoveryError] = useState('');
+  const [recoveryNotice, setRecoveryNotice] = useState('');
+  const [liveQuoteLink, setLiveQuoteLink] = useState('');
+  const [liveQuoteLoading, setLiveQuoteLoading] = useState(false);
   const canExtend = ['pro', 'business'].includes(userProfile?.activePlan || 'free');
+  const liveQuoteStatusLabel = quote.liveQuote ? ({
+    active: 'ativo', viewed: 'visualizado', accepted: 'aceito',
+    rejected: 'recusado', expired: 'expirado', revoked: 'revogado',
+  } as const)[quote.liveQuote.status] : null;
+  const liveQuoteViewedAt = quote.liveQuote ? quote.liveQuote.viewedAt : quote.viewedAt;
+
+  const loadRecovery = useCallback(async () => {
+    setRecoveryLoading(true); setRecoveryError('');
+    try {
+      const token = (await supabase.auth.getSession()).data.session?.access_token;
+      if (!token) throw new Error('Sua sessão expirou. Entre novamente para consultar a cadência.');
+      const response = await fetch(`/api/automations/proposal-recovery/${encodeURIComponent(quote.id)}`, { headers:{ Authorization:`Bearer ${token}` } });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(payload?.error || 'Não foi possível carregar os follow-ups da proposta.');
+      setRecoveryJobs(payload.data || []);
+    } catch (cause) { setRecoveryError(cause instanceof Error ? cause.message : 'Não foi possível carregar os follow-ups da proposta.'); }
+    finally { setRecoveryLoading(false); }
+  }, [quote.id]);
+
+  useEffect(() => { void loadRecovery(); }, [loadRecovery]);
+
+  const scheduleRecovery = async () => {
+    setRecoverySaving(true); setRecoveryError(''); setRecoveryNotice('');
+    try {
+      const token = (await supabase.auth.getSession()).data.session?.access_token;
+      if (!token) throw new Error('Sua sessão expirou. Entre novamente para programar a cadência.');
+      const response = await fetch(`/api/automations/proposal-recovery/${encodeURIComponent(quote.id)}/schedule`, { method:'POST', headers:{ Authorization:`Bearer ${token}`, 'Content-Type':'application/json' }, body:JSON.stringify({ enabled:true }) });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(payload?.error || 'Não foi possível programar a recuperação.');
+      setRecoveryNotice('Cadência registrada. A WIA preparará rascunhos para aprovação; nenhum contato será enviado sem canal configurado.');
+      await loadRecovery();
+    } catch (cause) { setRecoveryError(cause instanceof Error ? cause.message : 'Não foi possível programar a recuperação.'); }
+    finally { setRecoverySaving(false); }
+  };
+
+  const cancelRecovery = async () => {
+    if (!window.confirm('Cancelar os follow-ups pendentes desta proposta e rascunhos ainda não aprovados?')) return;
+    setRecoverySaving(true); setRecoveryError(''); setRecoveryNotice('');
+    try {
+      const token = (await supabase.auth.getSession()).data.session?.access_token;
+      if (!token) throw new Error('Sua sessão expirou. Entre novamente para cancelar a cadência.');
+      const response = await fetch(`/api/automations/proposal-recovery/${encodeURIComponent(quote.id)}/cancel`, { method:'POST', headers:{ Authorization:`Bearer ${token}`, 'Content-Type':'application/json' }, body:JSON.stringify({}) });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(payload?.error || 'Não foi possível cancelar a recuperação.');
+      setRecoveryNotice(`Cancelamento salvo: ${payload.cancelledJobs || 0} jobs e ${payload.cancelledActions || 0} rascunhos pendentes.`);
+      await loadRecovery();
+    } catch (cause) { setRecoveryError(cause instanceof Error ? cause.message : 'Não foi possível cancelar a recuperação.'); }
+    finally { setRecoverySaving(false); }
+  };
+
+  const createLiveQuote = async () => {
+    setLiveQuoteLoading(true); setRecoveryError(''); setRecoveryNotice('');
+    try {
+      const token = (await supabase.auth.getSession()).data.session?.access_token;
+      if (!token) throw new Error('Sua sessão expirou. Entre novamente para publicar o Orçamento Vivo.');
+      const response = await fetch(`/api/live-quotes/from-quote/${encodeURIComponent(quote.id)}`, { method:'POST', headers:{ Authorization:`Bearer ${token}`, 'Content-Type':'application/json', 'x-idempotency-key':pendingQuotePublicationKey(quote.id) }, body:JSON.stringify({}) });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(payload?.error || 'Não foi possível criar o Orçamento Vivo.');
+      const link = `${window.location.origin}${payload.publicPath}`;
+      completeQuotePublication(quote.id);
+      setLiveQuoteLink(link); setRecoveryNotice(`Orçamento Vivo versão ${payload.data.version} criado. O preço foi validado no Catálogo.`);
+    } catch (cause) { setRecoveryError(cause instanceof Error ? cause.message : 'Não foi possível criar o Orçamento Vivo.'); }
+    finally { setLiveQuoteLoading(false); }
+  };
   const extendDeadline = async () => {
     setExtending(true);
     try {
@@ -68,16 +142,19 @@ export default function QuoteDetail({
   const generateProposalLink = async () => {
     try {
       setProposalLoading(true);
+      setWriteError('');
       const token = (await supabase.auth.getSession()).data.session?.access_token;
       const res = await fetch('/api/proposal/generate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'x-idempotency-key': pendingQuotePublicationKey(quote.id) },
         body: JSON.stringify({ quoteId: quote.id }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Erro ao gerar link');
-      if (data.success) { setProposalLink(data.link); setExpiresAt(data.expiresAt); }
-    } catch { alert('Erro ao gerar link'); } finally { setProposalLoading(false); }
+      if (data.success) { completeQuotePublication(quote.id); setProposalLink(data.link); setExpiresAt(data.expiresAt); }
+    } catch (error) {
+      setWriteError(error instanceof Error ? error.message : 'Não foi possível gerar o link da proposta.');
+    } finally { setProposalLoading(false); }
   };
 
   const copyProposalLink = () => {
@@ -97,7 +174,7 @@ export default function QuoteDetail({
     if (!printWindow) { alert('Permita abrir a janela para salvar o PDF.'); return; }
     const safe = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!));
     const rows = quote.items.map(item => `<tr><td>${safe(item.name)}<br>${safe(item.description)}</td><td>${item.quantity}</td><td>${safe(formatBRL(item.unitPrice))}</td><td>${item.discount}%</td><td>${safe(formatBRL(item.quantity * item.unitPrice * (1-item.discount/100)))}</td></tr>`).join('');
-    printWindow.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Orçamento ${safe(quote.quoteNumber)}</title><style>body{font:14px Arial;color:#18181b;margin:32px}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left}p{white-space:pre-wrap}footer{margin-top:32px;color:#666}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Imprimir / salvar como PDF</button><h1>${safe(userProfile?.companyName || 'Orçamento')}</h1><p>${safe(userProfile?.taxID)} • ${safe(userProfile?.address)}</p><h2>Orçamento ${safe(quote.quoteNumber)}</h2><p>Cliente: ${safe(quote.clientName)}\nTelefone: ${safe(quote.clientPhone)}\nE-mail: ${safe(quote.clientEmail)}\nEmpresa: ${safe(quote.clientCompany)}\nServiço: ${safe(quote.clientVehicleOrService)}\nCriado: ${safe(formatDate(quote.createdAt))}\nEnviado: ${safe(formatDate(quote.sentAt))}\nDisponível até: ${safe(expiresAt ? new Date(expiresAt).toLocaleString('pt-BR') : 'Ainda não enviado')}\nStatus do orçamento: ${safe(quote.status)} (não comprova pagamento)</p><table><thead><tr><th>Item</th><th>Qtd.</th><th>Unitário</th><th>Desconto</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table><p>Subtotal: ${safe(formatBRL(quote.subtotal))}\nDescontos: ${safe(formatBRL(quote.discountTotal))}\nTaxas: ${safe(formatBRL(quote.taxes || 0))}</p><h2>Total: ${safe(formatBRL(quote.total))}</h2><p>${safe(quote.notes)}\n${safe(quote.paymentInstructions)}</p>${userProfile?.activePlan !== 'business' ? '<footer>Orçamento criado com ORKTO</footer>' : ''}</body></html>`);
+    printWindow.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Orçamento ${safe(quote.quoteNumber)}</title><style>body{font:14px Arial;color:#18181b;margin:32px}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left}p{white-space:pre-wrap}footer{margin-top:32px;color:#666}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Imprimir / salvar como PDF</button><h1>${safe(userProfile?.companyName || 'Orçamento')}</h1><p>${safe(userProfile?.taxID)} • ${safe(userProfile?.address)}</p><h2>Orçamento ${safe(quote.quoteNumber)}</h2><p>Cliente: ${safe(quote.clientName)}\nTelefone: ${safe(quote.clientPhone)}\nE-mail: ${safe(quote.clientEmail)}\nEmpresa: ${safe(quote.clientCompany)}\nServiço: ${safe(quote.clientVehicleOrService)}\nCriado: ${safe(formatDate(quote.createdAt))}\nLink registrado: ${safe(formatDate(quote.sentAt))}\nDisponível até: ${safe(expiresAt ? new Date(expiresAt).toLocaleString('pt-BR') : 'Ainda sem link registrado')}\nStatus do orçamento: ${safe(quote.status)} (não comprova pagamento)</p><table><thead><tr><th>Item</th><th>Qtd.</th><th>Unitário</th><th>Desconto</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table><p>Subtotal: ${safe(formatBRL(quote.subtotal))}\nDescontos: ${safe(formatBRL(quote.discountTotal))}\nTaxas: ${safe(formatBRL(quote.taxes || 0))}</p><h2>Total: ${safe(formatBRL(quote.total))}</h2><p>${safe(quote.notes)}\n${safe(quote.paymentInstructions)}</p>${userProfile?.activePlan !== 'business' ? artifactSignaturePrintHtml() : ''}</body></html>`);
     printWindow.document.close();
   };
 
@@ -116,26 +193,28 @@ export default function QuoteDetail({
 
   const updateStatus = async (newStatus: 'approved' | 'rejected' | 'pending') => {
     setIsUpdating(true);
+    setWriteError('');
     try {
       const updates: any = { status: newStatus, updatedAt: Timestamp.now() };
       if (newStatus === 'approved') updates.approvedAt = Timestamp.now();
       if (newStatus === 'rejected') updates.rejectedAt = Timestamp.now();
       
-      onQuoteUpdated({ ...quote, ...updates });
+      await onQuoteUpdated({ ...quote, ...updates });
     } catch (err) {
-      console.error("Error updating quote status:", err);
+      setWriteError(err instanceof Error ? err.message : 'Não foi possível atualizar o orçamento.');
     } finally {
       setIsUpdating(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!window.confirm('Tem certeza que quer remover este orçamento permanentemente? Esta ação não pode ser desfeita.')) return;
+    if (!window.confirm('Arquivar este orçamento? O histórico será preservado.')) return;
     setIsDeleting(true);
+    setWriteError('');
     try {
-      onQuoteDeleted(quote.id);
+      await onQuoteDeleted(quote.id);
     } catch (err) {
-      console.error("Error deleting quote:", err);
+      setWriteError(err instanceof Error ? err.message : 'Não foi possível arquivar o orçamento.');
     } finally {
       setIsDeleting(false);
     }
@@ -177,7 +256,7 @@ export default function QuoteDetail({
   return (
     <div className="max-w-4xl mx-auto px-4 py-6">
       <section className="mb-5 rounded-xl border border-orange-300 bg-orange-50 p-4 text-zinc-900 dark:bg-zinc-900 dark:text-white">
-        <p>{expiresAt ? `Exclusão programada: ${new Date(expiresAt).toLocaleString('pt-BR')}. Baixe seu orçamento antes dessa data.` : 'Ao gerar o link de envio, começa o prazo de 14 dias. Depois o orçamento e seus dados serão excluídos.'}</p>
+        <p>{expiresAt ? `Exclusão programada: ${new Date(expiresAt).toLocaleString('pt-BR')}. Baixe seu orçamento antes dessa data.` : 'Ao gerar o link da proposta, começa o prazo de 14 dias. Depois o orçamento e seus dados serão excluídos.'}</p>
         {expiresAt && new Date(expiresAt).getTime() - Date.now() < 3 * 86400000 && <p role="alert" className="font-bold">Atenção: faltam menos de 3 dias para a exclusão.</p>}
         <button onClick={extendDeadline} disabled={!canExtend || !expiresAt || extending || new Date(expiresAt).getTime() <= Date.now()} className="mt-3 rounded-lg bg-orange-500 px-4 py-2 text-black disabled:opacity-50">{extending ? 'Prorrogando...' : canExtend ? 'Prorrogar por 14 dias' : 'Prorrogação: Pro ou Business'}</button>
       </section>
@@ -242,12 +321,15 @@ export default function QuoteDetail({
             onClick={handleDelete}
             disabled={isDeleting}
             className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-xl transition-colors"
-            title="Excluir Orçamento"
+            title="Arquivar orçamento"
+            aria-label="Arquivar orçamento"
           >
             <Trash2 className="w-4.5 h-4.5" />
           </button>
         </div>
       </div>
+
+      {writeError && <p role="alert" className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">{writeError}</p>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
         {/* Core Invoice Card Detail View (2 cols) */}
@@ -268,7 +350,7 @@ export default function QuoteDetail({
                     {userProfile?.companyName || 'Sua Empresa'}
                   </h2>
                   <p className="text-xs text-zinc-400 mt-1">{userProfile?.address || 'Seu endereço comercial'}</p>
-                  <p className="text-xs text-zinc-400">WhatsApp: {formatPhone(userProfile?.whatsappNumber || '11999999999')}</p>
+                  <p className="text-xs text-zinc-400">WhatsApp: {userProfile?.whatsappNumber ? formatPhone(userProfile.whatsappNumber) : 'Não informado'}</p>
                 </div>
               </div>
               <div className="text-left sm:text-right">
@@ -388,7 +470,7 @@ export default function QuoteDetail({
           <div className="bg-zinc-900 border border-zinc-800 p-6 rounded-3xl text-white space-y-4">
             <h3 className="text-sm font-bold font-display uppercase tracking-widest text-zinc-400">Enviar para o Cliente</h3>
             <p className="text-xs text-zinc-500 leading-relaxed">
-              Gere o link para enviar via WhatsApp. O primeiro envio inicia os 14 dias de disponibilidade.
+              Gere o link para compartilhar via WhatsApp. A geração do link inicia os 14 dias de disponibilidade; o compartilhamento não é confirmado automaticamente.
             </p>
 
             {!proposalLink ? (
@@ -444,6 +526,24 @@ export default function QuoteDetail({
             </div>
           </div>
 
+          <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-md dark:border-zinc-800 dark:bg-zinc-900" aria-label="Orçamento Vivo e recuperação">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-500">Operação acompanhada</p>
+            <h3 className="mt-1 text-sm font-bold text-zinc-900 dark:text-white">Orçamento Vivo e recuperação</h3>
+            <p className="mt-1 text-[10px] leading-4 text-zinc-500">A agenda prepara follow-ups sujeitos a aprovação. O envio só é liberado quando um canal real estiver configurado.</p>
+            {recoveryError && <p role="alert" className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-[10px] leading-4 text-red-800 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-200">{recoveryError}</p>}
+            {recoveryNotice && <p role="status" className="mt-3 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-[10px] leading-4 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-200">{recoveryNotice}</p>}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={() => void scheduleRecovery()} disabled={recoverySaving || !['draft','pending','sent','viewed'].includes(quote.status)} className="min-h-9 rounded-xl bg-orange-500 px-3 text-[10px] font-bold text-zinc-950 disabled:opacity-50">{recoverySaving ? 'Salvando…' : 'Programar D+1 / 4 / 10 / 30 / 90'}</button>
+              {recoveryJobs.some(job => job.status === 'scheduled') && <button type="button" onClick={() => void cancelRecovery()} disabled={recoverySaving} className="min-h-9 rounded-xl border border-zinc-300 px-3 text-[10px] font-semibold text-zinc-600 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300">Cancelar cadência</button>}
+              <button type="button" onClick={() => void loadRecovery()} disabled={recoveryLoading || recoverySaving} className="min-h-9 rounded-xl border border-zinc-300 px-3 text-[10px] font-semibold text-zinc-600 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300">{recoveryLoading ? 'Atualizando…' : 'Atualizar agenda'}</button>
+            </div>
+            {recoveryLoading ? <p role="status" className="mt-3 text-[10px] text-zinc-500">Carregando cadência…</p> : recoveryJobs.length > 0 && <ul className="mt-3 space-y-1.5">{recoveryJobs.map(job => <li key={job.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-100 px-2.5 py-2 text-[9px] dark:border-zinc-800"><span className="font-semibold text-zinc-700 dark:text-zinc-300">{job.step_key}</span><span className="text-zinc-500">{new Date(job.due_at).toLocaleString('pt-BR')}</span><span className="rounded-full bg-zinc-100 px-2 py-0.5 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">{job.status}</span></li>)}</ul>}
+            <div className="mt-4 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-semibold text-zinc-800 dark:text-zinc-200">Link com preço do Catálogo</p><p className="mt-0.5 text-[9px] text-zinc-500">A publicação exige itens/preços atuais do Catálogo. Uma nova versão revoga links anteriores deste orçamento.</p></div><button type="button" onClick={() => void createLiveQuote()} disabled={liveQuoteLoading || !['draft','pending','sent','viewed'].includes(quote.status)} className="min-h-9 rounded-xl border border-orange-500/40 px-3 text-[10px] font-bold text-orange-700 disabled:opacity-50 dark:text-orange-300">{liveQuoteLoading ? 'Validando…' : 'Criar nova versão do link'}</button></div>
+              {liveQuoteLink && <div className="mt-2 flex min-w-0 items-center gap-2 rounded-lg border border-zinc-200 p-2 dark:border-zinc-800"><a href={liveQuoteLink} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-[9px] text-orange-700 underline dark:text-orange-300">{liveQuoteLink}</a><button type="button" onClick={() => void navigator.clipboard.writeText(liveQuoteLink)} className="min-h-8 shrink-0 rounded-md bg-zinc-100 px-2 text-[9px] font-bold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Copiar</button></div>}
+            </div>
+          </section>
+
           {/* Customer approval dynamic tracking timeline */}
           <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-6 rounded-3xl shadow-md">
             <h3 className="text-xs font-bold uppercase text-zinc-400 mb-6 tracking-widest">Timeline de Acompanhamento</h3>
@@ -456,30 +556,32 @@ export default function QuoteDetail({
                 <p className="text-[10px] text-zinc-400 font-mono">{formatDate(quote.createdAt)}</p>
               </div>
 
-              {/* Step 2: Sent */}
+              {/* Step 2: Link availability is not proof of delivery. */}
               <div className="relative">
-                <span className="w-4 h-4 bg-orange-500 rounded-full border-4 border-white dark:border-zinc-900 absolute -left-[23px] top-1" />
-                <p className="text-xs font-bold text-zinc-900 dark:text-white">Enviado por Link</p>
-                <p className="text-[10px] text-zinc-400 font-mono mt-0.5">{quote.sentAt ? formatDate(quote.sentAt) : 'Enviado hoje'}</p>
+                <span className={`w-4 h-4 rounded-full border-4 border-white dark:border-zinc-900 absolute -left-[23px] top-1 ${quote.liveQuote || quote.sentAt ? 'bg-orange-500' : 'bg-zinc-300 dark:bg-zinc-700'}`} />
+                <p className="text-xs font-bold text-zinc-900 dark:text-white">Link da proposta</p>
+                <p className="text-[10px] text-zinc-400 font-mono mt-0.5">{quote.liveQuote
+                  ? `Versão ${quote.liveQuote.version} criada em ${formatDate(quote.liveQuote.createdAt)}; link ${liveQuoteStatusLabel}. Compartilhamento e entrega não confirmados.`
+                  : quote.sentAt ? `Registrado em ${formatDate(quote.sentAt)}; entrega não confirmada` : 'Nenhum link registrado; compartilhamento e entrega não confirmados'}</p>
               </div>
 
               {/* Step 3: Viewed */}
               <div className="relative">
-                <span className="w-4 h-4 bg-emerald-500 rounded-full border-4 border-white dark:border-zinc-900 absolute -left-[23px] top-1" />
-                <p className="text-xs font-bold text-zinc-900 dark:text-white">Visualizado pelo Cliente</p>
-                <p className="text-[10px] text-zinc-400 font-mono mt-0.5">Visualizado na web</p>
+                <span className={`w-4 h-4 rounded-full border-4 border-white dark:border-zinc-900 absolute -left-[23px] top-1 ${liveQuoteViewedAt ? 'bg-emerald-500' : 'bg-zinc-300 dark:bg-zinc-700'}`} />
+                <p className="text-xs font-bold text-zinc-900 dark:text-white">Visualização da proposta</p>
+                <p className="text-[10px] text-zinc-400 font-mono mt-0.5">{liveQuoteViewedAt ? `Registrada em ${formatDate(liveQuoteViewedAt)}` : 'Nenhuma visualização registrada'}</p>
               </div>
 
               {/* Step 4: Approved / Rejected */}
               <div className="relative">
                 <span className={`w-4 h-4 rounded-full border-4 border-white dark:border-zinc-900 absolute -left-[23px] top-1 ${quote.status === 'approved' ? 'bg-emerald-500' : quote.status === 'rejected' ? 'bg-red-500' : 'bg-zinc-300 dark:bg-zinc-700'}`} />
-                <p className="text-xs font-bold text-zinc-900 dark:text-white">Retorno do Cliente</p>
+                <p className="text-xs font-bold text-zinc-900 dark:text-white">Decisão da proposta</p>
                 <p className="text-[10px] text-zinc-400 font-mono mt-0.5">
                   {quote.status === 'approved' 
                     ? `Aprovado em ${formatDate(quote.approvedAt || quote.updatedAt)}` 
                     : quote.status === 'rejected' 
                       ? `Recusado em ${formatDate(quote.rejectedAt || quote.updatedAt)}` 
-                      : 'Aguardando Aprovação do Cliente'}
+                      : 'Nenhuma decisão registrada'}
                 </p>
               </div>
             </div>

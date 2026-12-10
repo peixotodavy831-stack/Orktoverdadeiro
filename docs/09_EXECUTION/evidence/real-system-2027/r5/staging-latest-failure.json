@@ -1,0 +1,43 @@
+[
+  {
+    "diagnosis": {
+      "ledger": [
+        {
+          "created_at": "2026-11-13T22:27:23.006814+00:00",
+          "request_key": "337f2ee2-26da-41fc-83d0-8519fc1f0b00",
+          "reserved_milli": 1000,
+          "state": "unknown"
+        },
+        {
+          "created_at": "2026-11-10T17:05:47.143237+00:00",
+          "request_key": "38578552-7615-4150-829b-f662f19dd839",
+          "reserved_milli": 1000,
+          "state": "unknown"
+        }
+      ],
+      "runs": [
+        {
+          "completed_at": "2026-11-13T22:27:38.134428+00:00",
+          "error_category": "provider_timeout",
+          "started_at": "2026-11-13T22:27:22.723121+00:00",
+          "status": "failed",
+          "trace_id": "337f2ee2-26da-41fc-83d0-8519fc1f0b00"
+        },
+        {
+          "completed_at": "2026-11-10T17:05:54.324102+00:00",
+          "error_category": "provider_unavailable",
+          "started_at": "2026-11-10T17:05:46.802059+00:00",
+          "status": "failed",
+          "trace_id": "38578552-7615-4150-829b-f662f19dd839"
+        },
+        {
+          "completed_at": "2026-10-16T04:11:33.891942+00:00",
+          "error_category": null,
+          "started_at": "2026-10-16T04:11:33.611226+00:00",
+          "status": "succeeded",
+          "trace_id": "2a230694-46d1-4e4f-84c6-ddbb12fab6d4"
+        }
+      ]
+    }
+  }
+]

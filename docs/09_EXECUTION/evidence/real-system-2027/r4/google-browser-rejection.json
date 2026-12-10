@@ -1,0 +1,18 @@
+{
+  "date": "2026-10-31",
+  "environment": "staging",
+  "runtimeSha": "389a9c893a87ea18785241e7f6a1a219d964dd53",
+  "toolsSha": "3fd27efda689edf77b5f76bc4600fe042b08f483",
+  "scope": "Google PKCE browser acquisition; not application authentication E2E",
+  "status": "BLOCKED_EXTERNAL",
+  "evidenceSource": "Owner reported exact Google error after test Chrome was brought forward",
+  "providerMessage": "Este navegador ou app pode não ser seguro",
+  "interpretation": "Consistent with Google's documented rejection of software-controlled browsers; no proof of a new ORKTO OAuth configuration defect",
+  "officialReference": "https://support.google.com/accounts/answer/7675428?hl=en&co=GENIE.Platform%3DDesktop",
+  "googleAB": "NOT_TESTED: no completed authenticated acquisition recorded",
+  "securityControlsDisabled": false,
+  "stealthOrUserAgentMaskingUsed": false,
+  "browserSessionsExported": false,
+  "productionModified": false,
+  "readyForProductionCandidate": "NO"
+}

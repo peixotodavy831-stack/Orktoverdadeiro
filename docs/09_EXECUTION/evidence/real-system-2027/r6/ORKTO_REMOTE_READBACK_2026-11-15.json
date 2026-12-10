@@ -1,0 +1,53 @@
+{
+  "observed_at_utc": "2026-11-15T20:01:49.586Z",
+  "local_checkout": {
+    "branch": "feat/orkto-real-system-2027",
+    "head": "a8dfa4c7f4f7c566f7a46ce82e1d2e26f15aa43e",
+    "working_tree": "dirty; preserved"
+  },
+  "vercel_staging": {
+    "project_name": "orkto-staging",
+    "project_live_alias": false,
+    "sso_protection_enabled": true,
+    "latest_deployment_id": "dpl_DVzRdnXqX7t4szLEmUHNHfWTgquq",
+    "latest_deployment_created_at_utc": "2026-11-14T15:01:11.538Z",
+    "latest_deployment_state": "READY",
+    "latest_deployment_target": null,
+    "deployment_source": "cli",
+    "git_source_sha": "NOT_RETURNED"
+  },
+  "supabase_staging": {
+    "project_ref": "ghrjongiodziasupakrk",
+    "status": "ACTIVE_HEALTHY",
+    "postgres_version": "17.6.1.166",
+    "remote_migration_count": 56,
+    "latest_migrations": [
+      "20261113143102_wia_atomic_completion",
+      "20261114151736_wia_sales_confirmation"
+    ],
+    "tasks_table_has_conversation_id": true,
+    "wia_decision_rpc_sets_task_conversation_id": false
+  },
+  "meta_webhook_edge_function": {
+    "status": "ACTIVE",
+    "version": 7,
+    "updated_at_utc": "2026-10-20T15:08:52.438Z",
+    "deployed_files": [
+      "index.ts",
+      "event-boundary.ts",
+      "deno.json"
+    ],
+    "wia_reply_review_helper_present": false,
+    "local_wia_reply_review_code_is_deployed": false
+  },
+  "security_advisors": {
+    "read_only_snapshot": true,
+    "findings_require_triage": true,
+    "no_remote_security_changes_made": true
+  },
+  "limitations": [
+    "The protected deployment was not opened and no SSO bypass was created.",
+    "The Vercel deployment did not expose a Git SHA, so frontend release parity is NOT_VERIFIED.",
+    "No Edge Function, database migration, provider setting, customer message, billing action, or deployment was changed."
+  ]
+}

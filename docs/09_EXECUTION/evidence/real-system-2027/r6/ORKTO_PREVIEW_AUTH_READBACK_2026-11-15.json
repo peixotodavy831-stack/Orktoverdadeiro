@@ -1,0 +1,43 @@
+{
+  "date": "2026-11-15",
+  "purpose": "Diagnose the invalid-credentials message shown by the isolated local readiness preview.",
+  "vercel": {
+    "projectName": "orkto-staging",
+    "projectId": "prj_KZm12jmZIKL3Tqnk2I9DBa9MabKc",
+    "latestDeploymentId": "dpl_DVzRdnXqX7t4szLEmUHNHfWTgquq",
+    "deploymentUrl": "https://orkto-staging-4a5mupvmd-peixoto-s-projects1.vercel.app",
+    "state": "READY",
+    "createdAt": "2026-11-14T15:01:11.538Z",
+    "target": null,
+    "gitSha": null,
+    "ssoProtection": true,
+    "previewAuthMode": "google_pilot",
+    "previewSupabaseProjectRef": "ghrjongiodziasupakrk"
+  },
+  "supabaseAccess": {
+    "projectRef": "ghrjongiodziasupakrk",
+    "connectedAccountsChecked": ["Supabase", "Primary"],
+    "projectAppearedInAvailableProjectLists": false,
+    "getProjectPermissionDenied": true,
+    "migrationApplied": false,
+    "remoteFunctionDeployed": false
+  },
+  "localPreview": {
+    "oldUrl": "http://127.0.0.1:4188/",
+    "oldAuthMode": "empty",
+    "oldSupabaseKey": "synthetic-invalid-placeholder",
+    "oldPasswordFormCouldAuthenticate": false,
+    "correctedUrl": "http://127.0.0.1:4189/",
+    "readinessAuthNoticeBuilt": true,
+    "httpStatusAtAuthPath": 200,
+    "bindAddress": "127.0.0.1",
+    "browserScreenshotVerified": false,
+    "reasonScreenshotNotVerified": "Chrome was minimized and local browser-tab access was unavailable."
+  },
+  "externalWrites": {
+    "stagingMigration": false,
+    "stagingDeployment": false,
+    "productionChanges": false,
+    "whatsappMessageSent": false
+  }
+}

@@ -182,35 +182,9 @@ BEGIN
 END;
 $$;
 
--- 8. View pública de orçamentos (para aprovação online)
--- NOTA: Acessada SOMENTE via server API (service role). RLS é bypassado intencionalmente.
--- O endpoint GET /api/quote/public/:id tem rate limiting e validação.
-CREATE OR REPLACE VIEW public_quotes AS
-SELECT
-  q.id,
-  q.quote_number,
-  q.client_name,
-  q.client_phone,
-  q.client_email,
-  q.client_company,
-  q.client_vehicle_or_service,
-  q.items,
-  q.subtotal,
-  q.discount_total,
-  q.total,
-  q.valid_value_days,
-  q.payment_instructions,
-  q.status,
-  q.created_at,
-  q.sent_at,
-  q.viewed_at,
-  p.company_name,
-  p.company_logo,
-  p.address,
-  p.quote_color,
-  p.profession,
-  p.brand_name,
-  p.whatsapp_number
-FROM quotes q
-JOIN profiles p ON q.user_id = p.id
-WHERE q.status IN ('sent', 'viewed', 'pending');
+-- 8. View pública de orçamentos (REMOVIDA)
+-- A antiga view public.public_quotes expunha dados de orçamentos de todos os
+-- tenants a qualquer cliente com a chave anon (D-01) e não é consultada por
+-- nenhum código. Bancos que já a criaram devem removê-la com
+--   DROP VIEW IF EXISTS public.public_quotes;
+-- por uma migração aprovada no fluxo de readiness.

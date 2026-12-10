@@ -1,0 +1,9 @@
+{
+  "project": "ghrjongiodziasupakrk",
+  "site_url": "https://orkto-staging-wia-peixoto.vercel.app/",
+  "allowedUrlsInclude": "https://orkto-staging-wia-peixoto.vercel.app/",
+  "declaredUrlDifferences": 0,
+  "previousRedirectUrlsPreserved": true,
+  "other24SettingsUntouched": true,
+  "verifiedBy": "official CLI config diff after push"
+}

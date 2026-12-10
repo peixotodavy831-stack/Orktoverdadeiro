@@ -1,8 +1,8 @@
-import React, { useState, useMemo, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import * as THREE from "three";
+import { PlayCircle } from "lucide-react";
 import OrktoLogo from "../OrktoLogo";
+import { validateNewPassword, type SignUpOutcome } from '../../lib/auth-flows';
 
 function detectWebGL2(): boolean {
   try {
@@ -20,256 +20,15 @@ export function cn(...classes: string[]) {
   return classes.filter(Boolean).join(" ");
 }
 
-type Uniforms = {
-  [key: string]: {
-    value: number[] | number[][] | number;
-    type: string;
-  };
-};
-
-interface ShaderProps {
-  source: string;
-  uniforms: {
-    [key: string]: {
-      value: number[] | number[][] | number;
-      type: string;
-    };
-  };
-  maxFps?: number;
-}
-
 interface SignInPageProps {
   className?: string;
   onSignInSuccess: () => void;
-  onSignUp?: (email: string, password: string, name: string) => Promise<void>;
+  onSignUp?: (email: string, password: string, name: string) => Promise<SignUpOutcome>;
   onDemoLogin?: () => Promise<void>;
   onAuthenticate?: (email: string, password: string) => Promise<{ error?: string }>;
 }
       
-export const CanvasRevealEffect = ({
-  animationSpeed = 10,
-  opacities = [0.3, 0.3, 0.3, 0.5, 0.5, 0.5, 0.8, 0.8, 0.8, 1],
-  colors = [[255, 159, 28]],
-  containerClassName,
-  dotSize,
-  showGradient = true,
-  reverse = false,
-}: {
-  animationSpeed?: number;
-  opacities?: number[];
-  colors?: number[][];
-  containerClassName?: string;
-  dotSize?: number;
-  showGradient?: boolean;
-  reverse?: boolean;
-}) => {
-  return (
-    <div className={cn("h-full relative w-full pointer-events-none", containerClassName)} style={{ pointerEvents: 'none' }}>
-      <div className="h-full w-full">
-        <DotMatrix
-          colors={colors ?? [[255, 159, 28]]}
-          dotSize={dotSize ?? 3}
-          opacities={opacities ?? [0.3, 0.3, 0.3, 0.5, 0.5, 0.5, 0.8, 0.8, 0.8, 1]}
-          shader={`
-            ${reverse ? 'u_reverse_active' : 'false'}_;
-            animation_speed_factor_${animationSpeed.toFixed(1)}_;
-          `}
-          center={["x", "y"]}
-        />
-      </div>
-      {showGradient && (
-         <div className="absolute inset-0 bg-gradient-to-t from-[#111111] to-transparent" />
-      )}
-    </div>
-  );
-};
-
-interface DotMatrixProps {
-  colors?: number[][];
-  opacities?: number[];
-  totalSize?: number;
-  dotSize?: number;
-  shader?: string;
-  center?: ("x" | "y")[];
-}
-
-const DotMatrix: React.FC<DotMatrixProps> = ({
-  colors = [[255, 159, 28]],
-  opacities = [0.04, 0.04, 0.04, 0.04, 0.04, 0.08, 0.08, 0.08, 0.08, 0.14],
-  totalSize = 20,
-  dotSize = 2,
-  shader = "",
-  center = ["x", "y"],
-}) => {
-  const uniforms = React.useMemo(() => {
-    let colorsArray = [
-      colors[0], colors[0], colors[0], colors[0], colors[0], colors[0],
-    ];
-    if (colors.length === 2) {
-      colorsArray = [colors[0], colors[0], colors[0], colors[1], colors[1], colors[1]];
-    } else if (colors.length === 3) {
-      colorsArray = [colors[0], colors[0], colors[1], colors[1], colors[2], colors[2]];
-    }
-    return {
-      u_colors: {
-        value: colorsArray.map((color) => [color[0] / 255, color[1] / 255, color[2] / 255]),
-        type: "uniform3fv",
-      },
-      u_opacities: { value: opacities, type: "uniform1fv" },
-      u_total_size: { value: totalSize, type: "uniform1f" },
-      u_dot_size: { value: dotSize, type: "uniform1f" },
-      u_reverse: { value: shader.includes("u_reverse_active") ? 1 : 0, type: "uniform1i" },
-    };
-  }, [colors, opacities, totalSize, dotSize, shader]);
-
-  return (
-    <Shader
-      source={`
-        precision mediump float;
-        in vec2 fragCoord;
-
-        uniform float u_time;
-        uniform float u_opacities[10];
-        uniform vec3 u_colors[6];
-        uniform float u_total_size;
-        uniform float u_dot_size;
-        uniform vec2 u_resolution;
-        uniform int u_reverse;
-
-        out vec4 fragColor;
-
-        float PHI = 1.61803398874989484820459;
-        float random(vec2 xy) {
-            return fract(tan(distance(xy * PHI, xy) * 0.5) * xy.x);
-        }
-
-        void main() {
-            vec2 st = fragCoord.xy;
-            ${center.includes("x") ? "st.x -= abs(floor((mod(u_resolution.x, u_total_size) - u_dot_size) * 0.5));" : ""}
-            ${center.includes("y") ? "st.y -= abs(floor((mod(u_resolution.y, u_total_size) - u_dot_size) * 0.5));" : ""}
-
-            float opacity = step(0.0, st.x);
-            opacity *= step(0.0, st.y);
-
-            vec2 st2 = vec2(int(st.x / u_total_size), int(st.y / u_total_size));
-
-            float frequency = 5.0;
-            float show_offset = random(st2);
-            float rand = random(st2 * floor((u_time / frequency) + show_offset + frequency));
-            opacity *= u_opacities[int(rand * 10.0)];
-            opacity *= 1.0 - step(u_dot_size / u_total_size, fract(st.x / u_total_size));
-            opacity *= 1.0 - step(u_dot_size / u_total_size, fract(st.y / u_total_size));
-
-            vec3 color = u_colors[int(show_offset * 6.0)];
-
-            float animation_speed_factor = 0.5;
-            vec2 center_grid = u_resolution / 2.0 / u_total_size;
-            float dist_from_center = distance(center_grid, st2);
-
-            float timing_offset_intro = dist_from_center * 0.01 + (random(st2) * 0.15);
-
-            float max_grid_dist = distance(center_grid, vec2(0.0, 0.0));
-            float timing_offset_outro = (max_grid_dist - dist_from_center) * 0.02 + (random(st2 + 42.0) * 0.2);
-
-            float current_timing_offset;
-            if (u_reverse == 1) {
-                current_timing_offset = timing_offset_outro;
-                 opacity *= 1.0 - step(current_timing_offset, u_time * animation_speed_factor);
-                 opacity *= clamp((step(current_timing_offset + 0.1, u_time * animation_speed_factor)) * 1.25, 1.0, 1.25);
-            } else {
-                current_timing_offset = timing_offset_intro;
-                 opacity *= step(current_timing_offset, u_time * animation_speed_factor);
-                 opacity *= clamp((1.0 - step(current_timing_offset + 0.1, u_time * animation_speed_factor)) * 1.25, 1.0, 1.25);
-            }
-
-            fragColor = vec4(color, opacity);
-            fragColor.rgb *= fragColor.a;
-        }`}
-      uniforms={uniforms}
-      maxFps={60}
-    />
-  );
-};
-
-const ShaderMaterial = ({
-  source,
-  uniforms,
-  maxFps = 60,
-}: {
-  source: string;
-  maxFps?: number;
-  uniforms: Uniforms;
-}) => {
-  const { size } = useThree();
-  const ref = useRef<THREE.Mesh>(null);
-
-  useFrame(({ clock }) => {
-    if (!ref.current) return;
-    const timestamp = clock.getElapsedTime();
-    const material: any = ref.current.material;
-    const timeLocation = material.uniforms.u_time;
-    timeLocation.value = timestamp;
-  });
-
-  const getUniforms = () => {
-    const preparedUniforms: any = {};
-    for (const uniformName in uniforms) {
-      const uniform: any = uniforms[uniformName];
-      switch (uniform.type) {
-        case "uniform1f": preparedUniforms[uniformName] = { value: uniform.value, type: "1f" }; break;
-        case "uniform1i": preparedUniforms[uniformName] = { value: uniform.value, type: "1i" }; break;
-        case "uniform3f": preparedUniforms[uniformName] = { value: new THREE.Vector3().fromArray(uniform.value as number[]), type: "3f" }; break;
-        case "uniform1fv": preparedUniforms[uniformName] = { value: uniform.value, type: "1fv" }; break;
-        case "uniform3fv": preparedUniforms[uniformName] = { value: (uniform.value as number[][]).map((v) => new THREE.Vector3().fromArray(v)), type: "3fv" }; break;
-        case "uniform2f": preparedUniforms[uniformName] = { value: new THREE.Vector2().fromArray(uniform.value as number[]), type: "2f" }; break;
-      }
-    }
-    preparedUniforms["u_time"] = { value: 0, type: "1f" };
-    preparedUniforms["u_resolution"] = { value: new THREE.Vector2(size.width * 2, size.height * 2) };
-    return preparedUniforms;
-  };
-
-  const material = useMemo(() => {
-    return new THREE.ShaderMaterial({
-      vertexShader: `
-      precision mediump float;
-      in vec2 coordinates;
-      uniform vec2 u_resolution;
-      out vec2 fragCoord;
-      void main(){
-        float x = position.x;
-        float y = position.y;
-        gl_Position = vec4(x, y, 0.0, 1.0);
-        fragCoord = (position.xy + vec2(1.0)) * 0.5 * u_resolution;
-        fragCoord.y = u_resolution.y - fragCoord.y;
-      }
-      `,
-      fragmentShader: source,
-      uniforms: getUniforms(),
-      glslVersion: THREE.GLSL3,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.SrcAlphaFactor,
-      blendDst: THREE.OneFactor,
-    });
-  }, [size.width, size.height, source]);
-
-  return (
-    <mesh ref={ref as any}>
-      <planeGeometry args={[2, 2]} />
-      <primitive object={material} attach="material" />
-    </mesh>
-  );
-};
-
-const Shader: React.FC<ShaderProps> = ({ source, uniforms, maxFps = 60 }) => {
-  return (
-    <div className="absolute inset-0 h-full w-full pointer-events-none">
-      <Canvas className="absolute inset-0 h-full w-full pointer-events-none" style={{ pointerEvents: "none" }}>
-        <ShaderMaterial source={source} uniforms={uniforms} maxFps={maxFps} />
-      </Canvas>
-    </div>
-  );
-};
+const CanvasRevealEffect = React.lazy(() => import('./canvas-reveal-effect').then(({ CanvasRevealEffect }) => ({ default: CanvasRevealEffect })));
 
 const AnimatedNavLink = ({ href, children }: { href: string; children: React.ReactNode }) => {
   return (
@@ -331,8 +90,29 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
   const [authError, setAuthError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [signupName, setSignupName] = useState("");
+  const [signupPendingConfirmation, setSignupPendingConfirmation] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
   const [arrowSliding, setArrowSliding] = useState(false);
   const [hasWebGL2] = useState(() => detectWebGL2());
+  const [canvasReady, setCanvasReady] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const url = import.meta.env.VITE_SUPABASE_URL;
+    const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+    if (!url || !key) return;
+    fetch(`${url}/auth/v1/settings`, { headers: { apikey: key }, signal: controller.signal })
+      .then(async response => response.ok ? response.json() : null)
+      .then(settings => { if (!controller.signal.aborted) setGoogleEnabled(settings?.external?.google === true); })
+      .catch(() => { /* Email remains usable; unavailable providers stay hidden. */ });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!hasWebGL2) return;
+    const timer = window.setTimeout(() => setCanvasReady(true), 450);
+    return () => window.clearTimeout(timer);
+  }, [hasWebGL2]);
 
   const handleEmailSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -377,7 +157,8 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
 
   const handleResetSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resetEmail) return;
+    if (!resetEmail || isSubmitting) return;
+    setIsSubmitting(true); setAuthError('');
     try {
       const { supabase } = await import('../../lib/supabase');
       const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
@@ -394,7 +175,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
       }, 4000);
     } catch {
       setAuthError('Erro ao enviar link de recuperação.');
-    }
+    } finally { setIsSubmitting(false); }
   };
 
   const handleBackClick = () => {
@@ -438,31 +219,38 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
   return (
     <div className={cn("flex w-[100%] flex-col min-h-screen bg-[#111111] relative text-white", className)}>
       <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none" style={{ pointerEvents: 'none' }}>
-        {hasWebGL2 && initialCanvasVisible && (
-          <div className="absolute inset-0 pointer-events-none" style={{ pointerEvents: 'none' }}>
-            <CanvasRevealEffect
-              animationSpeed={3}
-              containerClassName="bg-[#111111]"
-              colors={[[255, 159, 28], [255, 100, 28]]}
-              dotSize={6}
-              reverse={false}
-            />
-          </div>
+        {hasWebGL2 && !canvasReady && initialCanvasVisible && (
+          <div className="absolute inset-0 pointer-events-none bg-gradient-to-br from-zinc-900 via-zinc-950 to-black" />
+        )}
+        {hasWebGL2 && canvasReady && initialCanvasVisible && (
+          <React.Suspense fallback={<div className="absolute inset-0 pointer-events-none bg-gradient-to-br from-zinc-900 via-zinc-950 to-black" />}>
+            <div className="absolute inset-0 pointer-events-none" style={{ pointerEvents: 'none' }}>
+              <CanvasRevealEffect
+                animationSpeed={3}
+                containerClassName="bg-[#111111]"
+                colors={[[255, 159, 28], [255, 100, 28]]}
+                dotSize={6}
+                reverse={false}
+              />
+            </div>
+          </React.Suspense>
         )}
         {!hasWebGL2 && initialCanvasVisible && (
           <div className="absolute inset-0 pointer-events-none bg-gradient-to-br from-zinc-900 via-zinc-950 to-black" />
         )}
         
-        {hasWebGL2 && reverseCanvasVisible && (
-          <div className="absolute inset-0 pointer-events-none" style={{ pointerEvents: 'none' }}>
-            <CanvasRevealEffect
-              animationSpeed={4}
-              containerClassName="bg-[#111111]"
-              colors={[[255, 159, 28], [255, 100, 28]]}
-              dotSize={6}
-              reverse={true}
-            />
-          </div>
+        {hasWebGL2 && canvasReady && reverseCanvasVisible && (
+          <React.Suspense fallback={<div className="absolute inset-0 pointer-events-none bg-gradient-to-br from-zinc-900 via-zinc-950 to-black" />}>
+            <div className="absolute inset-0 pointer-events-none" style={{ pointerEvents: 'none' }}>
+              <CanvasRevealEffect
+                animationSpeed={4}
+                containerClassName="bg-[#111111]"
+                colors={[[255, 159, 28], [255, 100, 28]]}
+                dotSize={6}
+                reverse={true}
+              />
+            </div>
+          </React.Suspense>
         )}
         
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_#111111_0%,_transparent_100%)] opacity-80 pointer-events-none" style={{ pointerEvents: "none" }} />
@@ -516,20 +304,16 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                         </div>
                       </form>
  
-                      <button
+                      {import.meta.env.DEV && <button
                         onClick={handleBypassOrkto}
                         type="button"
                         className="backdrop-blur-[2px] w-full flex items-center justify-center gap-3 bg-zinc-900/50 hover:bg-zinc-800 text-white border border-zinc-800 rounded-full py-3.5 px-4 transition-colors font-medium text-sm mt-4 cursor-pointer">
-                        <svg className="w-5 h-5 text-[#FF9F1C]" viewBox="0 0 24 24">
-                          <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="currentColor"/>
-                          <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="currentColor"/>
-                          <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="currentColor"/>
-                          <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="currentColor"/>
-                        </svg>
+                        <PlayCircle aria-hidden="true" className="w-5 h-5 text-[#FF9F1C]" />
                         <span>Explorar demonstração</span>
-                      </button>
+                      </button>}
 
-                      {/* Login Google configurado no Supabase */}
+                      {googleEnabled && <>
+                      {/* Only display an OAuth provider confirmed enabled by Auth. */}
                         <button
                           onClick={async () => {
                             try {
@@ -556,6 +340,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                           </svg>
                           <span>Entrar com Google</span>
                         </button>
+                      </>}
 
                       <p className="text-[10px] text-zinc-600 pt-2">
                         Precisa de ajuda? <a href="mailto:ola@orkto.co" className="text-zinc-400 hover:text-[#FF9F1C] transition-colors">ola@orkto.co</a>
@@ -606,14 +391,16 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                     </div>
 
                     {resetSent ? (
-                      <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-3xl text-sm font-semibold leading-normal animate-pulse">
-                        Link enviado! Verifique sua caixa de entrada nos próximos instantes. Redirecionando...
+                      <div role="status" className="p-4 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-3xl text-sm font-semibold leading-normal">
+                        Se o endereço estiver cadastrado, você receberá um link para redefinir sua senha. Verifique também o spam.
                       </div>
                     ) : (
                       <form onSubmit={handleResetSubmit} className="space-y-4">
                         <div className="relative">
                           <input 
                             type="email" 
+                            aria-label="E-mail para recuperação"
+                            autoComplete="email"
                             placeholder="seu@email.com"
                             value={resetEmail}
                             onChange={(e) => setResetEmail(e.target.value)}
@@ -632,13 +419,15 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                           </button>
                           <button
                             type="submit"
+                            disabled={isSubmitting}
                             className="flex-1 py-3 bg-[#FF9F1C] text-black hover:opacity-90 rounded-full font-bold text-xs transition-all shadow-lg active:scale-95"
                           >
-                            Enviar Link de Acesso
+                            {isSubmitting ? 'Enviando…' : 'Enviar Link de Acesso'}
                           </button>
                         </div>
                       </form>
                     )}
+                    {authError && <p role="alert" className="text-sm text-red-300">{authError}</p>}
                   </motion.div>
                 ) : step === "signup" ? (
                   <motion.div
@@ -666,15 +455,18 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                         setAuthError('Preencha todos os campos');
                         return;
                       }
-                      if (password.length < 6) {
-                        setAuthError('A senha deve ter no mínimo 6 caracteres');
+                      const passwordError = validateNewPassword(password, password);
+                      if (passwordError) {
+                        setAuthError(passwordError);
                         return;
                       }
                       setIsSubmitting(true);
                       setAuthError('');
                       try {
                         if (onSignUp) {
-                          await onSignUp(email, password, signupName);
+                          const outcome = await onSignUp(email, password, signupName);
+                          setPassword('');
+                          if (outcome.confirmationRequired) { setSignupPendingConfirmation(true); return; }
                         }
                         setReverseCanvasVisible(true);
                         setTimeout(() => { setInitialCanvasVisible(false); }, 50);
@@ -711,12 +503,15 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                       <div className="relative">
                         <input
                           type="password"
-                          placeholder="Sua senha (mín. 6 caracteres)"
+                          placeholder="Sua senha (mín. 12 caracteres)"
+                          aria-label="Senha para criar conta"
+                          autoComplete="new-password"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           className="w-full backdrop-blur-[2px] bg-zinc-900/50 text-white border border-zinc-800 rounded-full py-4 px-6 focus:outline-none focus:border focus:border-[#FF9F1C]/50 focus:ring-1 focus:ring-[#FF9F1C]/30 text-center text-sm font-medium"
                           required
-                          minLength={6}
+                          minLength={12}
+                          maxLength={256}
                         />
                       </div>
 
@@ -751,7 +546,9 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                         </div>
                       </div>
 
-                      {/* Cadastro Google configurado no Supabase */}
+                      {signupPendingConfirmation && <p role="status" className="text-sm text-emerald-300">Se o cadastro puder ser concluído, você receberá um e-mail de confirmação. Verifique sua caixa de entrada e o spam antes de entrar.</p>}
+                      {googleEnabled && <>
+                      {/* Only display an OAuth provider confirmed enabled by Auth. */}
                         <button
                           onClick={async () => {
                             try {
@@ -778,6 +575,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                           </svg>
                           <span>Cadastrar com Google</span>
                         </button>
+                      </>}
 
                     <p className="text-[10px] text-zinc-500">
                       Ao criar uma conta, você concorda com nossos <a href="/termos.html" target="_blank" className="underline text-zinc-400 hover:text-white transition-colors">Termos</a> e <a href="/privacidade.html" target="_blank" className="underline text-zinc-400 hover:text-white transition-colors">Privacidade</a>.

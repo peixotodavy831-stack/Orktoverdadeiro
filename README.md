@@ -1,5 +1,7 @@
 # ORKTO
 
+> Direção do produto e instruções para agentes: [`docs/ORKTO_MASTER.md`](docs/ORKTO_MASTER.md), [`AGENTS.md`](AGENTS.md) e [`docs/00_GOVERNANCE/SOURCE_OF_TRUTH.md`](docs/00_GOVERNANCE/SOURCE_OF_TRUTH.md). O estado comprovado e as lacunas atuais estão em [`docs/05_ENGINEERING/ORKTO_CURRENT_STATE.md`](docs/05_ENGINEERING/ORKTO_CURRENT_STATE.md) e [`docs/05_ENGINEERING/ORKTO_IMPLEMENTATION_GAP.md`](docs/05_ENGINEERING/ORKTO_IMPLEMENTATION_GAP.md).
+
 A **ORKTO** é uma plataforma AI-native de **operação comercial conversacional**.
 
 O produto parte de conversas e contexto comercial para ajudar empresas a organizar informações, entender situações, preparar decisões e transformar essas decisões em ações dentro da operação.
@@ -18,7 +20,7 @@ Ela não é tratada como um chatbot separado do produto. Sua função é trabalh
 
 No estágio atual, a WIA opera em modelo **suggestion-first**: ela pode analisar contexto e gerar sugestões, mas ações sensíveis ou externas não devem ser consideradas autônomas.
 
-A arquitetura da ORKTO também é **channel-agnostic**. O WhatsApp é um canal importante planejado para a operação comercial, mas o produto não deve depender estruturalmente de um único canal.
+A arquitetura da ORKTO também é **channel-agnostic**. Há código de integração Meta/WhatsApp neste checkout; isso não confirma conexão ou envio real, e o canal externo continua desligado no piloto. O produto não deve depender estruturalmente de um único canal.
 
 ## O que existe hoje
 
@@ -31,7 +33,7 @@ A base atual da ORKTO inclui:
 * criação e gestão de propostas;
 * links públicos para propostas;
 * acompanhamento de visualização e resposta de propostas;
-* checkout e pagamentos com Asaas;
+* módulos de cobrança e integração Asaas no código, com checkout e pagamentos online desativados no piloto;
 * e-mail transacional;
 * dashboard e analytics básicos;
 * interface inicial da WIA;
@@ -73,7 +75,7 @@ A evolução da ORKTO segue alguns princípios centrais:
 
 ## Stack atual
 
-A aplicação utiliza atualmente:
+O checkout contém componentes e dependências para:
 
 * **React 19**
 * **Vite**
@@ -82,15 +84,17 @@ A aplicação utiliza atualmente:
 * **Express**
 * **Supabase / PostgreSQL**
 * **Vercel**
-* **Asaas**
+* **Asaas** (integração sem cobrança ativa no piloto)
 * **Resend**
+
+Ver código ou configuração de uma integração não significa que ela esteja habilitada no piloto ou disponível em produção. No estado documentado, cobrança online/Asaas e envios externos permanecem desligados.
 
 ## Requisitos
 
 - Node.js 22 ou superior
 - Projeto Supabase configurado
 - Credenciais do Resend para e-mails
-- Credenciais do Asaas para pagamentos (opcional em desenvolvimento)
+- Credenciais do Asaas apenas para testes da integração, quando habilitada; não necessárias para o piloto fechado atual
 
 ## Desenvolvimento local
 

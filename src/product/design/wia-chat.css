@@ -1,0 +1,103 @@
+/* WIA conversation surface. The existing AI composer and brand remain the visual anchor. */
+.orkto-chat-active { height:100dvh; }
+.wia-main { overflow:hidden !important; }
+.orkto-chat-active .orkto-workspace-content.wia-workspace-viewport { padding-bottom:0; }
+.wia-workspace-viewport,.wia-route-wrapper { display:flex; flex-direction:column; min-height:0; flex:1; overflow:hidden; }
+.wia-chat-shell { position:relative; display:flex; flex:1; flex-direction:column; min-height:0; width:100%; max-width:1200px; height:100%; margin-inline:auto; color:var(--orkto-text-primary); }
+.wia-chat-header { display:flex; flex:none; align-items:center; justify-content:space-between; gap:16px; min-height:80px; padding:14px 28px; border-bottom:1px solid var(--orkto-border); }
+.wia-chat-identity { display:flex; align-items:center; gap:12px; min-width:0; text-align:left; }
+.wia-chat-mark { display:grid; place-items:center; flex:none; min-width:44px; min-height:44px; border-radius:10px; }
+.wia-chat-identity h1 { font-size:19px; font-weight:650; line-height:1.4; letter-spacing:-.025em; }
+.wia-chat-title > p { display:block; color:var(--orkto-text-secondary); font-size:12px; line-height:1.6; }
+.wia-chat-tools { display:flex; flex:none; align-items:center; gap:4px; }
+.wia-chat-tools button,.wia-panel-heading button { display:grid; position:relative; place-items:center; flex:none; min-width:44px; min-height:44px; border-radius:10px; color:var(--orkto-text-secondary); }
+.wia-chat-tools button:hover,.wia-chat-tools button[aria-expanded=true],.wia-chat-tools button[aria-pressed=true],.wia-panel-heading button:hover { background:var(--orkto-surface-2); color:var(--orkto-text-primary); }
+.wia-chat-tools button:disabled { opacity:.4; cursor:not-allowed; }
+.wia-approval-tool > span { position:absolute; right:0; top:0; min-width:17px; padding:1px 4px; border-radius:6px; background:var(--orkto-brand); color:var(--orkto-brand-on-fill); font-size:10px; }
+.wia-chat-panel { position:absolute; right:22px; top:74px; z-index:40; width:min(380px,calc(100% - 32px)); max-height:calc(100% - 104px); overflow:auto; padding:12px 16px 18px; border:1px solid var(--orkto-border); border-radius:14px; background:var(--orkto-surface-1); box-shadow:0 12px 28px rgba(0,0,0,.12); }
+.wia-panel-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.wia-panel-heading h2 { font-size:14px; font-weight:600; }
+.wia-chat-panel > ul { display:grid; gap:4px; }
+.wia-chat-panel > ul button { display:flex; justify-content:space-between; gap:12px; min-height:48px; width:100%; padding:12px 10px; border-radius:8px; text-align:left; font-size:13px; }
+.wia-chat-panel > ul button > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wia-chat-panel > ul button:hover,.wia-chat-panel > ul button[aria-current=true] { background:var(--orkto-surface-2); }
+.wia-chat-panel time { flex:none; font-size:11px; color:var(--orkto-text-secondary); }
+.wia-chat-panel .wia-runtime-status { border:0; padding:0; background:transparent; }
+.wia-chat-option { padding-block:14px; border-bottom:1px solid var(--orkto-border); font-size:13px; }
+.wia-chat-option summary { cursor:pointer; min-height:32px; }
+.wia-panel-link { min-height:44px; margin-top:12px; text-align:left; color:var(--orkto-brand-text); font-size:13px; }
+.wia-chat-scroll { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }
+.wia-thread { display:flex; flex-direction:column; min-height:100%; width:min(100%,800px); margin-inline:auto; padding:28px 28px 20px; }
+.wia-thread-messages { display:flex; flex-direction:column; gap:28px; }
+.wia-chat-welcome { display:flex; flex:1; flex-direction:column; align-items:center; justify-content:center; min-height:260px; padding:32px 0 44px; text-align:center; }
+.wia-chat-welcome > img { margin-bottom:22px; }
+.wia-chat-welcome h2 { font-size:clamp(26px,3vw,36px); line-height:1.2; letter-spacing:-.035em; font-weight:600; text-wrap:balance; }
+.wia-chat-welcome > p { margin-top:12px; color:var(--orkto-text-secondary); font-size:14px; }
+.wia-chat-suggestions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:28px; max-width:620px; }
+.wia-chat-suggestions button { min-height:44px; padding:10px 14px; border:1px solid var(--orkto-border); border-radius:10px; color:var(--orkto-text-secondary); font-size:13px; }
+.wia-chat-suggestions button:hover { border-color:var(--orkto-brand-text); color:var(--orkto-text-primary); }
+.wia-chat-message { display:flex; align-items:flex-start; gap:12px; min-width:0; }
+.wia-chat-avatar { flex:none; margin-top:2px; }
+.wia-message-content { min-width:0; max-width:100%; }
+.wia-message-byline { display:flex; align-items:center; gap:8px; margin-bottom:7px; font-size:12px; font-weight:600; }
+.wia-draft-label { font-size:10px; color:var(--orkto-text-secondary); font-weight:400; }
+.wia-chat-message.is-user { align-self:flex-end; max-width:88%; padding:12px 18px; border-radius:18px 18px 4px 18px; background:var(--orkto-surface-2); }
+.is-user .wia-message-byline { display:none; }
+.wia-message-text { max-width:72ch; font-size:15px; line-height:1.8; overflow-wrap:anywhere; }
+.wia-message-text p { margin-bottom:14px; white-space:pre-wrap; }
+.wia-message-text p:last-child { margin-bottom:0; }
+.wia-message-text ul,.wia-message-text ol { padding-left:22px; margin-block:12px; }
+.wia-message-text ul { list-style:disc; }
+.wia-message-text ol { list-style:decimal; }
+.wia-message-text li { margin-block:6px; }
+.wia-message-text code { border-radius:4px; padding:2px 5px; background:var(--orkto-surface-2); font-size:.88em; }
+.wia-message-text pre { max-width:100%; overflow:auto; padding:16px; margin-block:14px; border-radius:10px; background:var(--orkto-surface-2); white-space:pre; }
+.wia-message-text pre code { padding:0; background:none; }
+.wia-message-actions { display:flex; align-items:flex-start; gap:8px; margin-top:5px; color:var(--orkto-text-secondary); }
+.wia-message-actions > button { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:8px; }
+.wia-message-actions > button:hover { color:var(--orkto-text-primary); background:var(--orkto-surface-2); }
+.wia-message-actions details { min-width:0; max-width:calc(100% - 52px); font-size:11px; }
+.wia-message-actions summary { display:flex; align-items:center; min-height:44px; cursor:pointer; }
+.wia-message-actions details > div { margin-block:4px 10px; line-height:1.8; overflow-wrap:anywhere; }
+.wia-chat-thinking { min-height:40px; align-items:center; }
+.wia-thinking-dots { display:inline-flex; gap:5px; padding:8px 0; }
+.wia-thinking-dots i { height:5px; width:5px; border-radius:50%; background:var(--orkto-text-secondary); animation:wia-thinking 1.2s ease-in-out infinite; }
+.wia-thinking-dots i:nth-child(2) { animation-delay:.15s; }.wia-thinking-dots i:nth-child(3) { animation-delay:.3s; }
+@keyframes wia-thinking { 0%,80%,100%{opacity:.35;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)} }
+.wia-chat-composer { flex:none; width:min(100%,800px); margin-inline:auto; padding:12px 28px 16px; }
+.wia-chat-composer .orkto-prompt-input,.wia-chat-composer .orkto-prompt-input[data-expanded=true] { max-width:100%; transition:none; }
+.wia-chat-composer .orkto-prompt-card { background:var(--orkto-glass-control); }
+.wia-chat-composer .orkto-prompt-hint { margin-top:8px; font-size:10px; }
+.wia-chat-caution { margin-top:3px; text-align:center; color:var(--orkto-text-secondary); font-size:10px; line-height:1.6; }
+.wia-chat-notice,.wia-chat-error { padding:12px 14px; margin-bottom:14px; border:1px solid var(--orkto-border); border-radius:10px; font-size:12px; line-height:1.6; }
+.wia-chat-error { border-color:var(--orkto-critical); }
+.wia-chat-error > div { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
+.wia-chat-error button,.wia-chat-notice button { min-height:44px; padding-inline:8px; color:var(--orkto-brand-text); }
+.wia-chat-error button[aria-label] { min-width:44px; }
+.wia-chat-footnote { color:var(--orkto-text-secondary); font-size:12px; line-height:1.7; }
+.wia-thread-loading { display:flex; align-items:center; justify-content:center; flex:1; gap:10px; min-height:220px; color:var(--orkto-text-secondary); font-size:13px; }
+.wia-chat-review { align-self:flex-start; min-height:44px; margin:18px 0 0 40px; color:var(--orkto-brand-text); font-size:13px; }
+.wia-chat-secondary { flex:1; min-height:0; overflow:auto; padding:24px 28px; }
+.wia-chat-secondary > div,.wia-chat-secondary > aside { width:min(100%,800px); margin-inline:auto; }
+@media(max-width:1023px){
+  .wia-chat-shell { padding-bottom:calc(88px + env(safe-area-inset-bottom)); }
+  .wia-chat-header { min-height:64px; padding:8px 16px; }
+  .wia-chat-identity { gap:8px; }.wia-chat-identity h1 { font-size:17px; }
+  .wia-chat-title > p { font-size:11px; }
+  .wia-chat-tools { gap:0; }
+  .wia-thread { padding:24px 18px 12px; }
+  .wia-chat-composer { padding:8px 16px 10px; }
+  .wia-chat-secondary { padding:20px 16px; }
+  .wia-chat-panel { right:12px; top:62px; }
+}
+@media(max-width:430px){.wia-chat-title > p{display:none}.wia-chat-tools button{min-width:44px}.wia-message-text{font-size:14px}.wia-chat-message{gap:9px}.wia-chat-message.is-user{max-width:91%}.wia-chat-header{padding-inline:12px}.wia-chat-review{margin-left:36px}}
+@media(max-width:1023px) and (max-height:550px){.wia-chat-shell{padding-bottom:0}.orkto-chat-active .orkto-mobile-dock{display:none}.wia-chat-header{min-height:54px}.wia-chat-caution{display:none}}
+@media(prefers-reduced-motion:reduce){.wia-thinking-dots i{animation:none}}
+.wia-sale-review { margin-block:16px; padding-block:16px; border-block:1px solid var(--orkto-border); font-size:14px; }
+.wia-sale-review h3 { margin:0 0 12px; font-size:15px; font-weight:650; }
+.wia-sale-review label { display:grid; gap:8px; }
+.wia-sale-review input,.wia-sale-review select { width:100%; min-height:44px; padding:10px 12px; color:var(--orkto-text-primary); background:var(--orkto-surface-1); border:1px solid var(--orkto-border); border-radius:10px; }
+.wia-sale-review p { display:flex; align-items:center; gap:8px; margin-block:12px; overflow-wrap:anywhere; }
+.wia-sale-review small { display:block; margin-top:8px; color:var(--orkto-text-secondary); overflow-wrap:anywhere; }
+.wia-sale-review button { min-height:44px; padding:10px 14px; border-radius:10px; font-weight:600; }
+.wia-sale-review button:disabled { opacity:.55; cursor:not-allowed; }

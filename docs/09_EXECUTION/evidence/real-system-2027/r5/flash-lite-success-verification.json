@@ -1,0 +1,35 @@
+[
+  {
+    "evidence": {
+      "actual_model": "gemini-3.5-flash-lite",
+      "assistant_matches_committed_response": true,
+      "audit_count": 1,
+      "chat_roles": [
+        "assistant",
+        "user"
+      ],
+      "decision_event_count": 1,
+      "duration_ms": 1263,
+      "error_category": null,
+      "expires_at": "2026-11-14T22:22:26.841066+00:00",
+      "ledger": {
+        "reserved_milli": 1000,
+        "state": "consumed"
+      },
+      "provider_latency_ms": 851,
+      "remaining_milli": 19000,
+      "selected_model": "gemini-3.5-flash-lite",
+      "status": "succeeded",
+      "trace_id": "bd475f00-43b7-4ec9-83e7-afd26cc59219",
+      "usage": [
+        {
+          "mode": "live",
+          "model": "gemini-3.5-flash-lite",
+          "provider": "gemini",
+          "total_tokens": 311
+        }
+      ],
+      "usage_count": 1
+    }
+  }
+]

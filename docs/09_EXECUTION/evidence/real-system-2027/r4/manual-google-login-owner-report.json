@@ -1,0 +1,20 @@
+{
+  "date": "2026-10-31",
+  "environment": "staging",
+  "runtimeSha": "389a9c893a87ea18785241e7f6a1a219d964dd53",
+  "preview": "https://orkto-staging-frefbzvte-peixoto-s-projects1.vercel.app/",
+  "evidenceType": "OWNER_REPORTED_MANUAL_UI",
+  "callback": "Owner reports exact candidate redirect already saved in staging",
+  "ownerReport": "Estou na tela Hoje da ORKTO",
+  "manualLogin": "PASS_OWNER_REPORTED",
+  "identityVerifiedByAgent": false,
+  "workspaceVerifiedByAgent": false,
+  "databaseSessionReadback": "NOT_EXECUTED: automatic approval review usage limit",
+  "googleAB": "NOT_TESTED",
+  "refreshRotation": "NOT_TESTED",
+  "naturalExpiration": "NOT_TESTED",
+  "logoutRevocation": "NOT_TESTED",
+  "sessionExported": false,
+  "productionModified": false,
+  "readyForProductionCandidate": "NO"
+}

@@ -285,7 +285,7 @@ export default function QuotesPage({
 
   return (
     <div className="space-y-8 select-none">
-      <p className="rounded-xl border border-orange-300 p-4 text-sm text-orange-700 dark:text-orange-300">Os orçamentos são excluídos 14 dias após o primeiro envio. Abra cada orçamento para baixar os dados ou prorrogar no Pro e Business.</p>
+      <p className="rounded-xl border border-orange-300 p-4 text-sm text-orange-700 dark:text-orange-300">Os orçamentos são excluídos 14 dias após a geração do link. Abra cada orçamento para baixar os dados ou prorrogar no Pro e Business.</p>
       {quotes.some(q => q.retentionExpiresAt && new Date(q.retentionExpiresAt).getTime() - Date.now() < 3 * 86400000) && <p role="alert" className="font-bold text-orange-600">Há orçamentos com exclusão prevista nos próximos 3 dias. Baixe os arquivos para guardá-los.</p>}
       {/* Header section with top stats and new button */}
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-zinc-850/80">
@@ -299,7 +299,7 @@ export default function QuotesPage({
             </h1>
           </div>
           <p className="text-xs text-zinc-400">
-            Acompanhe o funil comercial de suas propostas, links digitais enviados e as taxas de fechamento em tempo real.
+            Acompanhe o funil comercial de suas propostas, links digitais registrados e as taxas de fechamento em tempo real.
           </p>
         </div>
 
@@ -317,9 +317,9 @@ export default function QuotesPage({
 
       <WiaInline
         eyebrow="WIA · orçamentos"
-        title={`${quotes.filter(quote => quote.status === 'pending').length} proposta${quotes.filter(quote => quote.status === 'pending').length === 1 ? '' : 's'} esperando decisão`}
-        description="A WIA pode organizar a fila por tempo sem resposta e preparar mensagens de acompanhamento. Nenhum envio acontece sem a regra de autonomia definida."
-        actions={['detectar abandono', 'preparar mensagem', 'respeitar opt-out']}
+        title={`${quotes.filter(quote => quote.status === 'pending').length} proposta${quotes.filter(quote => quote.status === 'pending').length === 1 ? '' : 's'} pendente${quotes.filter(quote => quote.status === 'pending').length === 1 ? '' : 's'} de acompanhamento`}
+        description="A WIA pode organizar propostas pendentes e preparar mensagens de acompanhamento. Nenhum envio acontece sem a regra de autonomia definida."
+        actions={['acompanhar status', 'preparar mensagem', 'respeitar opt-out']}
         onPrimaryAction={onCreateQuoteClick}
         primaryLabel="Novo orçamento"
       />
@@ -329,7 +329,7 @@ export default function QuotesPage({
         {/* Card 1: Total & values */}
         <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-colors duration-300">
           <div className="flex items-center justify-between text-[10px] font-extrabold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest">
-            <span>Todos Enviados</span>
+            <span>Total de Orçamentos</span>
             <span className="p-1 bg-zinc-100 dark:bg-zinc-950 text-zinc-500 dark:text-zinc-400 rounded-lg"><FileText className="w-3.5 h-3.5" /></span>
           </div>
           <div className="mt-3.5">
@@ -365,7 +365,7 @@ export default function QuotesPage({
           <div className="mt-3.5">
             <span className="text-2xl font-black text-zinc-900 dark:text-white font-mono">{pendingCount}</span>
             <div className="text-[10px] text-zinc-550 dark:text-zinc-400 mt-1 flex items-center gap-1">
-              <span>Pendente de retorno comercial</span>
+              <span>Aguardam acompanhamento comercial</span>
             </div>
           </div>
         </div>
@@ -395,6 +395,7 @@ export default function QuotesPage({
             <Search className="w-4 h-4 text-zinc-400 dark:text-zinc-550 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
+              aria-label="Buscar orçamentos"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar orçamento por cliente, escopo ou número..."
@@ -503,6 +504,8 @@ export default function QuotesPage({
                       <div className="relative">
                         <button
                           type="button"
+                          aria-label={`Mais ações do orçamento ${quote.quoteNumber}`}
+                          aria-expanded={activeDropdownId === quote.id}
                           onClick={() => setActiveDropdownId(activeDropdownId === quote.id ? null : quote.id)}
                           className="p-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-white rounded-lg transition-all"
                         >
@@ -670,6 +673,8 @@ export default function QuotesPage({
                           <div className="relative">
                             <button
                               type="button"
+                              aria-label={`Mais ações do orçamento ${quote.quoteNumber}`}
+                              aria-expanded={activeDropdownId === quote.id}
                               onClick={() => setActiveDropdownId(activeDropdownId === quote.id ? null : quote.id)}
                               className="p-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-white rounded-lg transition-all"
                             >
