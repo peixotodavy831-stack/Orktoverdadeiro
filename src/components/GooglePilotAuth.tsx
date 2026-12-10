@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { googleCallbackMessage, pilotRedirect } from '../lib/google-pilot';
+import { startGoogleSignIn } from '../lib/native-auth';
 import OrktoLogo from './OrktoLogo';
 import { ArrowLeft, ArrowUpRight, LoaderCircle, ShieldCheck } from 'lucide-react';
 
@@ -34,8 +35,7 @@ export default function GooglePilotAuth({ initialError }: { initialError?: strin
     inFlight.current = true; setPending(true); setMessage(null);
     try {
       const redirectTo = pilotRedirect(window.location.origin, import.meta.env.VITE_SUPABASE_URL);
-      const { error } = await supabase.auth.signInWithOAuth({ provider: 'google',
-        options: { redirectTo, scopes: 'openid email profile', queryParams: { prompt: 'select_account' } } });
+      const { error } = await startGoogleSignIn(redirectTo, { scopes: 'openid email profile', queryParams: { prompt: 'select_account' } });
       if (error) throw new Error('OAUTH_FAILED');
     } catch {
       setMessage('Não foi possível iniciar a entrada com Google. Tente novamente.');
