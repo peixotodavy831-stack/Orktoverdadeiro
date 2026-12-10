@@ -19,7 +19,7 @@ export function browserTlsEnvironment(env) {
 
 export function buildStagingBrowserEnvironment(parent, previewAccess) {
   const child = {};
-  for (const name of ['PATH', 'Path', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'COMSPEC', 'PATHEXT',
+  for (const name of ['PATH', 'Path', 'HOME', 'PLAYWRIGHT_BROWSERS_PATH', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'COMSPEC', 'PATHEXT',
     'ORKTO_STAGING_PREVIEW_URL', 'ORKTO_STAGING_EXPECTED_SHA', 'ORKTO_STAGING_E2E_USER_A_EMAIL', 'ORKTO_STAGING_E2E_USER_A_PASSWORD',
     'ORKTO_STAGING_E2E_USER_B_EMAIL', 'ORKTO_STAGING_E2E_USER_B_PASSWORD']) {
     if (parent[name]) child[name] = parent[name];
