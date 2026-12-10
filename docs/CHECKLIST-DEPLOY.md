@@ -36,7 +36,6 @@ Vercel → Settings → Environment Variables → adicione:
 |-----|-------|-----|
 | `VITE_SUPABASE_URL` | `https://xxx.supabase.co` | All |
 | `VITE_SUPABASE_ANON_KEY` | `eyJ...` | All |
-| `SUPABASE_SERVICE_ROLE_KEY` | `eyJ...` | All |
 | `APP_URL` | `https://orkto.com` | Production |
 | `ASAAS_ENVIRONMENT` | `production` | Production |
 | `ASAAS_ENVIRONMENT` | `sandbox` | Preview |
@@ -46,6 +45,13 @@ Vercel → Settings → Environment Variables → adicione:
 | `ASAAS_WEBHOOK_SECRET` | `...` | Production |
 | `RESEND_API_KEY` | `re_...` | All |
 | `RESEND_FROM` | `ORKTO <noreply@orkto.com>` | All |
+| `ORKTO_QUOTE_EMAIL_ENABLED` | `true` só depois do domínio verificado no Resend | Production |
+| `GEMINI_API_KEY` | chave do Google AI Studio | Production |
+| `GEMINI_MODEL` | modelo aprovado (ver `.env.example`) | Production |
+
+> **Nunca** coloque `SUPABASE_SERVICE_ROLE_KEY` na Vercel. A API usa só a chave pública e o gateway `orkto-core-mutations`; ferramentas administrativas recebem a service role por um cofre separado.
+>
+> As variáveis `META_*` do WhatsApp **não** vão na Vercel: elas ficam em Supabase → Edge Functions → Secrets (veja `docs/ACOES_DO_DONO.md`).
 
 ### Configurar webhook Asaas
 Asaas → Integrações → Webhooks → Adicionar:
