@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { UserProfile, Timestamp } from '../types';
 import { supabase } from '../lib/supabase';
+import PrivacyDataPanel from './PrivacyDataPanel';
 
 
 interface SettingsPageProps {
@@ -281,6 +282,8 @@ export default function SettingsPage({ userProfile, onProfileUpdated, onOpenWia,
           <p className="max-w-2xl text-sm leading-6 orkto-product-muted">A disponibilidade da IA e do envio depende das integrações e dos limites aprovados. Preparar uma mensagem não significa enviá-la.</p>
           <div className="flex flex-wrap gap-3"><button type="button" disabled={!onOpenWia} onClick={onOpenWia} className="min-h-11 rounded-full px-5 orkto-product-primary">Preparar mensagem na WIA</button><button type="button" disabled={!onOpenIntegrations} onClick={onOpenIntegrations} className="min-h-11 rounded-full border px-5 orkto-product-border">Ver conexão do WhatsApp</button></div>
         </section>
+
+        <PrivacyDataPanel />
 
         {/* Row 3: Colors Branding Accent and Pix info defaults */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
