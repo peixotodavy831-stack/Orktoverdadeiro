@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readMetaBody,metaMessageFingerprint,metaReceiptOutcome} from '../supabase/functions/orkto-meta-webhook/event-boundary.ts';
+import {readMetaBody,metaMessageFingerprint,metaReceiptOutcome,metaMediaReference,metaMediaContent} from '../supabase/functions/orkto-meta-webhook/event-boundary.ts';
 
 test('Meta content is part of the durable fingerprint; same ID with changed text is a conflict, not a duplicate',async()=>{
  const base={eventId:'message:synthetic',phoneNumberId:'123456',wabaId:'654321',from:'5511999990000',type:'text',at:'2026-10-19T00:00:00Z',text:'synthetic one'};
@@ -31,4 +31,21 @@ test('Meta receipt conflicts and unknown ledger decisions never become processed
  for(const decision of ['STALE_IGNORED','NOT_FOUND'])assert.deepEqual(metaReceiptOutcome(decision),{status:'ignored',failureCategory:null,retry:false});
  for(const decision of ['EVENT_CONFLICT','PROVIDER_REFERENCE_CONFLICT'])assert.deepEqual(metaReceiptOutcome(decision),{status:'failed',failureCategory:'delivery_ledger_conflict',retry:false});
  for(const decision of [null,undefined,{},[],{decision:'APPLIED'},'UNRECOGNIZED'])assert.deepEqual(metaReceiptOutcome(decision),{status:'failed',failureCategory:'delivery_decision_unrecognized',retry:true});
+});
+
+test('media reference keeps only bounded, typed fields and never the caption of audio or stickers',()=>{
+  assert.equal(metaMediaReference({type:'text',text:{body:'oi'}}),null);
+  assert.equal(metaMediaReference({type:'image'}),null);
+  assert.equal(metaMediaReference({type:'image',image:{mime_type:'image/png'}}),null);
+  assert.deepEqual(metaMediaReference({type:'document',document:{id:'m1',mime_type:'application/pdf',filename:' proposta.pdf ',caption:'segue'}}),
+    {media_id:'m1',mime_type:'application/pdf',filename:'proposta.pdf',sha256:null,caption:'segue'});
+  assert.equal(metaMediaReference({type:'audio',audio:{id:'a1',caption:'x'}})?.caption,null);
+  assert.equal(metaMediaReference({type:'image',image:{id:'i1',caption:'x'.repeat(2000)}})?.caption?.length,1024);
+});
+test('media content appends filename and caption once',()=>{
+  const ref={media_id:'m1',mime_type:null,filename:'a.pdf',sha256:null,caption:'legenda'};
+  const once=metaMediaContent('Documento recebido.',ref);
+  assert.equal(once,'Documento recebido.\nArquivo: a.pdf\nLegenda: legenda');
+  assert.equal(metaMediaContent(once,ref),once);
+  assert.equal(metaMediaContent('Áudio recebido.',{...ref,filename:null,caption:null}),'Áudio recebido.');
 });
