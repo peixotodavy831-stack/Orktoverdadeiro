@@ -13,6 +13,7 @@ import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import crypto from "crypto";
+import { buildAccountExport, deletionAuditRow, exportFileName, DELETION_RESPONSE_DAYS } from './account-privacy.js';
 import { decideWithWia } from './wiaos/wia-service.js';
 import { calculateObservedFinanceMetrics, DEFAULT_FINANCE_ASSUMPTIONS, estimateAiUsageCost, isTechnicalCogsCategory, projectFinance, summarizeChannelUsageCosts, validateFinanceAssumptions } from './finance/finance-model.js';
 import { createT0ToolRegistry, SupabaseT0DataSource } from './wiaos/t0-tools.js';
@@ -1748,6 +1749,35 @@ app.get("/api/approval-tasks", authenticate, async (req, res) => {
     console.error(`[ERRO] ${req.method} ${req.path}:`, error);
     res.status(500).json({ error: 'Erro ao carregar tarefas de aprovação.' });
   }
+});
+
+// LGPD art. 18 — exportação dos dados do titular (lida com o RLS do próprio usuário).
+app.get('/api/account/export', authenticate, async (req, res) => {
+  const db = req.authenticatedSupabase;
+  if (!db) return res.status(503).json({ error: 'Exportação indisponível.', category: 'configuration_error' });
+  const tenant = requireTenantContext(req);
+  try {
+    const now = new Date();
+    const payload = await buildAccountExport(db, { userId: tenant.userId, workspaceId: tenant.workspaceId, role: tenant.role }, req.user, now);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Disposition', `attachment; filename="${exportFileName(now)}"`);
+    return res.json(payload);
+  } catch {
+    return res.status(503).json({ error: 'Não foi possível gerar a exportação agora. Tente novamente.', category: 'persistence_unavailable' });
+  }
+});
+
+// LGPD art. 18 — pedido de exclusão. Registra na auditoria; a conclusão é feita pela operação no prazo legal.
+app.post('/api/account/deletion-request', authenticate, async (req, res) => {
+  if (!supabase) return res.status(503).json({ error: 'Pedido indisponível sem persistência configurada.', category: 'configuration_error' });
+  const parsed = z.object({ reason: z.string().max(500).optional(), confirm: z.literal(true) }).safeParse(req.body || {});
+  if (!parsed.success) return res.status(400).json({ error: 'Confirme o pedido de exclusão.', category: 'validation_failed' });
+  const tenant = requireTenantContext(req);
+  const row = deletionAuditRow({ userId: tenant.userId, workspaceId: tenant.workspaceId, role: tenant.role }, parsed.data.reason);
+  const { error } = await supabase.from('orkto_audit_log').insert(row);
+  if (error) return res.status(503).json({ error: 'Não foi possível registrar o pedido agora. Tente novamente.', category: 'persistence_unavailable' });
+  return res.status(202).json({ received: true, respond_by: row.event_data.respond_by,
+    message: `Recebemos seu pedido de exclusão. Vamos concluir em até ${DELETION_RESPONSE_DAYS} dias e avisar pelo seu e-mail.` });
 });
 
 // POST /api/whatsapp/webhook - Signed inbound adapter endpoint; no simulated data is accepted.
