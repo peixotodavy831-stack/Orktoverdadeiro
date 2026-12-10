@@ -6,6 +6,9 @@ import App from './App.tsx';
 import ErrorBoundary from './components/ErrorBoundary';
 import TodayPrototype from './components/prototype/TodayPrototype';
 import './index.css';
+import { installNativeAuthListener } from './lib/native-auth';
+
+installNativeAuthListener();
 
 const isTodayPrototype = new URLSearchParams(window.location.search).get('prototype') === 'hoje';
 
