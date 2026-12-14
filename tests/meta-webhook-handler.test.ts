@@ -137,3 +137,28 @@ test('media with caption keeps the unsupported marker and stores the media refer
  assert.match(patch?.body.content,/Legenda: Foto do orçamento$/);
  assert.equal(calls.some(call=>call.path.endsWith('/orkto_finish_meta_webhook_event')),false);
 });
+
+function typedRequest(message:Record<string,unknown>){
+ const timestamp=String(Math.floor(Date.parse(messageSentAt)/1000));
+ const value={metadata:{phone_number_id:'123456789'},messages:[{id:'wamid.synthetic',from:'5511999990000',timestamp,...message}]};
+ const body=JSON.stringify({object:'whatsapp_business_account',entry:[{id:'987654321',changes:[{field:'messages',value}]}]});
+ return new Request('https://fixture.invalid/webhook',{method:'POST',body,headers:{'x-hub-signature-256':'sha256='+createHmac('sha256',secret).update(body).digest('hex')}});
+}
+
+test('button and list replies are stored as readable text, tagged with the original type, and get a WIA review',async()=>{
+ reset();serviceMode='assisted';
+ assert.equal((await handler(typedRequest({type:'interactive',interactive:{type:'list_reply',list_reply:{id:'opt-2',title:'Instalação',description:'Sábado de manhã'}}}))).status,200);
+ const ingest=calls.find(call=>call.path.endsWith('/orkto_ingest_meta_text_message'));
+ assert.equal(ingest?.body.p_text,'Opção escolhida: Instalação (Sábado de manhã)');
+ assert.equal(calls.some(call=>call.path.endsWith('/orkto_ingest_meta_unsupported_message')),false);
+ const tag=calls.find(call=>call.path.endsWith('/orkto_messages')&&call.body?.metadata);
+ assert.equal(tag?.body.metadata.provider_message_type,'interactive');
+ assert.ok(calls.some(call=>call.path.endsWith('/orkto_wia_actions')));
+});
+
+test('a reaction is stored as text but never prepares a reply draft',async()=>{
+ reset();serviceMode='assisted';
+ assert.equal((await handler(typedRequest({type:'reaction',reaction:{message_id:'wamid.out',emoji:'👍'}}))).status,200);
+ assert.equal(calls.find(call=>call.path.endsWith('/orkto_ingest_meta_text_message'))?.body.p_text,'Reagiu com 👍 a uma mensagem.');
+ assert.equal(calls.some(call=>call.path.endsWith('/orkto_wia_actions')),false);
+});

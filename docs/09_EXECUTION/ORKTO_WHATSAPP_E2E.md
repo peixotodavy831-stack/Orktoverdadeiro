@@ -36,3 +36,12 @@ ACK de aceitação não equivale a entrega ou leitura. Estado incerto não dispa
 5. Validar recebimento, duplicatas, ordem, reconexão, revogação e recibos no candidato autorizado, sem promover probes negativos a E2E.
 
 Billing comercial e mensagens automáticas permanecem desativados. **READY_FOR_PRODUCTION_CANDIDATE=NO.**
+
+## Atualização 2026-12-14: o que o código cobre agora
+
+- **Respostas de botão e de lista, localização, contato e reação** chegam como texto legível na conversa (antes viravam "tipo não suportado"). O tipo original fica em `metadata.provider_message_type`. Botão, lista, localização e contato geram o rascunho de revisão da WIA; reação não.
+- **Foto, áudio, vídeo, documento e figurinha** podem ser abertos no Inbox. O arquivo é buscado na Meta só quando o operador clica (comando `READ_WHATSAPP_MEDIA`, rota `GET /api/conversations/:id/messages/:messageId/media`), com o token da conexão, limite de 16 MB e sem gravar nada. O token só vai para os hosts do CDN da Meta (`fbsbx.com`, `whatsapp.net`, `fbcdn.net`). Mídia com mais de ~30 dias expira na Meta e o app avisa para pedir reenvio.
+- **Marcar como lida**: depois de um envio aceito, a última mensagem do cliente é marcada como lida na Meta (tiques azuis). É cortesia: uma falha aqui não altera o envio.
+- **Teste do webhook publicado**: `scripts/whatsapp-webhook-probe.mjs` faz o desafio GET e um POST assinado para um número inexistente, sem criar conversa.
+
+Continua dependendo do dono: app/WABA/número na Meta, secrets `META_*`, tarifa aprovada, `ORKTO_EXTERNAL_MESSAGING_ENABLED=true` e o site no ar (ver `docs/ACOES_DO_DONO.md`).

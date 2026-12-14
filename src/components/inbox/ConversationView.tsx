@@ -40,6 +40,8 @@ import OrktoLogo from '../OrktoLogo';
 import { confirmedSendMessage, confirmedSendState } from '../../product/inbox-delivery-status';
 import { conversationApproval, conversationMessage, persistedMessageReceipt, mergeConversationMessages as mergeMessages } from '../../product/conversation-message';
 import {visiblePrivateInstructions} from '../../product/private-instruction-state.js';
+import WhatsAppMediaAttachment from './WhatsAppMediaAttachment';
+import { whatsappMediaReference, whatsappMediaContent } from '../../product/whatsapp-media';
 
 // Helper function to format timestamps
 function formatTimestamp(ts: unknown): string {
@@ -452,8 +454,10 @@ export default function ConversationView({
                   <span className="font-mono">acao #{msg.botActionId.slice(0, 8)}</span>
                 </div>
               )}
-              <p>{msg.content}</p>
-              {msg.metadata?.content_state==='unsupported' && <p className="mt-2 text-xs font-medium text-amber-600 dark:text-amber-300">Conteúdo não processado · sem download ou interpretação automática.</p>}
+              <p className="whitespace-pre-line">{whatsappMediaReference(msg.metadata)&&isIncoming?whatsappMediaContent(msg.content):msg.content}</p>
+              {whatsappMediaReference(msg.metadata) && isIncoming
+                ? <WhatsAppMediaAttachment conversationId={conversationId} messageId={msg.id} media={whatsappMediaReference(msg.metadata)!} providerType={msg.metadata?.provider_message_type} />
+                : msg.metadata?.content_state==='unsupported' && <p className="mt-2 text-xs font-medium text-amber-600 dark:text-amber-300">Conteúdo não processado · sem download ou interpretação automática.</p>}
               {persistedMessageReceipt(msg) && <p className="mt-2 text-xs" aria-label="Estado confirmado do envio">{persistedMessageReceipt(msg)}</p>}
               <div className={`flex items-center justify-end gap-2 mt-1.5 ${
                 isBot ? 'text-zinc-500' : 'text-zinc-500'

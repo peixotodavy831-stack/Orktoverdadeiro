@@ -16,6 +16,8 @@ Tudo abaixo depende de uma conta, chave, pagamento ou decisão sua. O código j�
 3. Painel Meta: callback `https://<projeto>.supabase.co/functions/v1/orkto-meta-webhook`, com o mesmo verify token, e assinar `messages`.
 4. Aprovar um template e preencher `META_TEMPLATE_NAME`, `META_TEMPLATE_LANGUAGE`, `META_TEMPLATE_PARAM_MODE`.
 5. Aprovar a tarifa do WhatsApp (`whatsapp_rate_cards`) e ligar `ORKTO_EXTERNAL_MESSAGING_ENABLED=true`.
+6. Conferir o webhook publicado, sem mandar mensagem a ninguém: `META_APP_SECRET=... META_WEBHOOK_VERIFY_TOKEN=... node scripts/whatsapp-webhook-probe.mjs https://<projeto>.supabase.co/functions/v1/orkto-meta-webhook`. As duas linhas precisam dar `OK`.
+7. Teste real no celular: mandar texto, foto, áudio, localização e um botão para o número de teste; abrir no Inbox; responder; ver os recibos (enviada, entregue, lida).
 
 ## 4. WIA (IA)
 - Criar a chave no Google AI Studio e colocar `GEMINI_API_KEY` (e `GEMINI_MODEL`) no servidor.
