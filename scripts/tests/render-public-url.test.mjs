@@ -27,6 +27,20 @@ test('public metadata requires the pinned staging Preview project and host', () 
   assert.throws(() => resolvePublicSiteBuild({ APP_ENV: 'production' }), /PUBLIC_SITE_URL_REQUIRED/);
 });
 
+test('production build on Railway falls back to the service public domain', () => {
+  assert.deepEqual(resolvePublicSiteBuild({ RAILWAY_PUBLIC_DOMAIN: 'orkto-production.up.railway.app' }), {
+    origin: 'https://orkto-production.up.railway.app', staging: false,
+  });
+  assert.deepEqual(resolvePublicSiteBuild({
+    RAILWAY_PUBLIC_DOMAIN: 'orkto-production.up.railway.app', PUBLIC_SITE_URL: 'https://orkto.com.br',
+  }), { origin: 'https://orkto.com.br', staging: false });
+  assert.deepEqual(resolvePublicSiteBuild({ RAILWAY_PUBLIC_DOMAIN: 'orktoverdadeiro-production.up.railway.app' }), {
+    origin: 'https://orktoverdadeiro-production.up.railway.app', staging: false,
+  });
+  assert.throws(() => resolvePublicSiteBuild({ PUBLIC_SITE_URL: 'https://orktoverdadeiro-production.up.railway.app' }), /PUBLIC_SITE_URL_REQUIRED/);
+  assert.throws(() => resolvePublicSiteBuild({ RAILWAY_PUBLIC_DOMAIN: 'bad host/x' }), /PUBLIC_SITE_URL_REQUIRED/);
+});
+
 test('staging metadata rewrites legacy origins, disables indexing and removes analytics', async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'orkto-public-metadata-'));
   try {

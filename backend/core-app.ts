@@ -131,6 +131,8 @@ const allowedOrigins = process.env.APP_ENV === 'staging'
       'http://localhost:3000', 'http://localhost:4173', 'http://localhost:5173',
       'https://orktoverdeiro.vercel.app', 'https://orkto.co', 'https://www.orkto.co',
       'https://orkto.vercel.app', 'https://project-ao409.vercel.app',
+      // Domínio público do serviço no Railway (variável injetada pelo próprio Railway).
+      ...(process.env.RAILWAY_PUBLIC_DOMAIN ? [`https://${process.env.RAILWAY_PUBLIC_DOMAIN}`] : []),
       ...configuredOrigins,
     ];
 

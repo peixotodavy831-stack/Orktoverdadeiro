@@ -38,9 +38,13 @@ export function resolvePublicSiteBuild(env) {
     return { origin, staging: true };
   }
 
+  // Railway injeta RAILWAY_PUBLIC_DOMAIN no build quando o serviço tem domínio público.
+  // PUBLIC_SITE_URL/APP_URL continuam tendo prioridade (domínio próprio).
+  const railwayOrigin = env.RAILWAY_PUBLIC_DOMAIN ? validOrigin(`https://${env.RAILWAY_PUBLIC_DOMAIN}`) : null;
   const configured = env.PUBLIC_SITE_URL || env.APP_URL;
-  const origin = validOrigin(configured || '');
-  if (!origin || origin === legacyUrl) {
+  const origin = validOrigin(configured || '') || railwayOrigin;
+  // O host Railway antigo só é aceito quando é de fato o domínio deste serviço.
+  if (!origin || (origin === legacyUrl && origin !== railwayOrigin)) {
     throw new Error('PUBLIC_SITE_URL_REQUIRED: configure the canonical HTTPS origin before publishing.');
   }
   return { origin, staging: false };

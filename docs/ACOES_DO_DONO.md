@@ -4,6 +4,7 @@ Tudo abaixo depende de uma conta, chave, pagamento ou decisão sua. O código j�
 
 ## 1. Colocar o site no ar (bloqueia todo o resto)
 - **Vercel**: os projetos `orkto` e `orkto-staging` respondem **402** (cobrança/limite). Regularize o plano em vercel.com → Settings → Billing, ou escolha outra hospedagem.
+- **Railway** (caminho escolhido em 2026-12-14): siga `docs/RAILWAY.md` — gerar o domínio, cadastrar as variáveis e apontar a APK para ele.
 - **Domínio**: aponte `orkto.com` (ou `.com.br`) e ajuste `APP_URL` e `ALLOWED_ORIGINS`.
 
 ## 2. Login com Google no app Android
