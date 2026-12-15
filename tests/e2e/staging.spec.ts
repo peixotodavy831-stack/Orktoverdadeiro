@@ -284,7 +284,7 @@ test('real Auth A/B, tenant-visible records, navigation, refresh, logout and res
   await page.getByRole('button', { name: 'Catálogo' }).click();
   await expect(page.getByRole('main')).toBeVisible();
   await capture(page, 'a-catalog-desktop-1440.png');
-  await page.getByRole('button', { name: 'Propostas' }).click();
+  await page.getByRole('button', { name: 'Orçamentos' }).click();
   await expect(page.getByRole('main')).toBeVisible();
   await capture(page, 'a-proposals-desktop-1440.png');
   const [inboxRead] = await Promise.all([

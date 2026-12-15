@@ -18,8 +18,8 @@ interface MobileNavigationProps {
 const dock = [
   { id: 'today', label: 'Hoje', icon: 'today' as const, view: 'dashboard' as ProductView },
   { id: 'inbox', label: 'Conversas', icon: 'inbox' as const, view: 'conversations' as ProductView },
-  { id: 'deals', label: 'Negócios', icon: 'deals' as const, view: 'deals' as ProductView },
-  { id: 'wia', label: 'WIA', icon: 'wia' as const, view: 'wia' as ProductView },
+  { id: 'proposals', label: 'Orçamentos', icon: 'proposals' as const, view: 'quotes' as ProductView },
+  { id: 'clients', label: 'Clientes', icon: 'clients' as const, view: 'clients' as ProductView },
   { id: 'more', label: 'Mais', icon: null, view: null },
 ];
 

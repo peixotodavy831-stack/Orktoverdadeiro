@@ -91,7 +91,7 @@ try{
   await open(page,'today');await page.getByRole('heading',{name:'Hoje, sua operação em foco.'}).waitFor();
   current.login='NOT_TESTED: synthetic frontend session; no Google login';
   await more(page);await fill(page.getByRole('searchbox',{name:'Buscar em Mais'}),'orçamento','Buscar em Mais');
-  await dialog(page).getByRole('button',{name:'Propostas',exact:true}).waitFor();
+  await dialog(page).getByRole('button',{name:'Orçamentos',exact:true}).waitFor();
  });
  await run('B-client-create-history',[1,3],390,850,async page=>{
   await open(page,'clients');await click(page.getByRole('button',{name:'Novo Cliente',exact:true}),'Novo Cliente');
