@@ -4,7 +4,7 @@
 // chegam sozinhas. Só mudanças nativas (ícone, permissões, plugins) pedem APK
 // nova: quando /download/app-version.json anuncia um versionCode maior que o
 // instalado, mostramos um aviso com o botão "Atualizar" que baixa a APK.
-import { bridge, isNativeApp } from './native-auth-callback';
+import { bridge, isNativeApp } from './native-auth-callback.js';
 
 export const APP_VERSION_URL = '/download/app-version.json';
 export const APK_DOWNLOAD_PATH = '/download/orkto.apk';
