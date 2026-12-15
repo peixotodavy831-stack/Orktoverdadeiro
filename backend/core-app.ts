@@ -2003,6 +2003,47 @@ app.post("/api/conversations/:conversationId/send", authenticate, async (req, re
   }
 });
 
+// POST /api/conversations/:id/send-media
+// Envia foto, áudio, vídeo ou documento para o cliente (só dentro da janela de 24 h da Meta).
+const sendMediaSchema = z.object({
+  filename: z.string().trim().min(1).max(240),
+  mimeType: z.string().trim().min(3).max(120),
+  base64: z.string().min(4).max(7_000_000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+  caption: z.string().trim().max(1024).optional(),
+  idempotencyKey: z.string().trim().min(8).max(200).optional(),
+}).strict();
+app.post("/api/conversations/:conversationId/send-media", authenticate, async (req, res) => {
+  if (!supabase) return res.status(503).json({ error: 'Envio indisponível sem persistência configurada.', category: 'configuration_error' });
+  const parsed = sendMediaSchema.safeParse(req.body);
+  if (!parsed.success || !z.string().uuid().safeParse(req.params.conversationId).success)
+    return res.status(400).json({ error: 'Arquivo inválido.', category: 'VALIDATION_FAILED' });
+  try {
+    const { conversationId } = req.params;
+    const workspaceId = requireTenantContext(req).workspaceId;
+    const { data: conversation, error } = await supabase.from('orkto_conversations').select('id').eq('id', conversationId).eq('workspace_id', workspaceId).maybeSingle();
+    if (error) throw error;
+    if (!conversation) return res.status(404).json({ error: 'Conversa não encontrada.' });
+    if (process.env.ORKTO_EXTERNAL_MESSAGING_ENABLED !== 'true') {
+      const audit = await invokeCoreMutation(req, res, { id: workspaceId }, 'AUDIT_MESSAGE_CONFIGURATION_REQUIRED', { conversationId });
+      if (!audit) return;
+      return res.status(503).json({ error: 'Canal de saída não configurado. O arquivo não foi enviado.',
+        status: 'CONFIGURATION_REQUIRED', category: 'channel_not_configured' });
+    }
+    req.headers['x-idempotency-key'] = parsed.data.idempotencyKey || crypto.randomUUID();
+    const result = await invokeCoreMutation(req, res, { id: workspaceId }, 'SEND_WHATSAPP_MEDIA', {
+      conversationId, filename: parsed.data.filename, mimeType: parsed.data.mimeType,
+      base64: parsed.data.base64, caption: parsed.data.caption || null,
+    });
+    if (!result) return;
+    return res.status(result.result === 'REPLAY' ? 200 : 202).json({ status: result.status || 'REQUEST_ACCEPTED',
+      requestId: result.requestId, externalMessageId: result.externalMessageId, acceptedAt: result.acceptedAt,
+      delivered: result.status === 'DELIVERED', replay: result.result === 'REPLAY' });
+  } catch (error) {
+    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
+    res.status(500).json({ error: 'Erro ao enviar arquivo.' });
+  }
+});
+
 // GET /api/conversations/:id/messages/:messageId/media
 // Abre a foto, o áudio, o vídeo ou o documento que o cliente mandou pelo WhatsApp.
 // O arquivo vem da Meta na hora, com o token da conexão; nada é guardado no ORKTO.

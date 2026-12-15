@@ -45,3 +45,9 @@ Billing comercial e mensagens automáticas permanecem desativados. **READY_FOR_P
 - **Teste do webhook publicado**: `scripts/whatsapp-webhook-probe.mjs` faz o desafio GET e um POST assinado para um número inexistente, sem criar conversa.
 
 Continua dependendo do dono: app/WABA/número na Meta, secrets `META_*`, tarifa aprovada, `ORKTO_EXTERNAL_MESSAGING_ENABLED=true` e o site no ar (ver `docs/ACOES_DO_DONO.md`).
+
+## Atualização 2026-12-15: envio de mídia, Inbox em tempo real e sugestão da WIA
+
+- **Enviar arquivo** (clipe no campo de mensagem): foto JPG/PNG, áudio, vídeo MP4 e PDF/Office até 5 MB. O texto do campo vira legenda. Rota `POST /api/conversations/:id/send-media` → comando `SEND_WHATSAPP_MEDIA`, que passa pela mesma reserva, tarifa, idempotência e recibos do texto. Só dentro da janela de 24 h (mídia não vai por template). O arquivo vai para a Meta e não é guardado no ORKTO; a conversa registra "Imagem enviada: nome".
+- **Inbox em tempo real**: migration `20261215190000_inbox_realtime_publication.sql` coloca `orkto_conversations` e `orkto_messages` na publicação `supabase_realtime` (a RLS de membro continua valendo). `VITE_ORKTO_INBOX_REALTIME=ON` no build liga. Sem conexão, volta a atualizar a cada 30 s.
+- **Sugerir resposta (WIA)** (ícone de brilho no campo): a WIA recebe as últimas 12 mensagens da conversa e escreve um rascunho no campo. Usa o mesmo caminho de custo e auditoria da WIA (Gemini, tarifa, Pulsos). Nada é enviado sem o operador apertar enviar.

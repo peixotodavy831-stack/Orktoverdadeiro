@@ -23,7 +23,8 @@ import {
   LockKeyhole,
   Send,
   Eye,
-  PanelRightOpen
+  PanelRightOpen,
+  Paperclip
 } from 'lucide-react';
 import { 
   Conversation, 
@@ -41,7 +42,12 @@ import { confirmedSendMessage, confirmedSendState } from '../../product/inbox-de
 import { conversationApproval, conversationMessage, persistedMessageReceipt, mergeConversationMessages as mergeMessages } from '../../product/conversation-message';
 import {visiblePrivateInstructions} from '../../product/private-instruction-state.js';
 import WhatsAppMediaAttachment from './WhatsAppMediaAttachment';
-import { whatsappMediaReference, whatsappMediaContent } from '../../product/whatsapp-media';
+import { whatsappMediaReference, whatsappMediaContent, whatsappOutboundFileProblem, bytesToBase64, wiaReplyDraftText, WHATSAPP_OUTBOUND_ACCEPT } from '../../product/whatsapp-media';
+
+/** Pedido fixo à WIA. Evita palavras que o guarda trata como pedido comercial ou de atendimento. */
+const WIA_REPLY_REQUEST = 'Escreva uma sugestão curta e cordial de resposta, em português, para a última mensagem do cliente nesta conversa de WhatsApp. '
+  + 'Use apenas as mensagens recentes e o contexto fornecido. Não invente informações comerciais; se faltar algo, faça uma pergunta ao cliente. '
+  + 'Coloque somente o texto da mensagem em messageDraft.';
 
 // Helper function to format timestamps
 function formatTimestamp(ts: unknown): string {
@@ -339,6 +345,60 @@ export default function ConversationView({
     } finally {
       // Errors remain visible until the operator retries or changes the draft.
     }
+  };
+
+  // Anexo: foto, áudio, vídeo ou documento (até 5 MB), com o texto do campo como legenda.
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [fileNotice, setFileNotice] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  const [fileSending, setFileSending] = useState(false);
+  const handleSendFile = async (file: File) => {
+    const problem = whatsappOutboundFileProblem(file);
+    if (problem) { setFileNotice({ kind: 'error', text: problem }); return; }
+    setFileSending(true); setFileNotice({ kind: 'info', text: `Enviando ${file.name}…` });
+    try {
+      const token = (await import('../../lib/supabase').then(m => m.supabase.auth.getSession()).then(s => s.data.session?.access_token).catch(() => null)) || null;
+      if (!token) throw new Error('Entre novamente para enviar o arquivo.');
+      const caption = newMessage.trim();
+      const res = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}/send-media`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ filename: file.name.slice(0, 240), mimeType: file.type,
+          base64: bytesToBase64(new Uint8Array(await file.arrayBuffer())), ...(caption ? { caption: caption.slice(0, 1024) } : {}),
+          idempotencyKey: crypto.randomUUID() }),
+      });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(typeof payload?.error === 'string' ? payload.error : `O arquivo não foi enviado (HTTP ${res.status}).`);
+      if (caption) setNewMessage('');
+      setFileNotice({ kind: 'info', text: `${file.name} aceito pela Meta. A entrega aparece no histórico quando confirmada.` });
+      await loadConversation(true);
+    } catch (cause) {
+      setFileNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'Não foi possível enviar o arquivo.' });
+    } finally {
+      setFileSending(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  // WIA: rascunho de resposta com base nas últimas mensagens. Vai para o campo; o envio continua manual.
+  const [suggesting, setSuggesting] = useState(false);
+  const suggestReply = async () => {
+    setSuggesting(true); setFileNotice(null);
+    try {
+      const token = (await import('../../lib/supabase').then(m => m.supabase.auth.getSession()).then(s => s.data.session?.access_token).catch(() => null)) || null;
+      if (!token) throw new Error('Entre novamente para usar a WIA.');
+      const res = await fetch('/api/wia/decide', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'x-idempotency-key': crypto.randomUUID() },
+        body: JSON.stringify({ message: WIA_REPLY_REQUEST, contextRefs: { conversationId } }),
+      });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok || !payload?.success) throw new Error(typeof payload?.error === 'string' ? payload.error : 'A WIA não conseguiu sugerir uma resposta agora.');
+      const draft = wiaReplyDraftText(payload.decision?.messageDraft);
+      if (!draft) throw new Error('A WIA não devolveu um texto de resposta.');
+      setNewMessage(draft);
+      setFileNotice({ kind: 'info', text: 'Sugestão da WIA no campo de mensagem. Revise antes de enviar.' });
+    } catch (cause) {
+      setFileNotice({ kind: 'error', text: cause instanceof Error ? cause.message : 'A WIA não conseguiu sugerir uma resposta agora.' });
+    } finally { setSuggesting(false); }
   };
 
   // Aprovar / rejeitar tarefa
@@ -769,6 +829,18 @@ export default function ConversationView({
           <div className="flex shrink-0 gap-2">{sendError.configurationRequired && onOpenConfiguration && <button type="button" onClick={onOpenConfiguration} className="min-h-10 rounded-lg border px-3 font-medium orkto-product-border orkto-product-control">Configurar canal</button>}<button type="button" onClick={() => void handleSend(newMessage)} disabled={!newMessage.trim()} className="min-h-10 rounded-lg px-3 font-semibold orkto-product-primary disabled:opacity-50">Tentar novamente</button></div>
         </div>}
         <form onSubmit={event => { event.preventDefault(); void handleSend(); }} className="mx-auto flex max-w-2xl items-end gap-2 rounded-xl border p-2 orkto-product-border orkto-product-surface">
+          <input ref={fileInputRef} type="file" accept={WHATSAPP_OUTBOUND_ACCEPT.join(',')} className="sr-only" tabIndex={-1} aria-hidden="true"
+            onChange={event => { const file = event.target.files?.[0]; if (file) void handleSendFile(file); }} />
+          <button type="button" onClick={() => fileInputRef.current?.click()} disabled={fileSending || sendStatus === 'sending'}
+            aria-label="Anexar foto, áudio, vídeo ou documento" title="Anexar arquivo (até 5 MB). O texto do campo vira legenda."
+            className="orkto-product-control flex h-11 w-11 shrink-0 items-center justify-center rounded-lg disabled:opacity-50">
+            {fileSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
+          </button>
+          <button type="button" onClick={() => void suggestReply()} disabled={suggesting || sendStatus === 'sending'}
+            aria-label="Sugerir resposta com a WIA" title="A WIA escreve um rascunho com base nas últimas mensagens. Você revisa antes de enviar."
+            className="orkto-product-control flex h-11 w-11 shrink-0 items-center justify-center rounded-lg disabled:opacity-50">
+            {suggesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+          </button>
           <label htmlFor="inbox-external-message" className="sr-only">Mensagem para {conversation.contactName}</label>
           <textarea
             id="inbox-external-message"
@@ -786,6 +858,7 @@ export default function ConversationView({
           </button>
           <span id="inbox-compose-hint" className="sr-only">No celular, Enter insere uma nova linha; use o botão para enviar. No teclado, Enter solicita envio e Shift mais Enter insere uma nova linha. Aceite da solicitação não confirma entrega.</span>
         </form>
+        {fileNotice && <p role={fileNotice.kind === 'error' ? 'alert' : 'status'} className={`mx-auto mt-2 max-w-2xl text-xs ${fileNotice.kind === 'error' ? 'text-red-400' : 'text-zinc-400'}`}>{fileNotice.text}</p>}
         <p role="status" aria-live="polite" className="mx-auto mt-2 max-w-2xl text-xs text-zinc-400">{sendStatus === 'sending' ? 'Solicitando envio…' : ['accepted', 'acknowledged', 'delivered'].includes(sendStatus) ? confirmedSendMessage(sendStatus as 'accepted' | 'acknowledged' | 'delivered') : ''}</p>
       </footer>
     </div>

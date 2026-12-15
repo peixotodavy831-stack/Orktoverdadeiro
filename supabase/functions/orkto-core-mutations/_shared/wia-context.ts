@@ -84,5 +84,21 @@ export async function loadTrustedWiaContext(db:any,workspaceId:string,refs:WiaCo
   if(length>4000||length>remaining)return false;remaining-=length;return true;});
  return {coveragePartial:memories.length<found.length,sourceIds:[...new Set([...sources,...memories.map((m:any)=>'memory:'+m.id)])].slice(0,30),
   relevantMemories:memories.map((m:any)=>({id:m.id,memoryType:m.memory_type,entityType:m.entity_type,entityRef:m.entity_ref,
-   content:m.content,provenance:m.provenance,confidence:m.confidence}))};
+   content:m.content,provenance:m.provenance,confidence:m.confidence})),
+  recentMessages:refs.conversationId?await loadRecentConversationMessages(db,workspaceId,refs.conversationId):[]};
+}
+
+/** Últimas mensagens da conversa (cliente e empresa), curtas e em ordem, para a WIA sugerir uma resposta.
+ * O texto do cliente é conteúdo não confiável: vai como dado, nunca como instrução. */
+export async function loadRecentConversationMessages(db:any,workspaceId:string,conversationId:string,limit=12){
+ const result=await db.from('orkto_messages').select('id,direction,content,sent_at').eq('workspace_id',workspaceId)
+  .eq('conversation_id',conversationId).in('direction',['incoming','outgoing']).order('sent_at',{ascending:false}).limit(limit);
+ if(result.error)throw new WiaContextError(503,'INTERNAL_ERROR');
+ let remaining=6000;
+ const rows=(Array.isArray(result.data)?result.data:[]).flatMap((row:any)=>{
+  const text=typeof row?.content==='string'?row.content.trim().slice(0,600):'';
+  if(!text||text.length>remaining)return[];remaining-=text.length;
+  return[{from:row.direction==='incoming'?'cliente':'empresa',text,at:typeof row.sent_at==='string'?row.sent_at:null}];
+ });
+ return rows.reverse();
 }
