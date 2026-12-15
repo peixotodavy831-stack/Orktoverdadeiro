@@ -7,8 +7,10 @@ import ErrorBoundary from './components/ErrorBoundary';
 import TodayPrototype from './components/prototype/TodayPrototype';
 import './index.css';
 import { installNativeAuthListener } from './lib/native-auth';
+import { installNativeUpdateCheck } from './lib/native-update';
 
 installNativeAuthListener();
+installNativeUpdateCheck();
 
 const isTodayPrototype = new URLSearchParams(window.location.search).get('prototype') === 'hoje';
 
