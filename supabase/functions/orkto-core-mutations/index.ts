@@ -13,7 +13,7 @@ import { prepareTrustedRequest, WiaRequestError } from './_shared/wia-request.ts
 import { geminiTestRuntime, inspectGeminiProvider } from './_shared/wia-gemini.ts';
 import { completeMetaEmbeddedSignup, inspectMetaPhoneBinding, MetaConnectionError, metaRuntimeConfig } from './_shared/meta-connection.ts';
 import {metaConnectionStatus} from './_shared/meta-status.ts';
-import { MetaSendError, sendMetaText, sendMetaTemplate, metaSendPlan, markMetaMessageRead } from './_shared/meta-send.ts';
+import { MetaSendError, sendMetaText, sendMetaTemplate, metaSendPlan, markMetaMessageRead, sendMetaMedia, metaOutboundMediaKind, metaOutboundMediaContent, META_OUTBOUND_MAX_BYTES } from './_shared/meta-send.ts';
 import { MetaMediaError, downloadMetaMedia, bytesToBase64 } from './_shared/meta-media.ts';
 import { COMMERCIAL_PLANS } from './_shared/commercial-catalog.ts';
 import { asaasSandbox } from './_shared/asaas-sandbox.ts';
@@ -22,6 +22,8 @@ import {changeSandboxSubscription} from './_shared/billing-lifecycle.ts';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9][A-Za-z0-9:_-]{7,127}$/;
 const MAX_BODY_BYTES = 16_384;
+// Só o envio de mídia passa do limite comum: 5 MB de arquivo viram ~6,7 MB em base64.
+const MAX_MEDIA_BODY_BYTES = 7_200_000;
 
 function exactKeys(value: Record<string,unknown>, allowed: string[]) {
   return Object.keys(value).every(key => allowed.includes(key));
@@ -98,11 +100,12 @@ Deno.serve(async (req: Request) => {
   const idempotencyKey = req.headers.get('x-idempotency-key') || '';
   if (!IDEMPOTENCY_KEY.test(idempotencyKey)) return response(400, 'VALIDATION_FAILED', requestId, undefined, origin);
   const length = Number(req.headers.get('content-length') || '0');
-  if (length > MAX_BODY_BYTES) return response(413, 'VALIDATION_FAILED', requestId, undefined, origin);
+  if (length > MAX_MEDIA_BODY_BYTES) return response(413, 'VALIDATION_FAILED', requestId, undefined, origin);
 
   try {
     const raw = await req.text();
-    if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) return response(413, 'VALIDATION_FAILED', requestId, undefined, origin);
+    const rawBytes = new TextEncoder().encode(raw).length;
+    if (rawBytes > MAX_MEDIA_BODY_BYTES) return response(413, 'VALIDATION_FAILED', requestId, undefined, origin);
     let envelope: unknown;
     try { envelope = JSON.parse(raw); } catch { return response(400, 'VALIDATION_FAILED', requestId, undefined, origin); }
     if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)
@@ -110,6 +113,8 @@ Deno.serve(async (req: Request) => {
       return response(400, 'VALIDATION_FAILED', requestId, undefined, origin);
     }
     const { command, payload: suppliedPayload } = envelope as { command?: unknown; payload?: unknown };
+    if (command !== 'SEND_WHATSAPP_MEDIA' && rawBytes > MAX_BODY_BYTES) return response(413, 'VALIDATION_FAILED', requestId, undefined, origin);
+    let mediaUpload: { bytes: Uint8Array; mimeType: string; filename: string; caption: string | null; digest: string } | null = null;
     let canonical: Record<string,unknown>;
     let functionName: string;
     let argumentsForCommand: Record<string,unknown>;
@@ -181,6 +186,25 @@ Deno.serve(async (req: Request) => {
         ||typeof holder.content!=='string'||holder.content.trim().length<1||holder.content.length>4000)
         return response(400,'VALIDATION_FAILED',requestId,undefined,origin);
       canonical={conversationId:holder.conversationId,content:holder.content.trim()};
+      functionName='';eventType='channel.send.requested';argumentsForCommand={};
+    } else if (command === 'SEND_WHATSAPP_MEDIA') {
+      const holder=suppliedPayload as Record<string,unknown>|null;
+      if(!holder||typeof holder!=='object'||Array.isArray(holder)||!exactKeys(holder,['conversationId','filename','mimeType','base64','caption'])
+        ||typeof holder.conversationId!=='string'||!UUID.test(holder.conversationId)
+        ||typeof holder.filename!=='string'||!holder.filename.trim()||holder.filename.length>240||/[\\/\u0000-\u001f]/.test(holder.filename)
+        ||!metaOutboundMediaKind(holder.mimeType)
+        ||typeof holder.base64!=='string'||!/^[A-Za-z0-9+/]+={0,2}$/.test(holder.base64)
+        ||!(holder.caption===undefined||holder.caption===null||typeof holder.caption==='string'&&holder.caption.length<=1024))
+        return response(400,'VALIDATION_FAILED',requestId,undefined,origin);
+      let bytes:Uint8Array;
+      try{const binary=atob(holder.base64);bytes=Uint8Array.from(binary,char=>char.charCodeAt(0));}
+      catch{return response(400,'VALIDATION_FAILED',requestId,undefined,origin);}
+      if(bytes.byteLength<1||bytes.byteLength>META_OUTBOUND_MAX_BYTES)return response(413,'MEDIA_TOO_LARGE',requestId,undefined,origin);
+      const caption=typeof holder.caption==='string'&&holder.caption.trim()?holder.caption.trim():null;
+      const digest=await crypto.subtle.digest('SHA-256',bytes);
+      mediaUpload={bytes,mimeType:String(holder.mimeType),filename:holder.filename.trim(),caption,
+        digest:Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')};
+      canonical={conversationId:holder.conversationId,content:metaOutboundMediaContent(metaOutboundMediaKind(holder.mimeType)!,mediaUpload.filename,caption)};
       functionName='';eventType='channel.send.requested';argumentsForCommand={};
     } else if (command === 'READ_WHATSAPP_MEDIA') {
       const holder=suppliedPayload as Record<string,unknown>|null;
@@ -739,7 +763,7 @@ Deno.serve(async (req: Request) => {
         return response(503,'PROVIDER_UNAVAILABLE',requestId,undefined,origin);
       }
     }
-    if (command === 'SEND_WHATSAPP_MESSAGE') {
+    if (command === 'SEND_WHATSAPP_MESSAGE' || command === 'SEND_WHATSAPP_MEDIA') {
       const now=new Date();const nowIso=now.toISOString();
       const {data:conversation,error:conversationError}=await admin.from('orkto_conversations')
         .select('id,source_channel,contact_phone').eq('workspace_id',membership.workspace_id)
@@ -764,7 +788,8 @@ Deno.serve(async (req: Request) => {
       if(!connection||connection.status!=='connected'||!controls)
         return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
       const sendPlan=metaSendPlan(lastInboundResult.data?.sent_at,Deno.env,now.getTime());
-      if(sendPlan.mode==='blocked')
+      // Mídia não vai em template: fora da janela de 24 h, só texto por template.
+      if(sendPlan.mode==='blocked'||(mediaUpload&&sendPlan.mode!=='text'))
         return response(423,'WHATSAPP_TEMPLATE_REQUIRED',requestId,{reason:'service_window_closed'},origin);
       if(typeof controls.pricing_market!=='string'||!/^[A-Z]{2}$/.test(controls.pricing_market))
         return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
@@ -782,7 +807,8 @@ Deno.serve(async (req: Request) => {
       if(!Number.isSafeInteger(unitPrice)||unitPrice<0||!Number.isSafeInteger(freeMessages)||freeMessages<0)
         return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
       const requestFingerprint=await sha256Hex(JSON.stringify({workspaceId:membership.workspace_id,
-        conversationId:canonical.conversationId,channel:'whatsapp',content:canonical.content}));
+        conversationId:canonical.conversationId,channel:'whatsapp',content:canonical.content,
+        ...(mediaUpload?{media:mediaUpload.digest,mimeType:mediaUpload.mimeType}:{})}));
       const {data:reserved,error:reserveError}=await admin.rpc('orkto_reserve_meta_send',{
         p_workspace_id:membership.workspace_id,p_conversation_id:canonical.conversationId,
         p_idempotency_key:idempotencyKey,p_request_fingerprint:requestFingerprint,p_rate_card_id:card.id,
@@ -811,7 +837,10 @@ Deno.serve(async (req: Request) => {
       }
       let accepted:{externalMessageId:string;acceptedAt:string};
       try{
-        accepted=sendPlan.mode==='text'
+        accepted=mediaUpload
+          ? await sendMetaMedia({phoneNumberId:connection.phone_number_id,recipient,accessToken,graphVersion:config.graphVersion,
+              mimeType:mediaUpload.mimeType,filename:mediaUpload.filename,bytes:mediaUpload.bytes,caption:mediaUpload.caption})
+          : sendPlan.mode==='text'
           ? await sendMetaText({phoneNumberId:connection.phone_number_id,recipient,
               content:String(canonical.content),accessToken,graphVersion:config.graphVersion})
           : await sendMetaTemplate({phoneNumberId:connection.phone_number_id,recipient,
@@ -837,6 +866,17 @@ Deno.serve(async (req: Request) => {
           p_provider_message_id:accepted.externalMessageId,p_failure_category:'acceptance_not_persisted',
           p_occurred_at:accepted.acceptedAt}); } catch { /* Retain the durable reservation; never resend on uncertain acceptance. */ }
         return response(503,'PROVIDER_UNAVAILABLE',requestId,undefined,origin);
+      }
+      if(mediaUpload){
+        // Melhor esforço: o Inbox mostra que foi mídia. O arquivo em si não é guardado.
+        const kind=metaOutboundMediaKind(mediaUpload.mimeType);
+        const stored=await admin.from('orkto_messages').select('id,metadata').eq('workspace_id',membership.workspace_id)
+          .eq('conversation_id',canonical.conversationId).eq('external_event_id',accepted.externalMessageId).maybeSingle();
+        if(!stored.error&&stored.data)await admin.from('orkto_messages').update({
+          message_type:kind==='document'?'document':kind,
+          metadata:{...(stored.data.metadata&&typeof stored.data.metadata==='object'?stored.data.metadata:{}),
+            outbound_media:{kind,mime_type:mediaUpload.mimeType,filename:mediaUpload.filename,size:mediaUpload.bytes.byteLength}},
+        }).eq('workspace_id',membership.workspace_id).eq('id',stored.data.id);
       }
       // Melhor esforço: o cliente vê os dois tiques azuis na última mensagem dele.
       // Falha aqui não muda o resultado do envio, que já foi aceito e gravado.

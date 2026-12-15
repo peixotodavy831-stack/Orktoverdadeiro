@@ -18,7 +18,7 @@ export type CoreMutationCommand =
   | 'AUDIT_MESSAGE_CONFIGURATION_REQUIRED'
   | 'READ_PLAN_CATALOG' | 'READ_BILLING_CURRENT' | 'READ_WIA_RUNTIME' | 'PREPARE_WIA_T0' | 'PREPARE_WIA_REQUEST' | 'PREPARE_WIA_REPORT'
   | 'READ_WHATSAPP_CONNECTION' | 'READ_WHATSAPP_HEALTH' | 'DISCONNECT_WHATSAPP' | 'BEGIN_WHATSAPP_CONNECTION' | 'COMPLETE_WHATSAPP_CONNECTION' | 'SET_WHATSAPP_MODE'
-  | 'SEND_WHATSAPP_MESSAGE' | 'READ_WHATSAPP_MEDIA' | 'REQUEST_COMMERCIAL_PROPOSAL' | 'BEGIN_SUBSCRIPTION_SANDBOX' | 'CHANGE_SUBSCRIPTION_SANDBOX';
+  | 'SEND_WHATSAPP_MESSAGE' | 'SEND_WHATSAPP_MEDIA' | 'READ_WHATSAPP_MEDIA' | 'REQUEST_COMMERCIAL_PROPOSAL' | 'BEGIN_SUBSCRIPTION_SANDBOX' | 'CHANGE_SUBSCRIPTION_SANDBOX';
 
 export type CoreMutationResult = {
   result: string;
@@ -131,7 +131,7 @@ export class CoreMutationClient {
         body: JSON.stringify({ command, payload }), signal: AbortSignal.timeout(
           command==='PREPARE_WIA_REQUEST'||command==='PREPARE_WIA_REPORT'?50_000:
             command==='COMPLETE_WHATSAPP_CONNECTION'||command==='READ_WHATSAPP_HEALTH'?25_000:
-            command==='READ_WHATSAPP_MEDIA'?35_000:10_000),
+            command==='READ_WHATSAPP_MEDIA'||command==='SEND_WHATSAPP_MEDIA'?45_000:10_000),
       });
       const result = await gateway.json() as { code?: string; data?: CoreMutationResult };
       if (!gateway.ok) {
@@ -145,7 +145,7 @@ export class CoreMutationClient {
         const category = code;
         const explanations:Record<string,string> = {
           WHATSAPP_TEMPLATE_REQUIRED:'O WhatsApp está fora da janela de 24 h da Meta e nenhum template aprovado está configurado no servidor. Peça ao cliente que envie uma mensagem — isso reabre a janela — ou peça ao responsável pela ORKTO para configurar o template no servidor. Nada foi enviado.',
-          MEDIA_TOO_LARGE:'O arquivo é grande demais para abrir no ORKTO (limite de 16 MB). Veja no WhatsApp do celular.',
+          MEDIA_TOO_LARGE:command==='SEND_WHATSAPP_MEDIA'?'O arquivo passa do limite de 5 MB para envio pelo ORKTO. Nada foi enviado.':'O arquivo é grande demais para abrir no ORKTO (limite de 16 MB). Veja no WhatsApp do celular.',
           MEDIA_EXPIRED:'A Meta não disponibiliza mais este arquivo (a mídia expira cerca de 30 dias após o envio). Peça ao cliente para reenviar.',
           CONFIGURATION_REQUIRED: command === 'PREPARE_WIA_REQUEST'
             ? 'Confira em Configurações se o Gemini está habilitado para esta empresa. A WIA também precisa estar disponível no plano da empresa.'
