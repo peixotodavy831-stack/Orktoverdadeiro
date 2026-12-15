@@ -13,10 +13,17 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Fundo escuro do ORKTO enquanto o site carrega (evita o clarão branco). -->
+        <item name="android:windowBackground">@color/orkto_background</item>
     </style>
 
 
+    <!-- Abertura do app: fundo #0B0B0B com o símbolo do ORKTO.
+         Android 12+ usa windowSplashScreen*; versões antigas usam @drawable/splash. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">@color/orkto_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>
