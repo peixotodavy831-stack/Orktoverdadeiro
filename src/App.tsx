@@ -28,6 +28,8 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { LiveQuoteTimeline, Quote, SavedClient, SavedService, UserProfile } from './types';
 import { supabase } from './lib/supabase';
+import { installNativeBackButton, previousNativeView, syncSystemBars } from './lib/native-shell';
+import { OPEN_CONVERSATION_EVENT, disableNativePush, enableNativePush, takePendingPushConversation } from './lib/native-push';
 import { resolveSignedOutView } from './lib/auth-navigation';
 
 // Core UI Modules (kept as static — always needed)
@@ -468,8 +470,41 @@ export default function App() {
     setTimeout(() => setToast(null), 4000);
   };
 
+  const sessionAccessToken = async () => (await supabase.auth.getSession()).data.session?.access_token ?? null;
+
+  // App Android: barra de status com a cor da tela, botão voltar e avisos de mensagem nova.
+  useEffect(() => { syncSystemBars(darkMode); }, [darkMode, currentView, user]);
+
+  const nativeBackRef = useRef<() => boolean>(() => false);
+  nativeBackRef.current = () => {
+    const previous = previousNativeView(currentView, Boolean(user));
+    if (!previous) return false;
+    if (currentView === 'conversation') setSelectedConversationId(null);
+    setCurrentView(previous as typeof currentView);
+    return true;
+  };
+  useEffect(() => { installNativeBackButton(() => nativeBackRef.current()); }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    void enableNativePush(sessionAccessToken);
+    const openConversation = (conversationId: string) => {
+      setSelectedConversationId(conversationId);
+      setCurrentView(window.matchMedia('(max-width: 1023px)').matches ? 'conversation' : 'conversations');
+    };
+    const pending = takePendingPushConversation();
+    if (pending) openConversation(pending);
+    const onOpen = (event: Event) => {
+      const id = (event as CustomEvent<{ conversationId?: string }>).detail?.conversationId;
+      if (id) { takePendingPushConversation(); openConversation(id); }
+    };
+    window.addEventListener(OPEN_CONVERSATION_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_CONVERSATION_EVENT, onOpen);
+  }, [user]);
+
   const handleSignOut = async () => {
     try {
+      await disableNativePush(sessionAccessToken);
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
       setAuthIdentity(null);

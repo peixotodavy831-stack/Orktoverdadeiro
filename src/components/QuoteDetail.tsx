@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { canPrintNatively, printHtml } from '../lib/native-shell';
 import { motion } from 'motion/react';
 import { 
   FileText, 
@@ -163,18 +164,19 @@ export default function QuoteDetail({
 
   const downloadArchive = () => {
     const archive = { version: 1, exportedAt: new Date().toISOString(), expiresAt, company: { name: userProfile?.companyName, taxId: userProfile?.taxID, address: userProfile?.address }, quote };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(archive, null, 2)], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url; link.download = `orcamento-${quote.quoteNumber.replace(/[^a-zA-Z0-9-]/g, '')}.json`; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const blob = new Blob([JSON.stringify(archive, null, 2)], { type: 'application/json' });
+    void import('../lib/native-shell').then(({ saveBlob }) => saveBlob(blob, `orcamento-${quote.quoteNumber.replace(/[^a-zA-Z0-9-]/g, '')}.json`));
   };
 
   const printArchive = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) { alert('Permita abrir a janela para salvar o PDF.'); return; }
     const safe = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!));
     const rows = quote.items.map(item => `<tr><td>${safe(item.name)}<br>${safe(item.description)}</td><td>${item.quantity}</td><td>${safe(formatBRL(item.unitPrice))}</td><td>${item.discount}%</td><td>${safe(formatBRL(item.quantity * item.unitPrice * (1-item.discount/100)))}</td></tr>`).join('');
-    printWindow.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Orçamento ${safe(quote.quoteNumber)}</title><style>body{font:14px Arial;color:#18181b;margin:32px}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left}p{white-space:pre-wrap}footer{margin-top:32px;color:#666}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Imprimir / salvar como PDF</button><h1>${safe(userProfile?.companyName || 'Orçamento')}</h1><p>${safe(userProfile?.taxID)} • ${safe(userProfile?.address)}</p><h2>Orçamento ${safe(quote.quoteNumber)}</h2><p>Cliente: ${safe(quote.clientName)}\nTelefone: ${safe(quote.clientPhone)}\nE-mail: ${safe(quote.clientEmail)}\nEmpresa: ${safe(quote.clientCompany)}\nServiço: ${safe(quote.clientVehicleOrService)}\nCriado: ${safe(formatDate(quote.createdAt))}\nLink registrado: ${safe(formatDate(quote.sentAt))}\nDisponível até: ${safe(expiresAt ? new Date(expiresAt).toLocaleString('pt-BR') : 'Ainda sem link registrado')}\nStatus do orçamento: ${safe(quote.status)} (não comprova pagamento)</p><table><thead><tr><th>Item</th><th>Qtd.</th><th>Unitário</th><th>Desconto</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table><p>Subtotal: ${safe(formatBRL(quote.subtotal))}\nDescontos: ${safe(formatBRL(quote.discountTotal))}\nTaxas: ${safe(formatBRL(quote.taxes || 0))}</p><h2>Total: ${safe(formatBRL(quote.total))}</h2><p>${safe(quote.notes)}\n${safe(quote.paymentInstructions)}</p>${userProfile?.activePlan !== 'business' ? artifactSignaturePrintHtml() : ''}</body></html>`);
+    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Orçamento ${safe(quote.quoteNumber)}</title><style>body{font:14px Arial;color:#18181b;margin:32px}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left}p{white-space:pre-wrap}footer{margin-top:32px;color:#666}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Imprimir / salvar como PDF</button><h1>${safe(userProfile?.companyName || 'Orçamento')}</h1><p>${safe(userProfile?.taxID)} • ${safe(userProfile?.address)}</p><h2>Orçamento ${safe(quote.quoteNumber)}</h2><p>Cliente: ${safe(quote.clientName)}\nTelefone: ${safe(quote.clientPhone)}\nE-mail: ${safe(quote.clientEmail)}\nEmpresa: ${safe(quote.clientCompany)}\nServiço: ${safe(quote.clientVehicleOrService)}\nCriado: ${safe(formatDate(quote.createdAt))}\nLink registrado: ${safe(formatDate(quote.sentAt))}\nDisponível até: ${safe(expiresAt ? new Date(expiresAt).toLocaleString('pt-BR') : 'Ainda sem link registrado')}\nStatus do orçamento: ${safe(quote.status)} (não comprova pagamento)</p><table><thead><tr><th>Item</th><th>Qtd.</th><th>Unitário</th><th>Desconto</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table><p>Subtotal: ${safe(formatBRL(quote.subtotal))}\nDescontos: ${safe(formatBRL(quote.discountTotal))}\nTaxas: ${safe(formatBRL(quote.taxes || 0))}</p><h2>Total: ${safe(formatBRL(quote.total))}</h2><p>${safe(quote.notes)}\n${safe(quote.paymentInstructions)}</p>${userProfile?.activePlan !== 'business' ? artifactSignaturePrintHtml() : ''}</body></html>`;
+    // No app Android abre a tela de impressão do sistema (com "Salvar como PDF").
+    if (canPrintNatively()) { void printHtml(html, `Orçamento ${quote.quoteNumber}`); return; }
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) { alert('Permita abrir a janela para salvar o PDF.'); return; }
+    printWindow.document.write(html);
     printWindow.document.close();
   };
 

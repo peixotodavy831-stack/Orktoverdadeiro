@@ -23,10 +23,8 @@ export default function PrivacyDataPanel() {
       if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || 'Não foi possível gerar a exportação.');
       const blob = await response.blob();
       const name = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') || '')?.[1] || 'orkto-meus-dados.json';
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url; link.download = name; document.body.appendChild(link); link.click(); link.remove();
-      URL.revokeObjectURL(url);
+      const { saveBlob } = await import('../lib/native-shell');
+      await saveBlob(blob, name);
       setMessage({ kind: 'ok', text: 'Seus dados foram baixados.' });
     } catch (error) {
       setMessage({ kind: 'error', text: error instanceof Error ? error.message : 'Não foi possível gerar a exportação.' });

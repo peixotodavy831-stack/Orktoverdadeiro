@@ -24,8 +24,11 @@ import {
   Send,
   Eye,
   PanelRightOpen,
-  Paperclip
+  Paperclip,
+  Camera
 } from 'lucide-react';
+import { shrinkPhoto } from '../../lib/image-shrink';
+import { canCaptureWithCamera } from '../../lib/native-shell';
 import { 
   Conversation, 
   ConversationMessage, 
@@ -351,7 +354,11 @@ export default function ConversationView({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [fileNotice, setFileNotice] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
   const [fileSending, setFileSending] = useState(false);
-  const handleSendFile = async (file: File) => {
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const showCamera = canCaptureWithCamera();
+  const handleSendFile = async (picked: File) => {
+    // Foto do celular costuma passar de 5 MB: reduz antes de mandar.
+    const file = await shrinkPhoto(picked);
     const problem = whatsappOutboundFileProblem(file);
     if (problem) { setFileNotice({ kind: 'error', text: problem }); return; }
     setFileSending(true); setFileNotice({ kind: 'info', text: `Enviando ${file.name}…` });
@@ -375,6 +382,7 @@ export default function ConversationView({
     } finally {
       setFileSending(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+      if (cameraInputRef.current) cameraInputRef.current.value = '';
     }
   };
 
@@ -836,6 +844,15 @@ export default function ConversationView({
             className="orkto-product-control flex h-11 w-11 shrink-0 items-center justify-center rounded-lg disabled:opacity-50">
             {fileSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
           </button>
+          {showCamera && <>
+            <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true"
+              onChange={event => { const file = event.target.files?.[0]; if (file) void handleSendFile(file); }} />
+            <button type="button" onClick={() => cameraInputRef.current?.click()} disabled={fileSending || sendStatus === 'sending'}
+              aria-label="Tirar foto e enviar" title="Abre a câmera. A foto é reduzida antes de enviar; o texto do campo vira legenda."
+              className="orkto-product-control flex h-11 w-11 shrink-0 items-center justify-center rounded-lg disabled:opacity-50">
+              <Camera className="h-4 w-4" />
+            </button>
+          </>}
           <button type="button" onClick={() => void suggestReply()} disabled={suggesting || sendStatus === 'sending'}
             aria-label="Sugerir resposta com a WIA" title="A WIA escreve um rascunho com base nas últimas mensagens. Você revisa antes de enviar."
             className="orkto-product-control flex h-11 w-11 shrink-0 items-center justify-center rounded-lg disabled:opacity-50">

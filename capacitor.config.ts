@@ -33,6 +33,12 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: false,
   },
+  plugins: {
+    // Começa com ícones claros na barra (abertura escura); depois o site ajusta
+    // a cor conforme o tema (src/lib/native-shell.ts, plugin OrktoShell).
+    SystemBars: { style: 'DARK' },
+    PushNotifications: { presentationOptions: ['badge', 'sound', 'alert'] },
+  },
 };
 
 export default config;

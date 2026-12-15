@@ -8,9 +8,13 @@ import TodayPrototype from './components/prototype/TodayPrototype';
 import './index.css';
 import { installNativeAuthListener } from './lib/native-auth';
 import { installNativeUpdateCheck } from './lib/native-update';
+import { installNativePushListeners } from './lib/native-push';
+import { markNativeDocument } from './lib/native-shell';
 
 installNativeAuthListener();
 installNativeUpdateCheck();
+installNativePushListeners();
+markNativeDocument();
 
 const isTodayPrototype = new URLSearchParams(window.location.search).get('prototype') === 'hoje';
 

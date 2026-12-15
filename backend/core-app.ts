@@ -45,6 +45,7 @@ import { assertStagingBoundary, stagingPreviewOrigin } from './staging-boundary.
 import { logStructured } from './observability/structured-logger.js';
 import { resolvePublicAppBaseUrl } from './public-app-url.js';
 import { reserveTarget, cashForecast13Weeks } from './finance/economic-controls.js';
+import { pushDeviceRow, pushDeviceSchema } from './push-devices.js';
 
 dotenv.config();
 assertStagingBoundary(process.env);
@@ -1778,6 +1779,26 @@ app.post('/api/account/deletion-request', authenticate, async (req, res) => {
   if (error) return res.status(503).json({ error: 'Não foi possível registrar o pedido agora. Tente novamente.', category: 'persistence_unavailable' });
   return res.status(202).json({ received: true, respond_by: row.event_data.respond_by,
     message: `Recebemos seu pedido de exclusão. Vamos concluir em até ${DELETION_RESPONSE_DAYS} dias e avisar pelo seu e-mail.` });
+});
+
+// App Android: aparelho que recebe aviso de mensagem nova do WhatsApp (Firebase).
+app.post('/api/push/devices', authenticate, async (req, res) => {
+  if (!supabase) return res.status(503).json({ error: 'Notificações indisponíveis sem persistência configurada.', category: 'configuration_error' });
+  const parsed = pushDeviceSchema.safeParse(req.body || {});
+  if (!parsed.success) return res.status(400).json({ error: 'Aparelho inválido.', category: 'validation_failed' });
+  const tenant = requireTenantContext(req);
+  const { error } = await supabase.from('orkto_push_devices').upsert(pushDeviceRow(tenant.userId, parsed.data), { onConflict: 'token' });
+  if (error) return res.status(503).json({ error: 'Não foi possível ativar as notificações agora.', category: 'persistence_unavailable' });
+  return res.status(204).end();
+});
+
+app.delete('/api/push/devices', authenticate, async (req, res) => {
+  if (!supabase) return res.status(204).end();
+  const parsed = pushDeviceSchema.pick({ token: true }).safeParse(req.body || {});
+  if (!parsed.success) return res.status(400).json({ error: 'Aparelho inválido.', category: 'validation_failed' });
+  const tenant = requireTenantContext(req);
+  await supabase.from('orkto_push_devices').delete().eq('token', parsed.data.token).eq('user_id', tenant.userId);
+  return res.status(204).end();
 });
 
 // POST /api/whatsapp/webhook - Signed inbound adapter endpoint; no simulated data is accepted.

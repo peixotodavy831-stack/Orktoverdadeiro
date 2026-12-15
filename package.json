@@ -45,6 +45,7 @@
     "@capacitor/app": "^9.0.2",
     "@capacitor/browser": "^9.0.2",
     "@capacitor/core": "^9.1.1",
+    "@capacitor/push-notifications": "^9.0.2",
     "@radix-ui/react-slot": "^1.2.5",
     "@react-three/fiber": "^9.6.1",
     "@sentry/node": "^10.65.0",
