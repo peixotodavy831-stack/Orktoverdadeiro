@@ -50,6 +50,9 @@ public class MainActivity extends BridgeActivity {
             // whatsapp://, tel:, mailto:, intent:// etc.
             return true;
         }
+        // Download da APK nova: o WebView não baixa arquivos, o navegador do sistema sim.
+        String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
+        if (path.endsWith(".apk")) return true;
         String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
         String appHost = appHost();
         if (host.isEmpty() || host.equals("localhost")) return false;

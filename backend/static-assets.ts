@@ -16,5 +16,6 @@ export function mountProductionAssets(app: Express, directory: string) {
     next();
   });
   app.use(express.static(directory, { dotfiles: 'deny' }));
+  app.get('/baixar', (_req, res) => res.sendFile(path.join(directory, 'baixar.html')));
   app.get('*', (_req, res) => res.sendFile(path.join(directory, 'index.html')));
 }
