@@ -18,10 +18,12 @@ import {
 } from 'lucide-react';
 import { SavedService, Timestamp } from '../types';
 import { formatBRL, formatCurrency } from '../utils/format';
+import { missingKitItems, shouldOfferKit } from '../product/kits/ar-condicionado';
 
 interface ServicesPageProps {
   services: SavedService[];
   userId: string;
+  profession?: string;
   onPrepareWithWia?: (message: string) => void;
   onServiceAdded: (service: SavedService) => Promise<void> | void;
   onServiceUpdated: (service: SavedService) => Promise<void> | void;
@@ -30,6 +32,7 @@ interface ServicesPageProps {
 
 export default function ServicesPage({ 
   services,
+  profession,
   onPrepareWithWia,
   userId, 
   onServiceAdded, 
@@ -50,6 +53,40 @@ export default function ServicesPage({
   const [writeError, setWriteError] = useState('');
   const formRef=useRef<HTMLDivElement>(null);
   useModalFocus(isAddOpen,()=>{if(!isSubmitting)setIsAddOpen(false);},formRef);
+
+  const [kitAdding, setKitAdding] = useState(false);
+  const [kitMessage, setKitMessage] = useState('');
+  const kitItems = missingKitItems(services.map(item => item.name));
+  const offerKit = shouldOfferKit(profession, services.map(item => item.name));
+
+  // Adiciona um item por vez pela mesma rota do formulário; o que já existe com o mesmo nome é pulado.
+  const handleAddKit = async () => {
+    setKitAdding(true);
+    setWriteError('');
+    setKitMessage('');
+    let added = 0;
+    try {
+      for (const item of kitItems) {
+        await onServiceAdded({
+          id: 'sv_' + Math.random().toString(36).substring(2, 9),
+          userId,
+          name: item.name,
+          description: item.description,
+          unitPrice: item.unitPrice,
+          category: item.category,
+          createdAt: Timestamp.now(),
+          updatedAt: Timestamp.now(),
+        });
+        added += 1;
+      }
+      setKitMessage(`${added} serviços de ar-condicionado adicionados. Toque no preço de cada um para ajustar.`);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'Não foi possível salvar o kit.';
+      setWriteError(added > 0 ? `${added} serviços foram salvos antes do erro. ${reason}` : reason);
+    } finally {
+      setKitAdding(false);
+    }
+  };
 
   // Quick Inline Editing State (lets users change prices instantly on the list!)
   const [inlineEditingId, setInlineEditingId] = useState<string | null>(null);
@@ -146,6 +183,13 @@ export default function ServicesPage({
       </header>
       {writeError && <p role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-300">{writeError}</p>}
 
+      {kitMessage && <p role="status" className="mb-4 rounded-xl border border-green-500/30 bg-green-500/10 px-3 py-2 text-xs text-green-700 dark:text-green-300">{kitMessage}</p>}
+      {offerKit && <section aria-labelledby="kit-ar-title" className="mb-5 rounded-2xl border p-4 orkto-product-border">
+        <h2 id="kit-ar-title" className="text-sm font-semibold">Kit pronto de ar-condicionado</h2>
+        <p className="mt-1 max-w-xl text-sm orkto-product-muted">Adiciona {kitItems.length} serviços com preço sugerido para começar. Confira cada preço antes de mandar o primeiro orçamento.</p>
+        <ul className="mt-3 grid gap-1 text-xs orkto-product-muted sm:grid-cols-2">{kitItems.map(item => <li key={item.name} className="flex justify-between gap-3"><span>{item.name}</span><span className="font-mono">{formatBRL(item.unitPrice)}</span></li>)}</ul>
+        <button type="button" disabled={kitAdding} onClick={handleAddKit} className="mt-3 min-h-11 rounded-full bg-orange-500 px-4 text-sm font-bold text-white disabled:opacity-60">{kitAdding ? 'Adicionando…' : 'Adicionar kit'}</button>
+      </section>}
       {onPrepareWithWia && <section className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 orkto-product-border"><p className="max-w-xl text-sm orkto-product-muted">Precisa organizar uma oferta? Peça uma sugestão à WIA e revise os dados antes de cadastrar.</p><button type="button" className="min-h-11 rounded-full border px-4 orkto-product-border" onClick={() => onPrepareWithWia('Ajude a organizar uma oferta para o catálogo da minha empresa. Pergunte quais serviços ou produtos vendo, o escopo e os preços aprovados. Não invente valores nem confirme cadastros que não foram salvos.')}>Organizar com a WIA</button></section>}
       {/* Filter and Search Layout columns split */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
