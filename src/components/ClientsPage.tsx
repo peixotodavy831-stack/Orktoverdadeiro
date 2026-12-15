@@ -22,10 +22,12 @@ import {
   Pencil,
   Upload,
   Loader2,
-  RotateCcw
+  RotateCcw,
+  MessageCircle
 } from 'lucide-react';
 import { SavedClient, Quote, Timestamp } from '../types';
 import { formatBRL, formatPhone } from '../utils/format';
+import { whatsappReplyLink } from '../product/whatsapp-reply-link';
 import WiaInline from './wia/WiaInline';
 import { supabase } from '../lib/supabase';
 import { parseCsv } from '../utils/csv-import';
@@ -718,13 +720,28 @@ export default function ClientsPage({
                           </p>
                         )}
                       </div>
-                      <button
-                        onClick={() => setSelectedClientHistory(client)}
-                        className="px-2.5 py-1.5 bg-orange-50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 text-[10px] font-bold rounded-xl hover:bg-orange-100 transition-colors flex items-center gap-1 shrink-0"
-                      >
-                        <History className="w-3 h-3" />
-                        Histórico
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {whatsappReplyLink(client.phone) && (
+                          <a
+                            href={whatsappReplyLink(client.phone)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            referrerPolicy="no-referrer"
+                            aria-label={`Responder ${client.name} no WhatsApp`}
+                            className="px-2.5 py-1.5 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 text-[10px] font-bold rounded-xl hover:bg-emerald-100 transition-colors flex items-center gap-1"
+                          >
+                            <MessageCircle className="w-3 h-3" aria-hidden="true" />
+                            WhatsApp
+                          </a>
+                        )}
+                        <button
+                          onClick={() => setSelectedClientHistory(client)}
+                          className="px-2.5 py-1.5 bg-orange-50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 text-[10px] font-bold rounded-xl hover:bg-orange-100 transition-colors flex items-center gap-1 shrink-0"
+                        >
+                          <History className="w-3 h-3" />
+                          Histórico
+                        </button>
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-[11px] pt-1 border-t border-zinc-100 dark:border-zinc-800/60">
@@ -788,6 +805,20 @@ export default function ClientsPage({
                           <div className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400 font-mono font-bold">
                             <Phone className="w-3.5 h-3.5 text-zinc-400" />
                             {formatPhone(client.phone)}
+                            {whatsappReplyLink(client.phone) && (
+                              <a
+                                href={whatsappReplyLink(client.phone)!}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                referrerPolicy="no-referrer"
+                                onClick={(e) => e.stopPropagation()}
+                                aria-label={`Responder ${client.name} no WhatsApp`}
+                                title="Responder no WhatsApp"
+                                className="ml-1 inline-flex h-7 w-7 items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400"
+                              >
+                                <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                              </a>
+                            )}
                           </div>
                         </td>
 
@@ -989,6 +1020,18 @@ export default function ClientsPage({
                         </button>
                       </div>
                       <p className="text-xs text-zinc-400 font-medium font-mono mt-1.5">{formatPhone(selectedClientHistory.phone)}</p>
+                      {whatsappReplyLink(selectedClientHistory.phone) && (
+                        <a
+                          href={whatsappReplyLink(selectedClientHistory.phone)!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          referrerPolicy="no-referrer"
+                          className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700"
+                        >
+                          <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                          Responder no WhatsApp
+                        </a>
+                      )}
                     </div>
                   ) : (
                     <div className="flex-1 mr-4">

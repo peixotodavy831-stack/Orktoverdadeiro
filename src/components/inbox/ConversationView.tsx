@@ -23,7 +23,8 @@ import {
   LockKeyhole,
   Send,
   Eye,
-  PanelRightOpen
+  PanelRightOpen,
+  MessageCircle
 } from 'lucide-react';
 import { 
   Conversation, 
@@ -36,6 +37,7 @@ import {
   MessageType
 } from '../../types';
 import { formatPhone, formatBRL } from '../../utils/format';
+import { whatsappReplyLink } from '../../product/whatsapp-reply-link';
 import OrktoLogo from '../OrktoLogo';
 import { confirmedSendMessage, confirmedSendState } from '../../product/inbox-delivery-status';
 import { conversationApproval, conversationMessage, persistedMessageReceipt, mergeConversationMessages as mergeMessages } from '../../product/conversation-message';
@@ -782,6 +784,16 @@ export default function ConversationView({
           </button>
           <span id="inbox-compose-hint" className="sr-only">No celular, Enter insere uma nova linha; use o botão para enviar. No teclado, Enter solicita envio e Shift mais Enter insere uma nova linha. Aceite da solicitação não confirma entrega.</span>
         </form>
+        {(() => {
+          const whatsappLink = whatsappReplyLink(conversation.contactPhone, newMessage);
+          if (!whatsappLink) return null;
+          return <div className="mx-auto mt-2 flex max-w-2xl flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="orkto-product-muted min-w-0 flex-1 leading-5">{newMessage.trim() ? 'Abre o seu WhatsApp com este texto pronto. Você confere e toca em enviar.' : 'Abre a conversa com este cliente no seu WhatsApp.'}</span>
+            <a href={whatsappLink} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" aria-label={`Responder ${conversation.contactName} no WhatsApp`} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 font-semibold text-white transition-colors hover:bg-emerald-700">
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />Responder no WhatsApp
+            </a>
+          </div>;
+        })()}
         <p role="status" aria-live="polite" className="mx-auto mt-2 max-w-2xl text-xs text-zinc-400">{sendStatus === 'sending' ? 'Solicitando envio…' : ['accepted', 'acknowledged', 'delivered'].includes(sendStatus) ? confirmedSendMessage(sendStatus as 'accepted' | 'acknowledged' | 'delivered') : ''}</p>
       </footer>
     </div>
