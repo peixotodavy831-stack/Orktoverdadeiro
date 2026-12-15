@@ -17,3 +17,4 @@ supabase/.temp/
 # Saídas geradas por scripts de verificação visual (não versionar)
 output/
 tests/visual/artifacts/
+.deploy/
