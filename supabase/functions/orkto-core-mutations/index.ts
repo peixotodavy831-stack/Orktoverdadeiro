@@ -13,7 +13,8 @@ import { prepareTrustedRequest, WiaRequestError } from './_shared/wia-request.ts
 import { geminiTestRuntime, inspectGeminiProvider } from './_shared/wia-gemini.ts';
 import { completeMetaEmbeddedSignup, inspectMetaPhoneBinding, MetaConnectionError, metaRuntimeConfig } from './_shared/meta-connection.ts';
 import {metaConnectionStatus} from './_shared/meta-status.ts';
-import { MetaSendError, sendMetaText, sendMetaTemplate, metaSendPlan } from './_shared/meta-send.ts';
+import { MetaSendError, sendMetaText, sendMetaTemplate, metaSendPlan, markMetaMessageRead } from './_shared/meta-send.ts';
+import { MetaMediaError, downloadMetaMedia, bytesToBase64 } from './_shared/meta-media.ts';
 import { COMMERCIAL_PLANS } from './_shared/commercial-catalog.ts';
 import { asaasSandbox } from './_shared/asaas-sandbox.ts';
 import {changeSandboxSubscription} from './_shared/billing-lifecycle.ts';
@@ -181,6 +182,14 @@ Deno.serve(async (req: Request) => {
         return response(400,'VALIDATION_FAILED',requestId,undefined,origin);
       canonical={conversationId:holder.conversationId,content:holder.content.trim()};
       functionName='';eventType='channel.send.requested';argumentsForCommand={};
+    } else if (command === 'READ_WHATSAPP_MEDIA') {
+      const holder=suppliedPayload as Record<string,unknown>|null;
+      if(!holder||typeof holder!=='object'||Array.isArray(holder)||!exactKeys(holder,['conversationId','messageId'])
+        ||typeof holder.conversationId!=='string'||!UUID.test(holder.conversationId)
+        ||typeof holder.messageId!=='string'||!UUID.test(holder.messageId))
+        return response(400,'VALIDATION_FAILED',requestId,undefined,origin);
+      canonical={conversationId:holder.conversationId,messageId:holder.messageId};
+      functionName='';eventType='';argumentsForCommand={};
     } else if (command === 'UPDATE_SELF_PROFILE') {
       const parsed = personalProfileInput.safeParse(suppliedPayload);
       if (!parsed.success) return response(400, 'VALIDATION_FAILED', requestId, undefined, origin);
@@ -704,6 +713,32 @@ Deno.serve(async (req: Request) => {
       if(changed!==true)return response(404,'NOT_FOUND',requestId,undefined,origin);
       return response(200,'OK',requestId,{result:'UPDATED'},origin);
     }
+    if (command === 'READ_WHATSAPP_MEDIA') {
+      const {data:message,error:messageError}=await admin.from('orkto_messages').select('id,conversation_id,direction,metadata')
+        .eq('workspace_id',membership.workspace_id).eq('id',canonical.messageId).maybeSingle();
+      if(messageError)return response(503,'INTERNAL_ERROR',requestId,undefined,origin);
+      const media=message?.metadata?.media;
+      if(!message||message.conversation_id!==canonical.conversationId||message.direction!=='incoming'
+        ||!media||typeof media.media_id!=='string')return response(404,'NOT_FOUND',requestId,undefined,origin);
+      const {data:connection,error:connectionError}=await admin.from('orkto_channel_connections').select('id,status')
+        .eq('workspace_id',membership.workspace_id).eq('provider','meta_whatsapp_cloud').maybeSingle();
+      if(connectionError)return response(503,'INTERNAL_ERROR',requestId,undefined,origin);
+      const config=metaRuntimeConfig(Deno.env);
+      if(!connection||connection.status!=='connected'||!config)return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
+      const {data:accessToken,error:tokenError}=await admin.rpc('orkto_read_meta_token',{p_connection_id:connection.id});
+      if(tokenError||typeof accessToken!=='string'||!accessToken)return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
+      try{
+        const file=await downloadMetaMedia({mediaId:media.media_id,accessToken,graphVersion:config.graphVersion});
+        return response(200,'OK',requestId,{result:'READ',media:{mimeType:file.mimeType,size:file.size,
+          filename:typeof media.filename==='string'?media.filename:null,base64:bytesToBase64(file.bytes)}},origin);
+      }catch(error){
+        const category=error instanceof MetaMediaError?error.category:'provider_unavailable';
+        if(category==='too_large')return response(413,'MEDIA_TOO_LARGE',requestId,undefined,origin);
+        if(category==='not_found')return response(410,'MEDIA_EXPIRED',requestId,undefined,origin);
+        if(category==='authentication')return response(423,'CONFIGURATION_REQUIRED',requestId,undefined,origin);
+        return response(503,'PROVIDER_UNAVAILABLE',requestId,undefined,origin);
+      }
+    }
     if (command === 'SEND_WHATSAPP_MESSAGE') {
       const now=new Date();const nowIso=now.toISOString();
       const {data:conversation,error:conversationError}=await admin.from('orkto_conversations')
@@ -719,7 +754,7 @@ Deno.serve(async (req: Request) => {
           .eq('workspace_id',membership.workspace_id).eq('provider','meta_whatsapp_cloud').maybeSingle(),
         admin.from('orkto_whatsapp_controls').select('monthly_message_limit,monthly_cost_limit_micros,pricing_market,currency,block_on_unpriced,block_on_cost_limit,human_takeover')
           .eq('workspace_id',membership.workspace_id).maybeSingle(),
-        admin.from('orkto_messages').select('sent_at').eq('workspace_id',membership.workspace_id)
+        admin.from('orkto_messages').select('sent_at,external_event_id').eq('workspace_id',membership.workspace_id)
           .eq('conversation_id',canonical.conversationId).eq('direction','incoming')
           .order('sent_at',{ascending:false}).limit(1).maybeSingle(),
       ]);
@@ -803,6 +838,12 @@ Deno.serve(async (req: Request) => {
           p_occurred_at:accepted.acceptedAt}); } catch { /* Retain the durable reservation; never resend on uncertain acceptance. */ }
         return response(503,'PROVIDER_UNAVAILABLE',requestId,undefined,origin);
       }
+      // Melhor esforço: o cliente vê os dois tiques azuis na última mensagem dele.
+      // Falha aqui não muda o resultado do envio, que já foi aceito e gravado.
+      const lastInboundId=lastInboundResult.data?.external_event_id;
+      if(typeof lastInboundId==='string'&&lastInboundId)
+        await markMetaMessageRead({phoneNumberId:connection.phone_number_id,messageId:lastInboundId,
+          accessToken,graphVersion:config.graphVersion}).catch(()=>false);
       return response(202,'OK',requestId,{result:'ACCEPTED',status:'REQUEST_ACCEPTED',
         requestId:reservation.send_request_id,externalMessageId:accepted.externalMessageId,
         acceptedAt:accepted.acceptedAt},origin);

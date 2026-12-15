@@ -2003,6 +2003,32 @@ app.post("/api/conversations/:conversationId/send", authenticate, async (req, re
   }
 });
 
+// GET /api/conversations/:id/messages/:messageId/media
+// Abre a foto, o áudio, o vídeo ou o documento que o cliente mandou pelo WhatsApp.
+// O arquivo vem da Meta na hora, com o token da conexão; nada é guardado no ORKTO.
+const INLINE_MEDIA = /^(image\/(jpeg|png|webp|gif)|audio\/[a-z0-9.+-]+|video\/(mp4|3gpp)|application\/pdf)$/;
+app.get("/api/conversations/:conversationId/messages/:messageId/media", authenticate, async (req, res) => {
+  const uuid = z.string().uuid();
+  if (!uuid.safeParse(req.params.conversationId).success || !uuid.safeParse(req.params.messageId).success)
+    return res.status(400).json({ error: 'Mídia inválida.', category: 'VALIDATION_FAILED' });
+  const workspaceId = requireTenantContext(req).workspaceId;
+  const result = await invokeCoreMutation(req, res, { id: workspaceId }, 'READ_WHATSAPP_MEDIA',
+    { conversationId: req.params.conversationId, messageId: req.params.messageId });
+  if (!result) return;
+  const media = result.media;
+  if (!media || typeof media.base64 !== 'string')
+    return res.status(503).json({ error: 'Mídia não confirmada.', category: 'mutation_gateway_unavailable' });
+  const mime = /^[a-z]+\/[a-z0-9.+-]{1,100}$/.test(media.mimeType) ? media.mimeType : 'application/octet-stream';
+  const inline = INLINE_MEDIA.test(mime);
+  const filename = (media.filename || 'arquivo-whatsapp').replace(/[^\w.\- ]+/g, '_').slice(0, 120) || 'arquivo-whatsapp';
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${filename}"`);
+  res.type(inline ? mime : 'application/octet-stream');
+  return res.send(Buffer.from(media.base64, 'base64'));
+});
+
 // ============================================================
 // END ORKTO Swarm API Routes
 // ============================================================

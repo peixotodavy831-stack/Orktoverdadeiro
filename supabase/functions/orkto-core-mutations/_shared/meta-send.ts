@@ -98,3 +98,21 @@ export async function sendMetaTemplate(input:{
   return postMetaMessage(input,{messaging_product:'whatsapp',recipient_type:'individual',to:input.recipient,
     type:'template',template},send);
 }
+
+/** Marca a mensagem recebida como lida na Meta (tiques azuis para o cliente).
+ * Retorna true só quando a Meta confirma; nunca lança, porque é apenas cortesia. */
+export async function markMetaMessageRead(input:{phoneNumberId:string;messageId:string;accessToken:string;graphVersion:string},
+  send:typeof fetch=fetch):Promise<boolean>{
+  if(!NUMERIC_ID.test(input.phoneNumberId)||!input.messageId||input.messageId.length>400||!input.accessToken
+    ||input.accessToken.length>8192||!GRAPH_VERSION.test(input.graphVersion))return false;
+  try{
+    const response=await send(`https://graph.facebook.com/${input.graphVersion}/${input.phoneNumberId}/messages`,{
+      method:'POST',redirect:'error',signal:AbortSignal.timeout(5_000),
+      headers:{authorization:`Bearer ${input.accessToken}`,'content-type':'application/json'},
+      body:JSON.stringify({messaging_product:'whatsapp',status:'read',message_id:input.messageId}),
+    });
+    if(!response.ok)return false;
+    const body=await response.json().catch(()=>null) as {success?:unknown}|null;
+    return body?.success===true;
+  }catch{return false}
+}

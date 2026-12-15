@@ -69,3 +69,53 @@ export function metaMediaContent(notice:string,ref:MetaMediaReference):string{
  const extra=[ref.filename?`Arquivo: ${ref.filename}`:null,ref.caption?`Legenda: ${ref.caption}`:null].filter(Boolean).join('\n');
  return notice.includes(extra)?notice:`${notice}\n${extra}`;
 }
+
+const str=(value:unknown,max:number)=>typeof value==='string'&&value.trim()?value.trim().slice(0,max):null;
+const obj=(value:unknown)=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:null;
+const coordinate=(value:unknown,limit:number)=>typeof value==='number'&&Number.isFinite(value)&&Math.abs(value)<=limit?value:null;
+
+/** Tipos do WhatsApp que viram texto legível na conversa: respostas de botão e
+ * de lista, localização, contato compartilhado e reação. Assim o operador e a
+ * WIA veem o que o cliente escolheu, em vez de "tipo não suportado".
+ * Retorna null quando o tipo não tem texto (mídia e desconhecidos). */
+export function metaInboundText(item:{type:string}&Record<string,unknown>):string|null{
+ switch(item.type){
+  case 'text':return str(obj(item.text)?.body,65536);
+  case 'button':{
+   // Resposta a botão de resposta rápida de um template.
+   const button=obj(item.button);const text=str(button?.text,1024)??str(button?.payload,1024);
+   return text?`Resposta de botão: ${text}`:null;
+  }
+  case 'interactive':{
+   const interactive=obj(item.interactive);
+   const reply=obj(interactive?.button_reply)??obj(interactive?.list_reply);
+   const title=str(reply?.title,1024);if(!title)return null;
+   const description=str(reply?.description,1024);
+   return `Opção escolhida: ${title}${description?` (${description})`:''}`;
+  }
+  case 'location':{
+   const location=obj(item.location);
+   const lat=coordinate(location?.latitude,90),lng=coordinate(location?.longitude,180);
+   if(lat===null||lng===null)return null;
+   const label=[str(location?.name,300),str(location?.address,500)].filter(Boolean).join(' · ');
+   return `Localização compartilhada${label?`: ${label}`:''}\nhttps://maps.google.com/?q=${lat},${lng}`;
+  }
+  case 'contacts':{
+   const contacts=Array.isArray(item.contacts)?item.contacts.slice(0,5):[];
+   const lines=contacts.flatMap(entry=>{
+    const contact=obj(entry);if(!contact)return[];
+    const name=str(obj(contact.name)?.formatted_name,200);
+    const phones=(Array.isArray(contact.phones)?contact.phones:[]).slice(0,3)
+     .map(phone=>str(obj(phone)?.phone,40)).filter(Boolean);
+    const line=[name,...phones].filter(Boolean).join(' · ');
+    return line?[line]:[];
+   });
+   return lines.length?`Contato compartilhado:\n${lines.join('\n')}`:null;
+  }
+  case 'reaction':{
+   const emoji=str(obj(item.reaction)?.emoji,32);
+   return emoji?`Reagiu com ${emoji} a uma mensagem.`:'Removeu a reação de uma mensagem.';
+  }
+  default:return null;
+ }
+}
