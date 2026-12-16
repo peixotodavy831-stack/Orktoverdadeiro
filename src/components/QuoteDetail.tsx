@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { Quote, UserProfile, Timestamp } from '../types';
 import { formatBRL, formatPhone, formatCurrency, getCleanPhoneForWhatsApp } from '../utils/format';
+import { readWiaWhatsAppMessage, wiaWhatsAppText } from '../lib/wia-quote-message';
 import { supabase } from '../lib/supabase';
 import {artifactSignaturePrintHtml} from '../product/artifact-signature.js';
 import { completeQuotePublication, pendingQuotePublicationKey } from '../lib/quote-publication-key';
@@ -231,6 +232,9 @@ export default function QuoteDetail({
     
     let defaultMsg = `Olá *[CLIENT_NAME]*, aqui está o seu orçamento detalhado.\n\n*Resumo dos Itens:*\n${itemsSummary}\n\n*Total: [TOTAL]*\n\nClique no link abaixo para visualizar e aprovar o orçamento:\n*[LINK]*`;
     
+    const wiaMessage = readWiaWhatsAppMessage(quote.id);
+    if (wiaMessage && viewLink) return `https://wa.me/${getCleanPhoneForWhatsApp(quote.clientPhone)}?text=${encodeURIComponent(wiaWhatsAppText(wiaMessage, viewLink))}`;
+
     let text = userProfile?.whatsappTemplate || defaultMsg;
     
     text = text.replace('[CLIENT_NAME]', quote.clientName);

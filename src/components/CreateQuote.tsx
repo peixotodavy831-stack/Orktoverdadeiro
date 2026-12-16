@@ -25,6 +25,8 @@ import { Quote, QuoteItem, SavedClient, SavedService, UserProfile, Timestamp } f
 import { formatCurrency, formatBRL, formatPhone } from '../utils/format';
 import { improveQuoteCopy, QuoteTone } from '../lib/localCopywriter';
 import { supabase } from '../lib/supabase';
+import { saveWiaWhatsAppMessage } from '../lib/wia-quote-message';
+import WiaQuoteStarter, { type WiaQuoteDraft, type WiaPriceSource } from './WiaQuoteStarter';
 
 interface CreateQuoteProps {
   userProfile: UserProfile | null;
@@ -35,6 +37,7 @@ interface CreateQuoteProps {
   onQuoteCreated: (quote: Quote) => Promise<Quote>;
   onCancel: () => void;
   onClientAdded?: (client: SavedClient) => void;
+  onOpenQuote?: (quoteId: string) => void;
 }
 
 export default function CreateQuote({ 
@@ -45,9 +48,15 @@ export default function CreateQuote({
   editQuoteSource,
   onQuoteCreated, 
   onCancel,
-  onClientAdded
+  onClientAdded,
+  onOpenQuote
 }: CreateQuoteProps) {
-  const [step, setStep] = useState(1);
+  // Step 0: WIA builds the quote from a description, a pasted message or a voice note.
+  const [step, setStep] = useState(editQuoteSource || duplicateQuoteSource ? 1 : 0);
+  const [wiaDraft, setWiaDraft] = useState<WiaQuoteDraft | null>(null);
+  const [wiaPriceSources, setWiaPriceSources] = useState<Record<string, WiaPriceSource>>({});
+  const [wiaMessage, setWiaMessage] = useState('');
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -99,6 +108,33 @@ export default function CreateQuote({
   const [createdQuote, setCreatedQuote] = useState<Quote | null>(null);
 
   const [isEnhancingIndex, setIsEnhancingIndex] = useState<number | null>(null);
+
+  const applyWiaDraft = (draft: WiaQuoteDraft) => {
+    const known = draft.clientName
+      ? savedClients.find(c => c.name.trim().toLowerCase() === draft.clientName.trim().toLowerCase())
+      : undefined;
+    setClientName(known?.name || draft.clientName);
+    setClientPhone(draft.clientPhone || known?.phone || '');
+    setCustomerId(known?.id || null);
+    setClientVehicleOrService(draft.title);
+    setNotes(draft.notes);
+    if (draft.paymentInstructions) setPaymentInstructions(draft.paymentInstructions);
+    setValidValueDays(draft.validValueDays || 10);
+    const sources: Record<string, WiaPriceSource> = {};
+    setItems(draft.items.map(item => {
+      const id = crypto.randomUUID().replace(/-/g, '').substring(0, 7);
+      sources[id] = item.priceSource;
+      return { id, ...(item.catalogItemId ? { catalogItemId: item.catalogItemId } : {}), name: item.name,
+        description: item.description, quantity: item.quantity, unitPrice: item.unitPrice, discount: 0 };
+    }));
+    setWiaPriceSources(sources);
+    setWiaMessage(draft.whatsappMessage);
+    setWiaDraft(draft);
+    setErrorMessage(null);
+    // Jump straight to the items when the client is already identified.
+    setStep((known?.name || draft.clientName) && (draft.clientPhone || known?.phone) ? 2 : 1);
+  };
+
 
   const handleImproveItem = async (index: number) => {
     setIsEnhancingIndex(index);
@@ -356,6 +392,7 @@ export default function CreateQuote({
         });
       }
 
+      if (wiaMessage.trim()) saveWiaWhatsAppMessage(persistedQuote.id, wiaMessage);
       setCreatedQuote(persistedQuote);
       setStep(4);
     } catch (err: any) {
@@ -386,7 +423,7 @@ export default function CreateQuote({
             {step === 4 ? 'Proposta Comercial Pronta!' : 'Criar Nova Proposta'}
           </h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            {step === 4 ? 'Orçamento salvo; gere o link no detalhe antes de compartilhar' : `Passo ${step} de 3 - ${step === 1 ? 'Identificação do Cliente' : step === 2 ? 'Escopo & Proposta' : 'Envio & Condições Comercial'}`}
+            {step === 0 ? 'Conte o que o cliente quer e a WIA monta tudo' : step === 4 ? 'Orçamento salvo; gere o link no detalhe antes de compartilhar' : `Passo ${step} de 3 - ${step === 1 ? 'Identificação do Cliente' : step === 2 ? 'Escopo & Proposta' : 'Envio & Condições Comercial'}`}
           </p>
         </div>
         <button 
@@ -411,6 +448,25 @@ export default function CreateQuote({
               >
                 <AlertCircle className="w-4 h-4" />
                 {errorMessage}
+              </motion.div>
+            )}
+
+            {step === 0 && (
+              <motion.div key="step0" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }}>
+                <WiaQuoteStarter onDraft={applyWiaDraft} onManual={() => setStep(1)} />
+              </motion.div>
+            )}
+
+            {wiaDraft && step >= 1 && step <= 3 && (
+              <motion.div key="wia-review" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
+                className="mb-6 p-4 rounded-2xl border border-orange-500/30 bg-orange-500/5 text-sm text-zinc-700 dark:text-zinc-200 space-y-2">
+                <p className="font-bold flex items-center gap-2"><Sparkles className="w-4 h-4 text-orange-500" /> A WIA montou esta proposta. Revise e salve.</p>
+                {Object.values(wiaPriceSources).some(source => source === 'suggested') && (
+                  <p className="text-xs">Itens com <span className="font-bold text-amber-600">preço sugerido</span> não estão no seu catálogo: confira o valor.</p>
+                )}
+                {wiaDraft.missingInfo.length > 0 && (
+                  <p className="text-xs">Falta confirmar: {wiaDraft.missingInfo.join(' · ')}</p>
+                )}
               </motion.div>
             )}
 
@@ -600,7 +656,12 @@ export default function CreateQuote({
                     >
                       {/* Search Catalog Widget popup anchor */}
                       <div className="flex items-center justify-between gap-4">
-                        <span className="text-xs font-bold text-zinc-400">Item #{index + 1}</span>
+                        <span className="text-xs font-bold text-zinc-400 flex items-center gap-2">
+                          Item #{index + 1}
+                          {wiaPriceSources[item.id] === 'suggested' && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400">Preço sugerido pela WIA</span>}
+                          {wiaPriceSources[item.id] === 'missing' && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700 dark:bg-red-950/30 dark:text-red-400">Informe o preço</span>}
+                          {wiaPriceSources[item.id] === 'catalog' && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">Do catálogo</span>}
+                        </span>
                         {items.length > 1 && (
                           <button
                             type="button"
@@ -842,9 +903,24 @@ export default function CreateQuote({
                   <p className="text-zinc-400 text-xs mt-1">Orçamento número #{createdQuote.quoteNumber} para {createdQuote.clientName}</p>
                 </div>
 
-                <p className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4 text-xs text-zinc-300">
-                  O orçamento foi salvo. Abra o detalhe para gerar um link validado pelo Catálogo. Nenhuma entrega foi confirmada.
-                </p>
+                {wiaMessage ? (
+                  <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4 space-y-3">
+                    <label htmlFor="wia-whatsapp-message" className="block text-xs font-bold text-zinc-400 uppercase tracking-widest">Mensagem da WIA para o cliente</label>
+                    <textarea id="wia-whatsapp-message" value={wiaMessage} onChange={event => setWiaMessage(event.target.value)} rows={5}
+                      className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-sm text-zinc-100 focus:outline-none focus:ring-1 focus:ring-orange-500" />
+                    {onOpenQuote && (
+                      <button type="button" onClick={() => { saveWiaWhatsAppMessage(createdQuote.id, wiaMessage); onOpenQuote(createdQuote.id); }} disabled={!wiaMessage.trim()}
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold disabled:opacity-60">
+                        Abrir proposta para gerar o link e enviar
+                      </button>
+                    )}
+                    <p className="text-[11px] text-zinc-500">No detalhe, gere o link validado pelo Catálogo. O botão do WhatsApp já usa esta mensagem com o link no final.</p>
+                  </div>
+                ) : (
+                  <p className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4 text-xs text-zinc-300">
+                    O orçamento foi salvo. Abra o detalhe para gerar um link validado pelo Catálogo. Nenhuma entrega foi confirmada.
+                  </p>
+                )}
 
                 <div className="pt-4 border-t border-zinc-800 text-center">
                   <button

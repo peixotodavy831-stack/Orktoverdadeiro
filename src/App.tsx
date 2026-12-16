@@ -1191,6 +1191,7 @@ export default function App() {
                   savedServices={services}
                   duplicateQuoteSource={duplicateQuoteSource}
                   editQuoteSource={editQuoteSource}
+                  onOpenQuote={quoteId => { setSelectedQuoteId(quoteId); setCurrentView('quote_detail'); }}
                     onQuoteCreated={async (q) => {
                       const token = (await supabase.auth.getSession()).data.session?.access_token;
                       const authHeaders: Record<string, string> = { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) };

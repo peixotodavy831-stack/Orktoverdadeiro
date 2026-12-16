@@ -32,6 +32,7 @@ Sem esses passos o app funciona normalmente, só não avisa.
 
 ## 4. WIA (IA)
 - Criar a chave no Google AI Studio e colocar `GEMINI_API_KEY` (e `GEMINI_MODEL`) no servidor.
+  - Com essa chave na Vercel, liga a "WIA monta a proposta" (Nova proposta → descrever, colar mensagem ou gravar áudio). Opcional: `WIA_QUOTE_PRICE_POLICY=catalog_only` para a WIA nunca sugerir preço fora do catálogo; `WIA_QUOTE_DRAFT_ENABLED=OFF` desliga a função.
 - Aprovar tarifas de modelo e franquia de Pulsos (`model_tariffs`, `pulso_policies`) e o teto de gasto.
 
 ## 5. Pagamentos (Asaas)
