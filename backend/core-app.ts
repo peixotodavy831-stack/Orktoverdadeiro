@@ -46,6 +46,7 @@ import { logStructured } from './observability/structured-logger.js';
 import { resolvePublicAppBaseUrl } from './public-app-url.js';
 import { reserveTarget, cashForecast13Weeks } from './finance/economic-controls.js';
 import { pushDeviceRow, pushDeviceSchema } from './push-devices.js';
+import { draftQuoteWithGemini, QuoteDraftError, quoteDraftRequestSchema, quoteDrafterConfiguration } from './wiaos/quote-drafter.js';
 
 dotenv.config();
 assertStagingBoundary(process.env);
@@ -650,6 +651,42 @@ app.post('/api/wia/decide', authenticate, async (req,res)=>{
   message:parsed.data.message,...(parsed.data.sessionId?{sessionId:parsed.data.sessionId}:{}),
   ...(parsed.data.contextRefs?{contextRefs:parsed.data.contextRefs}:{})});
  if(result)res.json({success:true,...result});
+});
+
+// WIA monta a proposta: description, pasted message or voice note -> reviewable quote draft.
+// Read-only: nothing is saved or sent here; the user reviews and saves through POST /api/quotes.
+app.post('/api/wia/quote-draft', authenticate, async (req,res)=>{
+  const parsed=quoteDraftRequestSchema.safeParse(req.body);
+  if(!parsed.success)return res.status(400).json({error:parsed.error.issues[0]?.message||'Pedido inválido.',category:'VALIDATION_FAILED'});
+  const configuration=quoteDrafterConfiguration(process.env);
+  if(!configuration)return res.status(503).json({error:'A WIA ainda não está ligada neste servidor. Falta configurar a chave de IA (GEMINI_API_KEY).',category:'CONFIGURATION_REQUIRED'});
+  if(!await requireWritablePlan(req,res,'proposals'))return;
+  const db=req.authenticatedSupabase;
+  if(!db)return res.status(503).json({error:'Banco de dados indisponível.',category:'CONFIGURATION_REQUIRED'});
+  const tenant=requireTenantContext(req);
+  const [services,clients,profile]=await Promise.all([
+    db.from('services').select('id,name,description,unit_price').eq('workspace_id',tenant.workspaceId).is('archived_at',null).limit(200),
+    db.from('clients').select('name,phone').eq('workspace_id',tenant.workspaceId).is('archived_at',null).order('created_at',{ascending:false}).limit(100),
+    db.from('profiles').select('company_name,brand_name,profession,payment_info').eq('id',tenant.userId).maybeSingle(),
+  ]);
+  if(services.error||clients.error)return res.status(503).json({error:'Não foi possível carregar seu catálogo.',category:'persistence_unavailable',requestId:req.requestId});
+  const p=profile.error?null:profile.data;
+  try{
+    const draft=await draftQuoteWithGemini({
+      text:parsed.data.text, audio:parsed.data.audio as {mimeType:string;base64:string}|undefined, pricePolicy:configuration.pricePolicy,
+      catalog:(services.data||[]).map((s:any)=>({id:s.id,name:s.name,description:s.description,unitPrice:Number(s.unit_price)||0})),
+      knownClients:(clients.data||[]).map((c:any)=>({name:c.name,phone:c.phone})),
+      business:{name:p?.brand_name||p?.company_name||null,profession:p?.profession||null,paymentInfo:p?.payment_info||null},
+    },configuration);
+    logStructured('info','wia.quote_draft_ready',{requestId:req.requestId,items:draft.items.length,audio:Boolean(parsed.data.audio)});
+    return res.json({success:true,draft,pricePolicy:configuration.pricePolicy});
+  }catch(error){
+    if(error instanceof QuoteDraftError){
+      logStructured('warn','wia.quote_draft_failed',{requestId:req.requestId,category:error.category});
+      return res.status(error.status).json({error:error.message,category:error.category,requestId:req.requestId});
+    }
+    return res.status(503).json({error:'A WIA não conseguiu montar a proposta agora.',category:'INTERNAL_ERROR',requestId:req.requestId});
+  }
 });
 
 app.get('/api/wia/chat-sessions', authenticate, async (req,res) => {
