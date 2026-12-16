@@ -39,11 +39,11 @@ const navItems = [
 ];
 
 function WiaSymbol({ size = 25 }: { size?: number; surface?: 'dark' | 'light' }) {
-  return <WiaMark size={size} accentColor="#FF9F1C" />;
+  return <WiaMark size={size} accentColor="#FF5A00" />;
 }
 
 function PrototypeBadge() {
-  return <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FF9F1C]/35 bg-[#FF9F1C]/10 px-2.5 py-1 text-[10px] font-semibold text-[#9A5200]"><span className="h-1.5 w-1.5 rounded-full bg-[#FF9F1C]" />Protótipo · dados ilustrativos</span>;
+  return <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FF5A00]/35 bg-[#FF5A00]/10 px-2.5 py-1 text-[10px] font-semibold text-[#9A5200]"><span className="h-1.5 w-1.5 rounded-full bg-[#FF5A00]" />Protótipo · dados ilustrativos</span>;
 }
 
 function SectionTitle({ id, title, trailing }: { id: string; title: string; trailing?: string }) {
@@ -123,7 +123,7 @@ export default function TodayPrototype() {
         <aside className="hidden w-[228px] shrink-0 flex-col border-r border-[#E6E4E0] bg-[#FBFBFA] px-4 py-5 lg:flex">
           <div className="mb-8 flex h-10 items-center px-2">
             <div className="flex items-center gap-2.5">
-              <div className="items-start"><OrktoLogo size="sm" darkMode={false} accentColor="#FF9F1C" /><p className="mt-1 text-[8px] font-medium uppercase tracking-[0.19em] text-[#737373]">Operação comercial</p></div>
+              <div className="items-start"><OrktoLogo size="sm" darkMode={false} accentColor="#FF5A00" /><p className="mt-1 text-[8px] font-medium uppercase tracking-[0.19em] text-[#737373]">Operação comercial</p></div>
             </div>
           </div>
 
@@ -134,7 +134,7 @@ export default function TodayPrototype() {
                 {Icon ? <Icon size={17} strokeWidth={1.8} className={screen === label ? 'text-[#C66C00]' : 'text-[#777570]'} /> : <WiaSymbol size={19} />}
                 <span className="flex-1">{label}</span>
                 {count && <span className="rounded-md bg-[#ECEAE6] px-1.5 py-0.5 text-[10px] font-semibold text-[#55534F]">{count}</span>}
-                {screen === label && <span className="h-1.5 w-1.5 rounded-full bg-[#FF9F1C]" />}
+                {screen === label && <span className="h-1.5 w-1.5 rounded-full bg-[#FF5A00]" />}
               </button>
             ))}
           </nav>
@@ -156,7 +156,7 @@ export default function TodayPrototype() {
           <header className="mb-5 flex items-start justify-between gap-3 sm:mb-6">
             <div className="min-w-0">
               <div className="mb-2 flex flex-wrap items-center gap-2 lg:hidden">
-                <OrktoLogo size="sm" darkMode={false} accentColor="#FF9F1C" />
+                <OrktoLogo size="sm" darkMode={false} accentColor="#FF5A00" />
                 <span className="h-4 w-px bg-[#DDDBD6]" /><PrototypeBadge />
               </div>
               <div className="hidden lg:block mb-2"><PrototypeBadge /></div>
@@ -170,11 +170,11 @@ export default function TodayPrototype() {
             </div>
           </header>
 
-          <form onSubmit={submitCommand} className="mb-6 flex min-h-[50px] items-center gap-3 rounded-xl border border-[#E2DFD9] bg-white px-3.5 shadow-[0_1px_2px_rgba(20,20,20,0.03)] focus-within:border-[#C66C00]/60 focus-within:ring-2 focus-within:ring-[#FF9F1C]/15 sm:px-4">
+          <form onSubmit={submitCommand} className="mb-6 flex min-h-[50px] items-center gap-3 rounded-xl border border-[#E2DFD9] bg-white px-3.5 shadow-[0_1px_2px_rgba(20,20,20,0.03)] focus-within:border-[#C66C00]/60 focus-within:ring-2 focus-within:ring-[#FF5A00]/15 sm:px-4">
             <Search size={18} className="shrink-0 text-[#8B8984]" />
             <input value={command} onChange={event => setCommand(event.target.value)} placeholder="Pergunte ou peça algo à WIA..." aria-label="Comando para WIA" className="min-w-0 flex-1 bg-transparent py-3 text-[13px] text-[#252421] outline-none placeholder:text-[#898781] sm:text-sm" />
             <span className="hidden text-[10px] text-[#92908A] md:block">Ex.: quais negócios precisam de atenção?</span>
-            <button type="submit" disabled={!command.trim()} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#FF9F1C] text-[#1A1A1A] transition hover:bg-[#F3920E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95A00] disabled:cursor-not-allowed disabled:bg-[#EEECE8] disabled:text-[#AAA7A0]" aria-label="Consultar WIA"><ArrowRight size={17} /></button>
+            <button type="submit" disabled={!command.trim()} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#FF5A00] text-[#1A1A1A] transition hover:bg-[#F3920E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A95A00] disabled:cursor-not-allowed disabled:bg-[#EEECE8] disabled:text-[#AAA7A0]" aria-label="Consultar WIA"><ArrowRight size={17} /></button>
           </form>
 
           <div className="space-y-7">
@@ -195,7 +195,7 @@ export default function TodayPrototype() {
                       </div>
                       <div className="flex items-center justify-between gap-3 pl-4 sm:justify-end sm:pl-0">
                         <span className="flex items-center gap-1.5 whitespace-nowrap text-[11px] text-[#777570]"><Clock3 size={13} />{item.age}{item.amount && <><span className="text-[#C2BFB9">·</span><strong className="font-semibold text-[#383733]">{item.amount}</strong></>}</span>
-                        <button onClick={() => handlePriority(item)} className={`inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[11px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#A95A00] ${item.id === 'risk' ? 'bg-[#FF9F1C] text-[#171717] hover:bg-[#F3920E]' : 'border border-[#E5E2DC] bg-white text-[#383733] hover:bg-[#F7F6F3]'}`}>{item.action}<ChevronRight size={14} /></button>
+                        <button onClick={() => handlePriority(item)} className={`inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[11px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#A95A00] ${item.id === 'risk' ? 'bg-[#FF5A00] text-[#171717] hover:bg-[#F3920E]' : 'border border-[#E5E2DC] bg-white text-[#383733] hover:bg-[#F7F6F3]'}`}>{item.action}<ChevronRight size={14} /></button>
                       </div>
                     </div>
                   )) : (
@@ -246,7 +246,7 @@ export default function TodayPrototype() {
           { label: 'Criar', icon: Plus, action: () => setMobileNavOpen(true), primary: true },
           { label: 'Clientes', icon: Users, action: () => navigate('Clientes') },
           { label: 'WIA', icon: null, action: () => navigate('WIA') },
-        ].map(({ label, icon: Icon, action, primary }) => <button key={label} onClick={action} className="flex min-h-[54px] flex-col items-center justify-center gap-1 text-[10px] font-medium text-[#777570] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#A95A00]" aria-label={label}>{primary ? <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FF9F1C] text-[#171717]"><Plus size={20} /></span> : Icon ? <Icon size={19} strokeWidth={screen === label ? 2.2 : 1.8} className={screen === label ? 'text-[#C66C00]' : ''} /> : <WiaSymbol size={22} />}<span className={screen === label ? 'font-semibold text-[#A85A00]' : ''}>{label}</span></button>)}
+        ].map(({ label, icon: Icon, action, primary }) => <button key={label} onClick={action} className="flex min-h-[54px] flex-col items-center justify-center gap-1 text-[10px] font-medium text-[#777570] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#A95A00]" aria-label={label}>{primary ? <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FF5A00] text-[#171717]"><Plus size={20} /></span> : Icon ? <Icon size={19} strokeWidth={screen === label ? 2.2 : 1.8} className={screen === label ? 'text-[#C66C00]' : ''} /> : <WiaSymbol size={22} />}<span className={screen === label ? 'font-semibold text-[#A85A00]' : ''}>{label}</span></button>)}
       </nav>
 
       {panelOpen && <div className="fixed inset-0 z-40 flex items-end bg-black/35 p-0 xl:hidden xl:items-center xl:justify-center xl:p-5" onMouseDown={event => { if (event.target === event.currentTarget) setPanelOpen(false); }}>
@@ -262,7 +262,7 @@ export default function TodayPrototype() {
       {assignOpen && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 p-3 sm:items-center" onMouseDown={event => { if (event.target === event.currentTarget) setAssignOpen(false); }}>
         <div role="dialog" aria-modal="true" aria-label="Atribuir lead" className="w-full max-w-[390px] rounded-xl bg-white p-5 shadow-xl">
           <div className="flex items-start justify-between gap-3"><div><h2 className="text-base font-bold">Atribuir lead</h2><p className="mt-1 text-xs text-[#66645F]">Mariana Costa · WhatsApp</p></div><button onClick={() => setAssignOpen(false)} aria-label="Fechar atribuição" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-[#F1F0ED]"><X size={17} /></button></div>
-          {assigned ? <div role="status" className="mt-5 rounded-lg bg-[#E8F3EC] p-3 text-sm text-[#266943]"><strong className="block">Atribuição simulada</strong>Nenhum dado real foi alterado.</div> : <><label htmlFor="prototype-assignee" className="mt-5 block text-xs font-semibold">Responsável</label><select id="prototype-assignee" value={assignee} onChange={event => setAssignee(event.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-[#D9D6D0] bg-white px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C66C00]"><option>Davy Silva</option><option>Ana Costa</option><option>Equipe comercial</option></select><button onClick={() => setAssigned(true)} className="mt-4 min-h-11 w-full rounded-lg bg-[#FF9F1C] text-sm font-semibold text-[#171717] hover:bg-[#F3920E]">Simular atribuição</button></>}
+          {assigned ? <div role="status" className="mt-5 rounded-lg bg-[#E8F3EC] p-3 text-sm text-[#266943]"><strong className="block">Atribuição simulada</strong>Nenhum dado real foi alterado.</div> : <><label htmlFor="prototype-assignee" className="mt-5 block text-xs font-semibold">Responsável</label><select id="prototype-assignee" value={assignee} onChange={event => setAssignee(event.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-[#D9D6D0] bg-white px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C66C00]"><option>Davy Silva</option><option>Ana Costa</option><option>Equipe comercial</option></select><button onClick={() => setAssigned(true)} className="mt-4 min-h-11 w-full rounded-lg bg-[#FF5A00] text-sm font-semibold text-[#171717] hover:bg-[#F3920E]">Simular atribuição</button></>}
         </div>
       </div>}
 
@@ -307,15 +307,15 @@ function WiaPanel({ subject, result, prepared, approved, onPrepare, onApprove, o
         <p className="mt-1 text-sm font-semibold text-white">{result || subject.amount}{!result && <span className="ml-1 font-normal text-[#AAAAAA]">{isFollowUp ? 'em negociação' : 'aguarda revisão'}</span>}</p>
         {!result && <div className="mt-3 space-y-2 text-[11px] text-[#BDBDBD]"><p className="flex items-start gap-2"><Clock3 size={14} className="mt-0.5 shrink-0 text-[#FFB14A]" />{isFollowUp ? 'Sem resposta há 7 dias' : subject.age === 'Hoje' ? 'Preparada hoje pela WIA' : 'Aguardando há 12 minutos'}</p><p className="flex items-start gap-2"><FileText size={14} className="mt-0.5 shrink-0 text-[#FFB14A]" />{isFollowUp ? 'Proposta visualizada há 7 dias' : subject.detail}</p></div>}
         <p className="mt-3 rounded-lg bg-white/[0.06] p-3 text-[11px] leading-5 text-[#D0D0D0]">{result ? 'Demonstração ilustrativa. Confira os dados no registro antes de agir.' : isFollowUp ? 'Por que importa: a proposta foi visualizada, mas não houve retorno nem follow-up recente.' : 'Por que importa: esta ação pode afetar a negociação e precisa da sua revisão.'}</p>
-        {!result && !prepared && <button onClick={onPrepare} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#FF9F1C] px-3 text-xs font-semibold text-[#171717] hover:bg-[#F3920E]"><Send size={14} />{isFollowUp ? 'Preparar follow-up' : 'Preparar revisão'}</button>}
+        {!result && !prepared && <button onClick={onPrepare} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#FF5A00] px-3 text-xs font-semibold text-[#171717] hover:bg-[#F3920E]"><Send size={14} />{isFollowUp ? 'Preparar follow-up' : 'Preparar revisão'}</button>}
       </section>
 
       {prepared && <section className="rounded-xl border border-white/15 bg-[#1C1C1C] p-3.5">
         <div className="mb-3 flex items-center justify-between gap-2"><p className="text-xs font-semibold">{isFollowUp ? 'WIA preparou um follow-up' : isInternalApproval ? 'Proposta para aprovação' : 'WIA preparou uma proposta'}</p><span className="rounded-md bg-[#F3A02C]/15 px-2 py-1 text-[9px] font-semibold text-[#FFC879]">AGUARDANDO SUA REVISÃO</span></div>
         <dl className="space-y-2 text-[11px]"><div className="flex justify-between gap-4"><dt className="text-[#A6A6A6]">Para</dt><dd className="text-right font-medium">{isFollowUp ? 'João · Nova Solutions' : subject.company}</dd></div><div className="flex justify-between gap-4"><dt className="text-[#A6A6A6]">Canal</dt><dd className="text-right font-medium">{isInternalApproval ? 'Aprovação interna' : 'WhatsApp'}</dd></div></dl>
-        {editingMessage ? <label className="mt-3 block"><span className="sr-only">Editar mensagem demonstrativa</span><textarea value={message} onChange={event => setMessage(event.target.value)} rows={3} className="w-full resize-y rounded-lg border border-white/15 bg-black/30 p-3 text-[11px] leading-5 text-[#E0E0E0] outline-none focus:border-[#FF9F1C]" /></label> : <div className="mt-3 rounded-lg bg-black/30 p-3 text-[11px] leading-5 text-[#E0E0E0]">“{message}”</div>}
+        {editingMessage ? <label className="mt-3 block"><span className="sr-only">Editar mensagem demonstrativa</span><textarea value={message} onChange={event => setMessage(event.target.value)} rows={3} className="w-full resize-y rounded-lg border border-white/15 bg-black/30 p-3 text-[11px] leading-5 text-[#E0E0E0] outline-none focus:border-[#FF5A00]" /></label> : <div className="mt-3 rounded-lg bg-black/30 p-3 text-[11px] leading-5 text-[#E0E0E0]">“{message}”</div>}
         <p className="mt-2 text-[10px] leading-4 text-[#A6A6A6]">Prévia ilustrativa. Nada será enviado ou alterado neste protótipo.</p>
-        <div className="mt-3 grid grid-cols-2 gap-2"><button onClick={() => setEditingMessage(value => !value)} className="min-h-11 rounded-lg border border-white/15 px-3 text-[11px] font-semibold hover:bg-white/5">{editingMessage ? 'Salvar edição' : 'Editar texto'}</button><button onClick={onCancel} className="min-h-11 rounded-lg border border-white/15 px-3 text-[11px] font-semibold hover:bg-white/5">Cancelar</button><button onClick={onApprove} className="col-span-2 min-h-11 rounded-lg bg-[#FF9F1C] px-3 text-[11px] font-bold text-[#171717] hover:bg-[#F3920E]">Simular aprovação</button></div>
+        <div className="mt-3 grid grid-cols-2 gap-2"><button onClick={() => setEditingMessage(value => !value)} className="min-h-11 rounded-lg border border-white/15 px-3 text-[11px] font-semibold hover:bg-white/5">{editingMessage ? 'Salvar edição' : 'Editar texto'}</button><button onClick={onCancel} className="min-h-11 rounded-lg border border-white/15 px-3 text-[11px] font-semibold hover:bg-white/5">Cancelar</button><button onClick={onApprove} className="col-span-2 min-h-11 rounded-lg bg-[#FF5A00] px-3 text-[11px] font-bold text-[#171717] hover:bg-[#F3920E]">Simular aprovação</button></div>
       </section>}
 
       {approved && <div role="status" className="flex items-start gap-2.5 rounded-lg border border-[#55B879]/25 bg-[#55B879]/10 p-3 text-[11px] leading-5 text-[#D7F2E0]"><Check size={15} className="mt-0.5 shrink-0 text-[#77D397]" /><span><strong className="block">Demonstração concluída</strong>Nenhuma ação real foi executada.</span></div>}

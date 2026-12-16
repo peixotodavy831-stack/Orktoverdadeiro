@@ -42,7 +42,7 @@ export function buildQuoteEmail(input: { subject: string; message: string; link:
   const hasPlaceholder = message.includes('[LINK]');
   const text = hasPlaceholder ? message.split('[LINK]').join(input.link) : `${message}\n\n${input.link}`;
   const safeLink = escapeHtml(input.link);
-  const anchor = `<a href="${safeLink}" style="color:#FF9F1C;font-weight:bold">${safeLink}</a>`;
+  const anchor = `<a href="${safeLink}" style="color:#FF5A00;font-weight:bold">${safeLink}</a>`;
   const body = message.split('[LINK]').map(escapeHtml).join(anchor).replace(/\n/g, '<br/>');
   const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#222;line-height:1.6">`
     + `<p>${body}</p>`

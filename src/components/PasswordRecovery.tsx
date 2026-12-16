@@ -45,15 +45,15 @@ export default function PasswordRecovery({ onComplete }: { onComplete: () => voi
       <h1 id="recovery-heading" className="text-2xl font-semibold">Definir nova senha</h1>
       <p className="text-sm leading-6 text-zinc-400">Use uma senha única, preferencialmente gerada pelo seu gerenciador de senhas.</p>
       {message && <p role={complete ? 'status' : 'alert'} className="text-sm leading-6">{message}</p>}
-      {complete ? <button autoFocus type="button" onClick={leave} className="min-h-11 w-full rounded-full bg-[#FF9F1C] px-5 text-sm font-semibold text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF9F1C]">Voltar para entrar</button> :
+      {complete ? <button autoFocus type="button" onClick={leave} className="min-h-11 w-full rounded-full bg-[#FF5A00] px-5 text-sm font-semibold text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF5A00]">Voltar para entrar</button> :
         <form onSubmit={submit} aria-busy={pending} className="space-y-4">
           {!needsSignOut && <>
-            <label className="block text-sm">Nova senha<input autoFocus type="password" name="new-password" autoComplete="new-password" required minLength={12} maxLength={256} value={password} onChange={event => setPassword(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 focus:border-[#FF9F1C] focus:outline-none" /></label>
-            <label className="block text-sm">Confirmar nova senha<input type="password" name="confirm-password" autoComplete="new-password" required minLength={12} maxLength={256} value={confirmation} onChange={event => setConfirmation(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 focus:border-[#FF9F1C] focus:outline-none" /></label>
+            <label className="block text-sm">Nova senha<input autoFocus type="password" name="new-password" autoComplete="new-password" required minLength={12} maxLength={256} value={password} onChange={event => setPassword(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 focus:border-[#FF5A00] focus:outline-none" /></label>
+            <label className="block text-sm">Confirmar nova senha<input type="password" name="confirm-password" autoComplete="new-password" required minLength={12} maxLength={256} value={confirmation} onChange={event => setConfirmation(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 focus:border-[#FF5A00] focus:outline-none" /></label>
             <p className="text-xs text-zinc-400">Pelo menos 12 caracteres. A política do servidor também será verificada.</p>
           </>}
-          <button disabled={pending} type="submit" className="min-h-11 w-full rounded-full bg-[#FF9F1C] px-5 text-sm font-semibold text-black disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF9F1C]">{pending ? 'Confirmando…' : needsSignOut ? 'Encerrar sessões' : 'Salvar nova senha'}</button>
-          {!pending && !needsSignOut && <button type="button" onClick={leave} className="min-h-11 w-full rounded-full border border-zinc-700 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FF9F1C]">Voltar para entrar</button>}
+          <button disabled={pending} type="submit" className="min-h-11 w-full rounded-full bg-[#FF5A00] px-5 text-sm font-semibold text-black disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF5A00]">{pending ? 'Confirmando…' : needsSignOut ? 'Encerrar sessões' : 'Salvar nova senha'}</button>
+          {!pending && !needsSignOut && <button type="button" onClick={leave} className="min-h-11 w-full rounded-full border border-zinc-700 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FF5A00]">Voltar para entrar</button>}
         </form>}
     </section>
   </main>;

@@ -129,3 +129,15 @@ test('build do app gera pacote de atualização e a Vercel o publica', async () 
   assert.match(java, /BAD_HASH/);
   assert.match(java, /BAD_ENTRY/);
 });
+
+test('carrossel de cards: o da frente fica inteiro e os outros recuam', async () => {
+  const { stackStyle } = await import('../src/product/ui/stack-carousel.tsx');
+  const front = stackStyle(0, false);
+  assert.equal(front.opacity, 1);
+  assert.equal(front.zIndex, 10);
+  const next = stackStyle(1, false);
+  assert.ok(next.opacity < 1 && next.zIndex < front.zIndex);
+  assert.match(next.transform, /scale\(0\.920\)/);
+  assert.equal(stackStyle(5, false).zIndex, stackStyle(2, false).zIndex);
+  assert.doesNotMatch(stackStyle(1, true).transform, /rotateY/);
+});
