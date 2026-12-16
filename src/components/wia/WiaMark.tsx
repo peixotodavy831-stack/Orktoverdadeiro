@@ -4,7 +4,7 @@ interface WiaMarkProps {
   accentColor?: string;
 }
 
-export default function WiaMark({ className = '', size = 28, accentColor = '#FF8A00' }: WiaMarkProps) {
+export default function WiaMark({ className = '', size = 28, accentColor = '#FF5A00' }: WiaMarkProps) {
   return (
     <span
       className={`inline-flex shrink-0 items-center justify-center ${className}`}

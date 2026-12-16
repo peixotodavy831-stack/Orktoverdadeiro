@@ -129,7 +129,7 @@ export function ConversationItem({
       }`}
     >
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#FF9F1C] to-black flex items-center justify-center text-black font-bold text-sm shrink-0">
+        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#FF5A00] to-black flex items-center justify-center text-black font-bold text-sm shrink-0">
           {initials}
         </div>
         <div className="flex-1 min-w-0">

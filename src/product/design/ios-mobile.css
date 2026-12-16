@@ -1,0 +1,103 @@
+/* Camada "estilo iPhone" do celular (até 1023px). Desktop não muda.
+   Regra das cores: no escuro, laranja só forte (ícone, texto, botão principal).
+   Laranja transparente sobre fundo escuro vira marrom, então seleção e desabilitado usam cinza. */
+@media (max-width: 1023px) {
+  :root { --ios-group: #ffffff; --ios-sheet: #f2f2f7; --ios-sep: rgba(60, 60, 67, .18); --ios-gray: #8e8e93; }
+  :root.dark { --ios-group: #2c2c2e; --ios-sheet: #1c1c1e; --ios-sep: rgba(84, 84, 88, .6); }
+
+  /* ---- Barra de cima: logo da ORKTO no centro, tema à direita ---- */
+  .orkto-glass-shell .orkto-app-bar {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center;
+    height: calc(52px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 8px 0;
+    background: var(--orkto-glass-canvas); border-bottom: .5px solid var(--ios-sep);
+    -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
+  }
+  .orkto-app-bar-slot { width: 44px; height: 44px; }
+  .orkto-app-bar-brand { justify-self: center; padding: 0 8px; -webkit-tap-highlight-color: transparent; }
+  .orkto-app-bar-brand img:first-child { width: 26px !important; height: 26px !important; }
+  .orkto-app-bar-brand img + img { width: 78px !important; }
+  .orkto-app-bar-brand > span > span { gap: 8px; }
+  .orkto-app-bar-actions { justify-self: end; }
+  .orkto-app-bar-actions button { width: 44px; height: 44px; border-radius: 22px; color: var(--orkto-text-secondary); }
+  .orkto-app-bar-actions button:active { background: var(--orkto-surface-2); }
+
+  /* ---- Barra de abas: sem pílula, ativo em laranja forte, inativo cinza ---- */
+  .orkto-glass-shell .orkto-mobile-dock { background: var(--orkto-glass-canvas); border-top: .5px solid var(--ios-sep); }
+  .orkto-mobile-dock > div { height: 54px; }
+  .orkto-mobile-dock button { min-height: 50px; gap: 3px; font-size: 10.5px; font-weight: 500; color: var(--ios-gray); }
+  .orkto-mobile-dock button[aria-current="page"] { color: var(--orkto-brand-text) !important; font-weight: 600; }
+  .orkto-tab-icon { width: auto; height: 26px; border-radius: 0; background: transparent !important; }
+  .orkto-tab-icon svg { width: 25px; height: 25px; }
+  .orkto-tab:active .orkto-tab-icon { background: transparent; opacity: .6; }
+
+  /* ---- Folha "Mais" no estilo Ajustes do iPhone ---- */
+  .orkto-glass-shell .orkto-mobile-sheet.orkto-ios-sheet,
+  .orkto-mobile-sheet.orkto-ios-sheet {
+    max-height: calc(100dvh - env(safe-area-inset-top) - 12px); height: calc(100dvh - env(safe-area-inset-top) - 12px);
+    padding: 0; border: 0; border-radius: 14px 14px 0 0;
+    background: var(--ios-sheet); color: var(--orkto-text-primary);
+    box-shadow: 0 -8px 32px rgba(0, 0, 0, .35); -webkit-backdrop-filter: none; backdrop-filter: none;
+    animation: ios-sheet-in .32s cubic-bezier(.32, .72, 0, 1) both;
+  }
+  @keyframes ios-sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+  .orkto-ios-grabber { width: 36px; height: 5px; margin: 6px auto 0; border-radius: 3px; background: var(--ios-gray); opacity: .5; }
+  .orkto-ios-sheet-head { display: grid; grid-template-columns: 72px minmax(0, 1fr) 72px; align-items: center; height: 48px; padding: 0 8px; }
+  .orkto-ios-sheet-head h2 { margin: 0; text-align: center; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+  .orkto-ios-text-button { justify-self: end; min-height: 44px; padding: 0 8px; font-size: 17px; font-weight: 400; color: var(--orkto-brand-text); }
+  .orkto-ios-sheet-body { padding: 0 16px calc(24px + env(safe-area-inset-bottom)); }
+
+  .orkto-ios-directory { display: flex; flex-direction: column; gap: 0; }
+  .orkto-ios-search { margin: 4px 0 16px; }
+  .orkto-ios-search-field { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 0 0 10px; border-radius: 10px; background: rgba(118, 118, 128, .24); }
+  html:not(.dark) .orkto-ios-search-field { background: rgba(118, 118, 128, .12); }
+  .orkto-mobile-sheet .orkto-ios-search-field input { min-height: 40px; width: 100%; padding: 0; font-size: 17px; color: var(--orkto-text-primary); background: transparent !important; border: 0 !important; box-shadow: none !important; }
+  .orkto-ios-search-field input::placeholder { color: var(--ios-gray); }
+
+  .orkto-ios-primary {
+    display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; margin-bottom: 24px;
+    border-radius: 12px; background: var(--orkto-brand); color: #000; font-size: 17px; font-weight: 600; -webkit-tap-highlight-color: transparent;
+  }
+  .orkto-ios-primary:active { filter: brightness(.9); }
+
+  .orkto-ios-group { margin-bottom: 24px; }
+  .orkto-ios-group-title { margin: 0 0 6px 16px; font-size: 13px; font-weight: 400; text-transform: uppercase; letter-spacing: .01em; color: var(--ios-gray); }
+  .orkto-mobile-sheet .orkto-ios-list,
+  .orkto-mobile-sheet .orkto-navigation-directory .orkto-ios-list { display: block; margin: 0; padding: 0; list-style: none; overflow: hidden; border-radius: 12px; background: var(--ios-group); }
+  .orkto-ios-list > li { position: relative; }
+  .orkto-ios-list > li + li::before { content: ""; position: absolute; top: 0; right: 0; left: 57px; height: .5px; background: var(--ios-sep); }
+  .orkto-mobile-sheet .orkto-ios-row {
+    display: flex; align-items: center; gap: 14px; width: 100%; min-height: 50px; padding: 0 12px 0 14px;
+    text-align: left; font-size: 17px; font-weight: 400; color: var(--orkto-text-primary); background: transparent; -webkit-tap-highlight-color: transparent;
+  }
+  .orkto-mobile-sheet .orkto-ios-row:active { background: var(--orkto-surface-3); }
+  .orkto-mobile-sheet .orkto-ios-row:disabled { opacity: .5; }
+  .orkto-ios-row-icon { display: grid; place-items: center; flex: none; width: 29px; height: 29px; border-radius: 7px; color: #fff; }
+  .orkto-ios-row-icon svg { width: 17px; height: 17px; }
+  .orkto-mobile-sheet .orkto-ios-row .orkto-ios-row-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+  .orkto-mobile-sheet .orkto-ios-row[aria-current="page"] .orkto-ios-row-label { font-weight: 600; }
+  .orkto-ios-row-value { font-size: 15px; color: var(--ios-gray); }
+  .orkto-ios-chevron { flex: none; color: var(--ios-gray); opacity: .6; }
+  .orkto-mobile-sheet .orkto-ios-row-danger { justify-content: center; gap: 8px; color: #ff453a; font-weight: 400; }
+  html:not(.dark) .orkto-mobile-sheet .orkto-ios-row-danger { color: #ff3b30; }
+}
+
+/* ---- Hoje: bloco de Pulsos vira um cartão compacto, sem texto espremido ---- */
+@media (max-width: 1023px) {
+  .orkto-today .today-pulso-counter {
+    display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; align-items: start;
+    margin-top: 16px; padding: 14px 16px 8px; border: 1px solid var(--orkto-border); border-radius: 16px; background: var(--orkto-surface-1);
+  }
+  .dark .orkto-today .today-pulso-counter { background: #1c1c1e; border-color: rgba(255, 255, 255, .08); }
+  .orkto-today .today-pulso-counter > svg { grid-row: 1 / span 2; width: 36px; height: 36px; padding: 8px; border-radius: 10px; background: var(--orkto-surface-2); }
+  .orkto-today .today-pulso-counter > div { grid-column: 2; }
+  .orkto-today .today-pulso-counter h3 { font-size: 13px; font-weight: 500; color: var(--orkto-text-secondary); }
+  .orkto-today .today-pulso-counter .today-pulso-about { display: none; }
+  .orkto-today .today-primary-action { white-space: nowrap; gap: 8px; font-weight: 600; }
+  .orkto-today .today-pulso-counter p { font-size: 14px; line-height: 1.4; overflow-wrap: normal; }
+  .orkto-today .today-pulso-counter .today-pulso-status { font-size: 16px; }
+  .orkto-today .today-pulso-link { grid-column: 2; justify-self: start; min-height: 40px; margin: 2px 0 0; font-size: 15px; font-weight: 500; }
+}
+
+@media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
+  .orkto-mobile-sheet.orkto-ios-sheet { animation: none; }
+}

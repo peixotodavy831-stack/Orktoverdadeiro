@@ -669,9 +669,9 @@ export default function CreateQuote({
                           type="button"
                           onClick={() => handleImproveItem(index)}
                           disabled={isEnhancingIndex === index}
-                          className="px-3 py-1.5 bg-orange-500/10 text-[#FF9F1C] hover:bg-orange-500/20 border border-orange-500/20 rounded-xl text-[10px] font-bold flex items-center gap-1.5 transition-all disabled:opacity-40"
+                          className="px-3 py-1.5 bg-orange-500/10 text-[#FF5A00] hover:bg-orange-500/20 border border-orange-500/20 rounded-xl text-[10px] font-bold flex items-center gap-1.5 transition-all disabled:opacity-40"
                         >
-                          <Sparkles className="w-3.5 h-3.5 text-[#FF9F1C] animate-pulse" />
+                          <Sparkles className="w-3.5 h-3.5 text-[#FF5A00] animate-pulse" />
                           {isEnhancingIndex === index ? 'Aprimorando texto...' : 'Aprimorar este item'}
                         </button>
                         <span className="text-[10px] text-zinc-400 italic">Conversão baseada em copy de alta relevância</span>

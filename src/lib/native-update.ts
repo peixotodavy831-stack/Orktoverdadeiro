@@ -51,7 +51,7 @@ function showBanner(latest: AppVersionManifest) {
   const update = document.createElement('button');
   update.type = 'button';
   update.textContent = 'Atualizar';
-  update.style.cssText = 'min-height:40px;padding:0 16px;border:0;border-radius:10px;background:#FF8A00;color:#0B0B0B;font:600 14px/1 inherit;font-family:inherit';
+  update.style.cssText = 'min-height:40px;padding:0 16px;border:0;border-radius:10px;background:#FF5A00;color:#0B0B0B;font:600 14px/1 inherit;font-family:inherit';
   update.onclick = () => {
     const url = new URL(latest.apk, shareOrigin()).toString();
     // O WebView não baixa arquivos; o navegador do sistema baixa e o Android instala por cima.

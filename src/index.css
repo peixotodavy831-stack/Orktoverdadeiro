@@ -9,6 +9,7 @@
 @import "./product/design/mobile-operations.css";
 @import "./product/design/app-mobile.css";
 @import "./product/design/wia-chat.css";
+@import "./product/design/ios-mobile.css";
 @source not "../.tmp-safe-build-*/**";
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -18,7 +19,7 @@
   --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   
-  --color-brand-orange: #FF8A00;
+  --color-brand-orange: #FF5A00;
   --color-brand-dark: #0B0B0D;
   --color-brand-gray: #1A1A1A;
 }

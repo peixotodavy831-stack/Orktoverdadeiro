@@ -21,7 +21,7 @@
 .orkto-prompt-model { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 12px; background: var(--orkto-glass-soft); font-weight: 600; }
 .orkto-prompt-review { color: var(--orkto-text-secondary); }
 .orkto-prompt-send { position: absolute; right: 6px; bottom: 6px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--orkto-brand); color: var(--orkto-brand-on-fill); }
-.orkto-prompt-send:disabled { opacity: .45; cursor: not-allowed; }
+.orkto-prompt-send:disabled { background: var(--orkto-surface-3); color: var(--orkto-text-muted); cursor: not-allowed; }
 .orkto-prompt-hint { margin-top: 10px; color: var(--orkto-text-secondary); font-size: 11px; line-height: 1.6; text-align: center; }
 .orkto-quota-banner { display: flex; align-items: flex-start; gap: 12px; padding: 20px; border: 1px solid var(--orkto-glass-edge); border-radius: 16px; background: var(--orkto-glass-fill); color: var(--orkto-text-primary); }
 .orkto-quota-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 10px; background: var(--orkto-glass-soft); color: var(--orkto-brand-text); }

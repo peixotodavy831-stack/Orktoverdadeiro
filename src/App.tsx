@@ -1085,8 +1085,9 @@ export default function App() {
       {/* Main Content Workspace viewport */}
       <main id="orkto-main" className={`relative flex h-full min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto ${currentView==='wia'?'wia-main':''}`}>
         <div className={`orkto-app-bar sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b px-3 orkto-product-border orkto-product-surface text-zinc-900 dark:text-white lg:hidden ${currentView === 'conversation' ? 'hidden' : ''}`}>
-          <button type="button" onClick={() => setCurrentView('dashboard')} aria-label="ORKTO, ir para Hoje" className="orkto-app-bar-brand flex min-h-11 items-center gap-3 rounded-lg pr-2"><OrktoLogo size="sm" showSlogan={false} onlyO={true} /><span className="orkto-app-bar-title text-[17px] font-semibold tracking-[-0.01em]">{appBarTitle}</span></button>
-          <div className="flex items-center gap-2">
+          <span className="orkto-app-bar-slot" aria-hidden="true" />
+          <button type="button" onClick={() => setCurrentView('dashboard')} aria-label={`ORKTO, ir para Hoje. Tela atual: ${appBarTitle}`} className="orkto-app-bar-brand flex min-h-11 items-center justify-center rounded-lg"><OrktoLogo size="sm" showSlogan={false} onlyO={false} darkMode={darkMode} /><span className="orkto-app-bar-title sr-only">{appBarTitle}</span></button>
+          <div className="orkto-app-bar-actions flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setDarkMode(value => !value)}
