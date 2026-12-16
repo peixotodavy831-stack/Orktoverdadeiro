@@ -75,3 +75,31 @@ test('APK nova declara câmera, notificações e plugin próprio', async () => {
   const version = JSON.parse(await readFile('public/download/app-version.json', 'utf8'));
   assert.equal(Number(/versionCode (\d+)/.exec(gradle)?.[1]), version.versionCode);
 });
+
+test('app com telas dentro da APK: chamadas do servidor vão para o endereço público', async () => {
+  const { toServerUrl, publicOrigin, DEFAULT_PUBLIC_ORIGIN } = await import('../src/lib/native-api-base.ts');
+  assert.equal(toServerUrl('/api/health', 'https://orkto.vercel.app'), 'https://orkto.vercel.app/api/health');
+  assert.equal(toServerUrl('/download/app-version.json', 'https://x.test'), 'https://x.test/download/app-version.json');
+  assert.equal(toServerUrl('/icons/a.png', 'https://x.test'), '/icons/a.png');
+  assert.equal(toServerUrl('https://outro.test/api/x', 'https://x.test'), 'https://outro.test/api/x');
+  assert.equal(publicOrigin(''), DEFAULT_PUBLIC_ORIGIN);
+  assert.equal(publicOrigin('https://app.orkto.test/qualquer/caminho'), 'https://app.orkto.test');
+  assert.equal(publicOrigin('http://inseguro.test'), DEFAULT_PUBLIC_ORIGIN);
+  assert.equal(publicOrigin('lixo'), DEFAULT_PUBLIC_ORIGIN);
+});
+
+test('puxar para atualizar: resistência e limite de disparo', async () => {
+  const { pullDistance, shouldRefresh, PULL_MAX } = await import('../src/lib/use-pull-to-refresh.ts');
+  assert.equal(pullDistance(-10), 0);
+  assert.equal(pullDistance(40), 20);
+  assert.equal(pullDistance(10_000), PULL_MAX);
+  assert.equal(shouldRefresh(10), false);
+  assert.equal(shouldRefresh(40), true);
+});
+
+test('capacitor: telas dentro da APK por padrão, site remoto só se pedido', async () => {
+  const source = await readFile('capacitor.config.ts', 'utf8');
+  assert.match(source, /ORKTO_SHELL_MODE/);
+  assert.match(source, /'dist-app'/);
+  assert.match(source, /androidScheme: 'https'/);
+});

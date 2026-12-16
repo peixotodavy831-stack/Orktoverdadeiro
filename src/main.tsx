@@ -6,15 +6,18 @@ import App from './App.tsx';
 import ErrorBoundary from './components/ErrorBoundary';
 import TodayPrototype from './components/prototype/TodayPrototype';
 import './index.css';
+import { installNativeApiBase, isBundledApp } from './lib/native-api-base';
 import { installNativeAuthListener } from './lib/native-auth';
 import { installNativeUpdateCheck } from './lib/native-update';
 import { installNativePushListeners } from './lib/native-push';
-import { markNativeDocument } from './lib/native-shell';
+import { installOfflineNotice, markNativeDocument } from './lib/native-shell';
 
+installNativeApiBase();
 installNativeAuthListener();
 installNativeUpdateCheck();
 installNativePushListeners();
 markNativeDocument();
+if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', () => installOfflineNotice(), { once: true }); else installOfflineNotice();
 
 const isTodayPrototype = new URLSearchParams(window.location.search).get('prototype') === 'hoje';
 
@@ -58,7 +61,7 @@ createRoot(document.getElementById('root')!).render(
 );
 
 // PWA: registra o service worker mínimo (só tela "sem conexão"). Apenas em produção.
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if ('serviceWorker' in navigator && import.meta.env.PROD && !isBundledApp()) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => undefined);
   });

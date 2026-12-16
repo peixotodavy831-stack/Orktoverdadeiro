@@ -1,0 +1,94 @@
+/* Camada "app de verdade" do celular (até 1023px). Desktop não muda.
+   Princípios: um título por tela, barra de abas fixa e sólida na zona do polegar,
+   alvos de 48px, textos de 16px nos campos, sem texto de sistema na frente da tarefa.
+   Valores vêm dos tokens (tokens.css); nada de cor solta. */
+@media (max-width: 1023px) {
+  /* ---- Barra de cima: marca + título da tela ---- */
+  .orkto-app-bar { height: 56px; padding-inline: 16px 8px; background: var(--orkto-surface-1); border-bottom-color: var(--orkto-border); }
+  .orkto-app-bar-brand { min-width: 0; }
+  .orkto-app-bar-brand svg { flex: none; }
+  .orkto-app-bar-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--orkto-text-primary); }
+  /* "Mais" na barra de abas já abre o menu: o hambúrguer era o mesmo botão duas vezes. */
+  .orkto-app-bar-menu { display: none; }
+
+  /* ---- Barra de abas: fixa, sólida, largura total, respeita o gesto do Android ---- */
+  .orkto-glass-shell .orkto-mobile-dock {
+    inset-inline: 0; bottom: 0; max-width: none; margin: 0; width: 100%;
+    border: 0; border-top: 1px solid var(--orkto-border); border-radius: 0;
+    background: var(--orkto-surface-1);
+    -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .dark .orkto-glass-shell .orkto-mobile-dock { background: var(--orkto-surface-1); }
+  .orkto-mobile-dock > div { height: 64px; padding-inline: 4px; }
+  .orkto-mobile-dock button { min-height: 56px; gap: 2px; font-size: 11px; letter-spacing: .01em; -webkit-tap-highlight-color: transparent; }
+  .orkto-tab-icon { display: grid; place-items: center; width: 56px; height: 30px; border-radius: 15px; transition: background-color .18s ease; }
+  .orkto-tab[aria-current="page"] .orkto-tab-icon { background: color-mix(in srgb, var(--orkto-brand) 20%, transparent); }
+  .orkto-tab:active .orkto-tab-icon { background: var(--orkto-surface-2); }
+  .orkto-tab-badge {
+    position: absolute; top: -3px; right: 6px; min-width: 18px; height: 18px; padding-inline: 5px; border-radius: 9px;
+    display: grid; place-items: center; background: var(--orkto-brand); color: var(--orkto-brand-on-fill);
+    font-size: 11px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+    box-shadow: 0 0 0 2px var(--orkto-surface-1);
+  }
+  /* A barra agora ocupa o fim da tela: o conteúdo precisa de folga igual à altura dela. */
+  .orkto-glass-shell .orkto-workspace-content:not(:has(.orkto-inbox-view)) { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .orkto-inbox-view:not([data-nav-hidden="true"]) .orkto-inbox-list { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+
+  /* ---- Lista de conversas ---- */
+  .orkto-inbox-list { padding: 8px 0 0; }
+  .orkto-list-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* segue no leitor de tela */
+  .orkto-list-header { display: none; } /* o título já está na barra de cima; atualizar = puxar a lista */
+  .orkto-inbox-list > label { margin-inline: 12px; }
+  .orkto-inbox-list > label:first-of-type input { min-height: 48px; border-radius: 24px; padding-left: 44px; }
+  .orkto-inbox-list > label:first-of-type svg { left: 16px; }
+  .orkto-inbox-list > label.mt-2 { margin-top: 8px; }
+  .orkto-inbox-list > label.mt-2 select { min-height: 40px; border-radius: 20px; width: auto; max-width: 100%; padding-inline: 16px; font-size: 14px; }
+  .orkto-inbox-list > ul { margin-top: 8px; border-top: 1px solid var(--orkto-border); }
+  .orkto-inbox-list > ul > li > button { min-height: 76px; padding: 12px 16px; border-radius: 0; gap: 14px; align-items: center; }
+  .orkto-inbox-list > ul > li > button:active { background: var(--orkto-surface-2); }
+  .orkto-row-avatar { width: 52px; height: 52px; font-size: 18px; flex: none; }
+  .orkto-row-name { font-size: 16px; font-weight: 600; }
+  .orkto-row-time { font-size: 12px; }
+  .orkto-row-preview { font-size: 14px; margin-top: 2px; color: var(--orkto-text-secondary); }
+  .orkto-row-meta { margin-top: 6px; }
+  [data-unread="true"] .orkto-row-name, [data-unread="true"] .orkto-row-time { color: var(--orkto-text-primary); font-weight: 700; }
+  [data-unread="true"] .orkto-row-preview { color: var(--orkto-text-primary); font-weight: 500; }
+  [data-unread="true"] .orkto-row-time { color: var(--orkto-brand-text); }
+
+  /* Puxar para atualizar */
+  .orkto-ptr { display: grid; place-items: center; overflow: hidden; color: var(--orkto-brand-text); transition: height .18s ease; }
+  .orkto-ptr[data-active="false"] { height: 0 !important; }
+  .orkto-ptr svg { opacity: .9; }
+  .orkto-ptr[data-refreshing="true"] svg { animation: orkto-spin .8s linear infinite; }
+  @keyframes orkto-spin { to { transform: rotate(360deg); } }
+
+  /* ---- Conversa ---- */
+  .orkto-inbox-conversation > header { background: var(--orkto-surface-1); border-bottom-color: var(--orkto-border); }
+  .orkto-thread-avatar { width: 40px; height: 40px; font-size: 13px; }
+  .orkto-thread-phone { font-family: inherit; white-space: nowrap; color: var(--orkto-text-secondary); font-size: 12px; }
+  .orkto-sender-avatar { display: none; } /* iniciais repetidas em cada balão eram ruído */
+  .orkto-msg-time { font-family: inherit; opacity: .8; }
+  .orkto-inbox-conversation [class*="max-w-[75%]"] { max-width: 84%; }
+  .orkto-inbox-conversation > footer { background: var(--orkto-surface-1); border-top: 1px solid var(--orkto-border); padding: 8px 8px max(8px, env(safe-area-inset-bottom)); }
+  .orkto-composer { gap: 4px; padding: 4px; border-radius: 28px; align-items: flex-end; }
+  .orkto-composer > button { height: 44px; width: 44px; border-radius: 22px; flex: none; }
+  .orkto-composer > button[type="submit"] { height: 48px; width: 48px; border-radius: 24px; }
+  .orkto-composer-input { min-height: 44px; border-radius: 22px; }
+  .orkto-composer-input::placeholder { color: var(--orkto-text-secondary); }
+
+  /* ---- Entrada de tela: desliza da direita ao abrir a conversa, como em app ---- */
+  .orkto-inbox-conversation { animation: orkto-slide-in .24s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes orkto-slide-in { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
+}
+
+/* Faixa de sem internet (DOM puro, vem de src/lib/native-shell.ts) */
+#orkto-offline-notice {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 2147483000; padding: calc(6px + env(safe-area-inset-top)) 16px 6px;
+  background: var(--orkto-warning, #ad7400); color: #fff; font: 600 13px/1.3 Inter, system-ui, sans-serif; text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orkto-inbox-conversation { animation: none; }
+  .orkto-ptr[data-refreshing="true"] svg { animation-duration: 2s; }
+}

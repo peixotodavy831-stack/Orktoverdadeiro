@@ -5,6 +5,7 @@ import { OrktoIcon } from '../icons/orkto-icon';
 import { quickCreateItems, getActiveNavigationId } from './navigation-config';
 import type { ProductView } from '../types';
 import {NavigationDirectory} from './navigation-directory-view';
+import { hapticTap } from '../../lib/native-shell';
 
 interface MobileNavigationProps {
   currentView: ProductView;
@@ -13,6 +14,8 @@ interface MobileNavigationProps {
   onMenuOpenChange: (open: boolean) => void;
   onSignOut: () => void;
   onQuickCreate?: (id: string, view: ProductView) => void;
+  /** Selo numérico por aba (ex.: mensagens não lidas em Conversas). */
+  badges?: Record<string, number>;
 }
 
 const dock = [
@@ -24,7 +27,7 @@ const dock = [
 ];
 
 
-export function MobileNavigation({ currentView, onNavigate, menuOpen, onMenuOpenChange, onSignOut, onQuickCreate }: MobileNavigationProps) {
+export function MobileNavigation({ currentView, onNavigate, menuOpen, onMenuOpenChange, onSignOut, onQuickCreate, badges }: MobileNavigationProps) {
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const quickRef = useRef<HTMLDivElement>(null);
@@ -51,9 +54,10 @@ export function MobileNavigation({ currentView, onNavigate, menuOpen, onMenuOpen
         <div className="mx-auto grid h-16 max-w-xl grid-cols-5 items-center px-2">
           {dock.map(item => {
             const active = activeId === item.id;
-            if (item.id === 'more') return <button key={item.id} type="button" onClick={() => onMenuOpenChange(true)} aria-label="Mais módulos" aria-haspopup="dialog" aria-expanded={menuOpen} aria-current={moreActive ? 'page' : undefined} style={moreActive ? {color: 'var(--orkto-brand-text)'} : undefined} className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-xs orkto-product-muted"><MoreHorizontal size={21} aria-hidden="true" /><span>Mais</span></button>;
-            return <button key={item.id} type="button" onClick={() => item.view && navigate(item.view)} aria-current={active ? 'page' : undefined} aria-label={item.label} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] ${active ? 'font-semibold' : 'orkto-product-muted'}`} style={active ? { color: 'var(--orkto-brand-text)' } : undefined}>
-              {item.icon && <OrktoIcon name={item.icon} size={21} />}
+            if (item.id === 'more') return <button key={item.id} type="button" onClick={() => { hapticTap(); onMenuOpenChange(true); }} aria-label="Mais módulos" aria-haspopup="dialog" aria-expanded={menuOpen} aria-current={moreActive ? 'page' : undefined} style={moreActive ? {color: 'var(--orkto-brand-text)'} : undefined} className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-xs orkto-product-muted"><MoreHorizontal size={21} aria-hidden="true" /><span>Mais</span></button>;
+            const badge = badges?.[item.id] ?? 0;
+            return <button key={item.id} type="button" onClick={() => { if (!item.view) return; if (!active) hapticTap(); navigate(item.view); }} aria-current={active ? 'page' : undefined} aria-label={badge > 0 ? `${item.label}, ${badge} não lida${badge === 1 ? '' : 's'}` : item.label} className={`orkto-tab relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] ${active ? 'font-semibold' : 'orkto-product-muted'}`} style={active ? { color: 'var(--orkto-brand-text)' } : undefined}>
+              {item.icon && <span className="orkto-tab-icon relative"><OrktoIcon name={item.icon} size={22} />{badge > 0 && <span aria-hidden="true" className="orkto-tab-badge">{badge > 99 ? '99+' : badge}</span>}</span>}
               <span>{item.label}</span>
               {active && <span className="sr-only">Selecionado</span>}
             </button>;

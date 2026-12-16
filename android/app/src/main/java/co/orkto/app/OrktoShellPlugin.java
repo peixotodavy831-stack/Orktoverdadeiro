@@ -13,6 +13,7 @@ import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.Window;
 import android.webkit.WebView;
@@ -33,6 +34,7 @@ import java.io.OutputStream;
  * No site, ficam em window.Capacitor.Plugins.OrktoShell (veja src/lib/native-shell.ts).
  *
  * - info: diz se as notificações push estão configuradas nesta APK (google-services.json).
+ * - haptic: vibração leve ao trocar de aba.
  * - setSystemBars: pinta a faixa da barra de status e da barra de navegação com a cor do tema.
  * - printHtml: abre a impressão do Android (inclui "Salvar como PDF") para orçamentos.
  * - saveFile: salva um arquivo (PDF, foto, planilha) em Downloads e abre com o app certo,
@@ -50,6 +52,20 @@ public class OrktoShellPlugin extends Plugin {
         ret.put("pushConfigured", googleAppId != 0);
         ret.put("sdk", Build.VERSION.SDK_INT);
         call.resolve(ret);
+    }
+
+    /** Vibração leve do próprio sistema (respeita a configuração do aparelho). */
+    @PluginMethod
+    public void haptic(PluginCall call) {
+        boolean confirm = "confirm".equals(call.getString("kind", "tick"));
+        getActivity().runOnUiThread(() -> {
+            View view = getActivity().getWindow().getDecorView();
+            int constant = confirm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ? HapticFeedbackConstants.CONFIRM
+                : HapticFeedbackConstants.CLOCK_TICK;
+            view.performHapticFeedback(constant);
+            call.resolve();
+        });
     }
 
     @PluginMethod

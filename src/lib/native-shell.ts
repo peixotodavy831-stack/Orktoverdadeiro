@@ -11,6 +11,7 @@ type Listener = { remove: () => Promise<void> | void };
 type OrktoShellPlugin = {
   info?: () => Promise<{ pushConfigured?: boolean; sdk?: number }>;
   setSystemBars?: (opts: { color: string; dark: boolean }) => Promise<void>;
+  haptic?: (opts: { kind: 'tick' | 'confirm' }) => Promise<void>;
   printHtml?: (opts: { html: string; jobName: string }) => Promise<void>;
   saveFile?: (opts: { data: string; filename: string; mimeType: string }) => Promise<{ savedTo: 'downloads' | 'app'; opened: boolean }>;
 };
@@ -177,4 +178,37 @@ export async function printHtml(html: string, jobName: string): Promise<boolean>
   const shell = shellPlugin();
   if (!shell?.printHtml) return false;
   try { await shell.printHtml({ html, jobName }); return true; } catch { return false; }
+}
+
+// ---------- Toque (vibração leve) ----------
+
+/** Vibração curta ao trocar de aba ou concluir algo. Só no app Android; no navegador não faz nada. */
+export function hapticTap(kind: 'tick' | 'confirm' = 'tick'): void {
+  const shell = shellPlugin();
+  if (!shell?.haptic) return;
+  void shell.haptic({ kind }).catch(() => undefined);
+}
+
+// ---------- Aviso de internet ----------
+
+let offlineInstalled = false;
+
+/** Faixa fina "Sem internet" enquanto o aparelho estiver offline. Funciona no app e no navegador. */
+export function installOfflineNotice(doc: Document = document): void {
+  if (offlineInstalled || typeof window === 'undefined') return;
+  offlineInstalled = true;
+  const id = 'orkto-offline-notice';
+  const sync = () => {
+    const existing = doc.getElementById(id);
+    if (navigator.onLine) { existing?.remove(); return; }
+    if (existing) return;
+    const bar = doc.createElement('div');
+    bar.id = id;
+    bar.setAttribute('role', 'status');
+    bar.textContent = 'Sem internet. Mostrando o que já carregou.';
+    doc.body.appendChild(bar);
+  };
+  window.addEventListener('online', sync);
+  window.addEventListener('offline', sync);
+  sync();
 }
