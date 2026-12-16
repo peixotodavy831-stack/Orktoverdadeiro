@@ -17,3 +17,7 @@ supabase/.temp/
 # Saídas geradas por scripts de verificação visual (não versionar)
 output/
 tests/visual/artifacts/
+.deploy/
+
+# Telas do app Android (geradas por npm run android:web)
+dist-app/

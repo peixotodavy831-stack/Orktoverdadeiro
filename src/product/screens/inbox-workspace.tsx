@@ -2,6 +2,8 @@ import {updateConversationDraft, type ConversationDrafts} from '../adapters/conv
 import {useInboxUpdates} from '../adapters/use-inbox-updates';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, Search, X } from 'lucide-react';
+import { usePullToRefresh } from '../../lib/use-pull-to-refresh';
+import { hapticTap } from '../../lib/native-shell';
 import { ConversationAssistance } from '../ui/conversation-assistance';
 import {whatsappReplyDraft} from '../whatsapp-reply-draft';
 import ConversationView from '../../components/inbox/ConversationView';
@@ -21,6 +23,8 @@ interface InboxWorkspaceProps {
   onOpenDeal: (dealId: string) => void;
   onOpenSettings: () => void;
   onRefresh?: () => Promise<void>;
+  /** Total de mensagens não lidas, para o selo da aba Conversas. */
+  onUnreadChange?: (total: number) => void;
   onOpenWia?: (message:string) => void;
 }
 
@@ -88,7 +92,7 @@ function ContextPanel({ conversation, onClose, onOpenDeal, accessToken, onOpenWi
   </aside>;
 }
 
-export default function InboxWorkspace({ currentView, accessToken, selectedConversationId, initialReplyDraft, onInitialReplyDraftApplied, onOpenConversation, onBackToInbox, onOpenDeal, onOpenSettings, onRefresh, onOpenWia }: InboxWorkspaceProps) {
+export default function InboxWorkspace({ currentView, accessToken, selectedConversationId, initialReplyDraft, onInitialReplyDraftApplied, onOpenConversation, onBackToInbox, onOpenDeal, onOpenSettings, onRefresh, onOpenWia, onUnreadChange }: InboxWorkspaceProps) {
   const updates=useInboxUpdates(accessToken);
   const updateMode=useRef(updates.mode);updateMode.current=updates.mode;
   const [listState, setListState] = useState<{ status: ProductRequestState; data: InboxConversationView[]; message?: string }>({ status: 'loading', data: [] });
@@ -165,10 +169,16 @@ export default function InboxWorkspace({ currentView, accessToken, selectedConve
     return true;
   }), [conversations, filter, query]);
 
+  useEffect(() => {
+    if (listState.status === 'success') onUnreadChange?.(conversations.reduce((sum, item) => sum + Number(item.unread_count || 0), 0));
+  }, [conversations, listState.status, onUnreadChange]);
+
+  const listRef = useRef<HTMLElement>(null);
   const refresh = async () => {
     await loadConversations();
     await onRefresh?.();
   };
+  const pull = usePullToRefresh(listRef, refresh, () => hapticTap('confirm'));
 
   const openContext = () => {
     if (window.matchMedia('(min-width: 1440px)').matches) setContextOpen(value => !value);
@@ -177,9 +187,10 @@ export default function InboxWorkspace({ currentView, accessToken, selectedConve
 
   return <section className="orkto-inbox-view orkto-product" data-mobile-detail={mobileDetail ? 'true' : 'false'} data-nav-hidden={mobileDetail ? 'true' : 'false'} aria-label="Central de Conversas">
     <div className="orkto-inbox-layout" data-context-open={contextOpen ? 'true' : 'false'}>
-      <aside className="orkto-inbox-list min-h-0 overflow-y-auto border-r p-3 orkto-product-border orkto-product-surface" aria-label="Conversas">
-        <p role="status" className="mb-3 text-xs orkto-product-muted">{updates.mode==='events'?'Atualização por eventos':updates.mode==='connecting'?'Conectando atualização de conversas…':'Atualização periódica · use Atualizar para consultar agora'}</p>
-        <div className="mb-3 flex items-center justify-between gap-2 px-1"><div><p className="text-[10px] font-semibold uppercase tracking-[0.14em] orkto-product-subtle">Atendimento</p><h1 className="mt-1 text-xl font-semibold">Central de Conversas</h1></div><button type="button" disabled={listState.status === 'loading'} onClick={() => void refresh()} aria-label="Atualizar conversas" className="flex h-11 w-11 items-center justify-center rounded-lg orkto-product-muted hover:bg-[var(--orkto-surface-2)] disabled:cursor-not-allowed disabled:opacity-50"><RefreshCw size={16} className={listState.status === 'loading' ? 'animate-spin' : ''} /></button></div>
+      <aside ref={listRef} className="orkto-inbox-list min-h-0 overflow-y-auto border-r p-3 orkto-product-border orkto-product-surface" aria-label="Conversas">
+        <div className="orkto-ptr" aria-hidden="true" data-active={pull.distance > 0 || pull.refreshing ? 'true' : 'false'} data-refreshing={pull.refreshing ? 'true' : 'false'} style={{ height: pull.distance }}><RefreshCw size={18} /></div>
+        <p role="status" className="orkto-list-status mb-3 text-xs orkto-product-muted">{updates.mode==='events'?'Atualização por eventos':updates.mode==='connecting'?'Conectando atualização de conversas…':'Atualização periódica · use Atualizar para consultar agora'}</p>
+        <div className="orkto-list-header mb-3 flex items-center justify-between gap-2 px-1"><div><p className="orkto-list-eyebrow text-[10px] font-semibold uppercase tracking-[0.14em] orkto-product-subtle">Atendimento</p><h1 className="mt-1 text-xl font-semibold">Central de Conversas</h1></div><button type="button" disabled={listState.status === 'loading'} onClick={() => void refresh()} aria-label="Atualizar conversas" className="flex h-11 w-11 items-center justify-center rounded-lg orkto-product-muted hover:bg-[var(--orkto-surface-2)] disabled:cursor-not-allowed disabled:opacity-50"><RefreshCw size={16} className={listState.status === 'loading' ? 'animate-spin' : ''} /></button></div>
         <label className="relative block"><span className="sr-only">Buscar conversas</span><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 orkto-product-subtle" /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar conversa" className="orkto-product-control min-h-11 w-full rounded-lg pl-9 pr-3 text-sm" /></label>
         <label className="mt-2 block"><span className="sr-only">Filtrar conversas</span><select value={filter} onChange={event => setFilter(event.target.value as PriorityFilter)} className="orkto-product-control min-h-11 w-full rounded-lg px-3 text-xs"><option value="all">Todas as conversas</option><option value="unread">Não lidas</option><option value="priority">Prioritárias</option></select></label>
         {listState.status === 'loading' && <div className="mt-3"><LoadingState rows={5} label="Carregando conversas" /></div>}
@@ -192,9 +203,9 @@ export default function InboxWorkspace({ currentView, accessToken, selectedConve
           {visible.map(item => {
             const active = item.id === selectedConversationId;
             const urgent = ['urgent', 'high'].includes(String(item.priority || '').toLowerCase());
-            return <li key={item.id}><button type="button" onClick={() => onOpenConversation(item.id)} aria-current={active ? 'true' : undefined} aria-label={`${item.contact_name || 'Conversa sem nome'}, ${item.source_channel || 'canal não informado'}${Number(item.unread_count || 0) ? `, ${item.unread_count} não lida` : ''}, prioridade ${priorityLabel(item.priority)}, ${formatRelativeTime(item.last_message_at)}`} className={`flex min-h-[76px] w-full gap-3 rounded-lg px-2.5 py-3 text-left transition-colors ${active ? 'orkto-product-nav-active' : 'hover:bg-[var(--orkto-surface-2)]'}`}>
-              <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-xs font-semibold orkto-product-border orkto-product-surface-muted">{(item.contact_name || 'C').trim().slice(0, 1).toUpperCase()}{Number(item.unread_count || 0) > 0 && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 orkto-product-border" style={{ background: 'var(--orkto-brand)' }} aria-label="Tem mensagem não lida" />}</span>
-              <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="truncate text-[13px] font-semibold">{item.contact_name || 'Conversa sem nome'}</span><span className="shrink-0 text-[10px] orkto-product-subtle" title={item.last_message_at ? new Date(item.last_message_at).toLocaleString('pt-BR') : undefined}>{formatRelativeTime(item.last_message_at)}</span></span><span className="mt-1 block truncate text-xs orkto-product-muted">{item.last_message || 'Sem mensagem recente'}</span><span className="mt-2 flex flex-wrap items-center gap-1.5"><span className="rounded-full border px-2 py-0.5 text-[10px] orkto-product-border orkto-product-muted">{item.source_channel || 'Canal não informado'}</span>{item.priority && <StatusBadge tone={priorityTone(item.priority)}>{priorityLabel(item.priority)}</StatusBadge>}{Number(item.unread_count || 0) > 0 && <span className="text-[10px] font-medium orkto-product-muted">{item.unread_count} não lida{Number(item.unread_count) === 1 ? '' : 's'}</span>}{urgent && <span className="sr-only">Prioritária: {reasonsOf(item as InboxConversationView).join(', ') || 'classificada pelo servidor'}</span>}</span></span>
+            return <li key={item.id}><button type="button" data-unread={Number(item.unread_count || 0) > 0 ? 'true' : 'false'} onClick={() => onOpenConversation(item.id)} aria-current={active ? 'true' : undefined} aria-label={`${item.contact_name || 'Conversa sem nome'}, ${item.source_channel || 'canal não informado'}${Number(item.unread_count || 0) ? `, ${item.unread_count} não lida` : ''}, prioridade ${priorityLabel(item.priority)}, ${formatRelativeTime(item.last_message_at)}`} className={`flex min-h-[76px] w-full gap-3 rounded-lg px-2.5 py-3 text-left transition-colors ${active ? 'orkto-product-nav-active' : 'hover:bg-[var(--orkto-surface-2)]'}`}>
+              <span className="orkto-row-avatar relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-xs font-semibold orkto-product-border orkto-product-surface-muted">{(item.contact_name || 'C').trim().slice(0, 1).toUpperCase()}{Number(item.unread_count || 0) > 0 && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 orkto-product-border" style={{ background: 'var(--orkto-brand)' }} aria-label="Tem mensagem não lida" />}</span>
+              <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="orkto-row-name truncate text-[13px] font-semibold">{item.contact_name || 'Conversa sem nome'}</span><span className="orkto-row-time shrink-0 text-[10px] orkto-product-subtle" title={item.last_message_at ? new Date(item.last_message_at).toLocaleString('pt-BR') : undefined}>{formatRelativeTime(item.last_message_at)}</span></span><span className="orkto-row-preview mt-1 block truncate text-xs orkto-product-muted">{item.last_message || 'Sem mensagem recente'}</span><span className="orkto-row-meta mt-2 flex flex-wrap items-center gap-1.5"><span className="orkto-row-channel rounded-full border px-2 py-0.5 text-[10px] orkto-product-border orkto-product-muted">{item.source_channel || 'Canal não informado'}</span>{item.priority && <StatusBadge tone={priorityTone(item.priority)}>{priorityLabel(item.priority)}</StatusBadge>}{Number(item.unread_count || 0) > 0 && <span className="text-[10px] font-medium orkto-product-muted">{item.unread_count} não lida{Number(item.unread_count) === 1 ? '' : 's'}</span>}{urgent && <span className="sr-only">Prioritária: {reasonsOf(item as InboxConversationView).join(', ') || 'classificada pelo servidor'}</span>}</span></span>
             </button></li>;
           })}
         </ul>}

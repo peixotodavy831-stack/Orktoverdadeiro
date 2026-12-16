@@ -45,6 +45,7 @@ import { assertStagingBoundary, stagingPreviewOrigin } from './staging-boundary.
 import { logStructured } from './observability/structured-logger.js';
 import { resolvePublicAppBaseUrl } from './public-app-url.js';
 import { reserveTarget, cashForecast13Weeks } from './finance/economic-controls.js';
+import { pushDeviceRow, pushDeviceSchema } from './push-devices.js';
 
 dotenv.config();
 assertStagingBoundary(process.env);
@@ -126,11 +127,13 @@ app.set('trust proxy', 1);
 
 const configuredOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map(origin => origin.trim()).filter(Boolean);
 const allowedOrigins = process.env.APP_ENV === 'staging'
-  ? [...configuredOrigins, process.env.APP_URL, stagingPreviewOrigin(process.env)].filter((origin): origin is string => Boolean(origin))
+  ? [...configuredOrigins, process.env.APP_URL, stagingPreviewOrigin(process.env), 'https://localhost'].filter((origin): origin is string => Boolean(origin))
   : [
       'http://localhost:3000', 'http://localhost:4173', 'http://localhost:5173',
       'https://orktoverdeiro.vercel.app', 'https://orkto.co', 'https://www.orkto.co',
       'https://orkto.vercel.app', 'https://project-ao409.vercel.app',
+      // App Android com as telas dentro da APK (Capacitor, androidScheme https).
+      'https://localhost',
       ...configuredOrigins,
     ];
 
@@ -1780,6 +1783,26 @@ app.post('/api/account/deletion-request', authenticate, async (req, res) => {
     message: `Recebemos seu pedido de exclusão. Vamos concluir em até ${DELETION_RESPONSE_DAYS} dias e avisar pelo seu e-mail.` });
 });
 
+// App Android: aparelho que recebe aviso de mensagem nova do WhatsApp (Firebase).
+app.post('/api/push/devices', authenticate, async (req, res) => {
+  if (!supabase) return res.status(503).json({ error: 'Notificações indisponíveis sem persistência configurada.', category: 'configuration_error' });
+  const parsed = pushDeviceSchema.safeParse(req.body || {});
+  if (!parsed.success) return res.status(400).json({ error: 'Aparelho inválido.', category: 'validation_failed' });
+  const tenant = requireTenantContext(req);
+  const { error } = await supabase.from('orkto_push_devices').upsert(pushDeviceRow(tenant.userId, parsed.data), { onConflict: 'token' });
+  if (error) return res.status(503).json({ error: 'Não foi possível ativar as notificações agora.', category: 'persistence_unavailable' });
+  return res.status(204).end();
+});
+
+app.delete('/api/push/devices', authenticate, async (req, res) => {
+  if (!supabase) return res.status(204).end();
+  const parsed = pushDeviceSchema.pick({ token: true }).safeParse(req.body || {});
+  if (!parsed.success) return res.status(400).json({ error: 'Aparelho inválido.', category: 'validation_failed' });
+  const tenant = requireTenantContext(req);
+  await supabase.from('orkto_push_devices').delete().eq('token', parsed.data.token).eq('user_id', tenant.userId);
+  return res.status(204).end();
+});
+
 // POST /api/whatsapp/webhook - Signed inbound adapter endpoint; no simulated data is accepted.
 app.post("/api/whatsapp/webhook", async (req, res) => {
   try {
@@ -2001,6 +2024,73 @@ app.post("/api/conversations/:conversationId/send", authenticate, async (req, re
     console.error(`[ERRO] ${req.method} ${req.path}:`, error);
     res.status(500).json({ error: 'Erro ao enviar mensagem.' });
   }
+});
+
+// POST /api/conversations/:id/send-media
+// Envia foto, áudio, vídeo ou documento para o cliente (só dentro da janela de 24 h da Meta).
+const sendMediaSchema = z.object({
+  filename: z.string().trim().min(1).max(240),
+  mimeType: z.string().trim().min(3).max(120),
+  base64: z.string().min(4).max(7_000_000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+  caption: z.string().trim().max(1024).optional(),
+  idempotencyKey: z.string().trim().min(8).max(200).optional(),
+}).strict();
+app.post("/api/conversations/:conversationId/send-media", authenticate, async (req, res) => {
+  if (!supabase) return res.status(503).json({ error: 'Envio indisponível sem persistência configurada.', category: 'configuration_error' });
+  const parsed = sendMediaSchema.safeParse(req.body);
+  if (!parsed.success || !z.string().uuid().safeParse(req.params.conversationId).success)
+    return res.status(400).json({ error: 'Arquivo inválido.', category: 'VALIDATION_FAILED' });
+  try {
+    const { conversationId } = req.params;
+    const workspaceId = requireTenantContext(req).workspaceId;
+    const { data: conversation, error } = await supabase.from('orkto_conversations').select('id').eq('id', conversationId).eq('workspace_id', workspaceId).maybeSingle();
+    if (error) throw error;
+    if (!conversation) return res.status(404).json({ error: 'Conversa não encontrada.' });
+    if (process.env.ORKTO_EXTERNAL_MESSAGING_ENABLED !== 'true') {
+      const audit = await invokeCoreMutation(req, res, { id: workspaceId }, 'AUDIT_MESSAGE_CONFIGURATION_REQUIRED', { conversationId });
+      if (!audit) return;
+      return res.status(503).json({ error: 'Canal de saída não configurado. O arquivo não foi enviado.',
+        status: 'CONFIGURATION_REQUIRED', category: 'channel_not_configured' });
+    }
+    req.headers['x-idempotency-key'] = parsed.data.idempotencyKey || crypto.randomUUID();
+    const result = await invokeCoreMutation(req, res, { id: workspaceId }, 'SEND_WHATSAPP_MEDIA', {
+      conversationId, filename: parsed.data.filename, mimeType: parsed.data.mimeType,
+      base64: parsed.data.base64, caption: parsed.data.caption || null,
+    });
+    if (!result) return;
+    return res.status(result.result === 'REPLAY' ? 200 : 202).json({ status: result.status || 'REQUEST_ACCEPTED',
+      requestId: result.requestId, externalMessageId: result.externalMessageId, acceptedAt: result.acceptedAt,
+      delivered: result.status === 'DELIVERED', replay: result.result === 'REPLAY' });
+  } catch (error) {
+    console.error(`[ERRO] ${req.method} ${req.path}:`, error);
+    res.status(500).json({ error: 'Erro ao enviar arquivo.' });
+  }
+});
+
+// GET /api/conversations/:id/messages/:messageId/media
+// Abre a foto, o áudio, o vídeo ou o documento que o cliente mandou pelo WhatsApp.
+// O arquivo vem da Meta na hora, com o token da conexão; nada é guardado no ORKTO.
+const INLINE_MEDIA = /^(image\/(jpeg|png|webp|gif)|audio\/[a-z0-9.+-]+|video\/(mp4|3gpp)|application\/pdf)$/;
+app.get("/api/conversations/:conversationId/messages/:messageId/media", authenticate, async (req, res) => {
+  const uuid = z.string().uuid();
+  if (!uuid.safeParse(req.params.conversationId).success || !uuid.safeParse(req.params.messageId).success)
+    return res.status(400).json({ error: 'Mídia inválida.', category: 'VALIDATION_FAILED' });
+  const workspaceId = requireTenantContext(req).workspaceId;
+  const result = await invokeCoreMutation(req, res, { id: workspaceId }, 'READ_WHATSAPP_MEDIA',
+    { conversationId: req.params.conversationId, messageId: req.params.messageId });
+  if (!result) return;
+  const media = result.media;
+  if (!media || typeof media.base64 !== 'string')
+    return res.status(503).json({ error: 'Mídia não confirmada.', category: 'mutation_gateway_unavailable' });
+  const mime = /^[a-z]+\/[a-z0-9.+-]{1,100}$/.test(media.mimeType) ? media.mimeType : 'application/octet-stream';
+  const inline = INLINE_MEDIA.test(mime);
+  const filename = (media.filename || 'arquivo-whatsapp').replace(/[^\w.\- ]+/g, '_').slice(0, 120) || 'arquivo-whatsapp';
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${filename}"`);
+  res.type(inline ? mime : 'application/octet-stream');
+  return res.send(Buffer.from(media.base64, 'base64'));
 });
 
 // ============================================================
