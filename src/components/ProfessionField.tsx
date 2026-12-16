@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 const professions = [
+  ['Ar-condicionado', 'Ar-condicionado e refrigeração'],
   ['Oficina', 'Oficina Mecânica'],
   ['Serviços Gerais', 'Serviços Gerais'],
   ['Advogado', 'Advogado'],

@@ -1329,6 +1329,7 @@ export default function App() {
                 <ServicesPage onPrepareWithWia={message => {setWiaInitialMessage(message);setCurrentView('wia');}}
                   services={services}
                   userId={user.uid}
+                  profession={userProfile?.profession}
                    onServiceAdded={async (newService) => {
                      const result = await requestWorkspaceApi('/api/catalog', { method: 'POST', headers: { 'x-idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ name: newService.name, description: newService.description || null, unitPrice: newService.unitPrice, category: newService.category }) });
                      setServices(current => [mapApiService(result.data, user.uid), ...current]);
