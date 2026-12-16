@@ -30,9 +30,8 @@ export default function WhatsAppMediaAttachment({ conversationId, messageId, med
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
       urlRef.current = url; setObjectUrl(url);
       if (kind === 'document') {
-        const link = document.createElement('a');
-        link.href = url; link.download = media.filename || 'arquivo-whatsapp'; link.rel = 'noopener';
-        document.body.appendChild(link); link.click(); link.remove();
+        const { saveBlob } = await import('../../lib/native-shell');
+        await saveBlob(blob, media.filename || 'arquivo-whatsapp');
       }
       setState('ready');
     } catch (cause) {

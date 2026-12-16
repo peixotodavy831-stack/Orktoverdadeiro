@@ -7,6 +7,7 @@
 @import "./product/design/product-refinement.css";
 @import "./brand-access.css";
 @import "./product/design/mobile-operations.css";
+@import "./product/design/app-mobile.css";
 @import "./product/design/wia-chat.css";
 @source not "../.tmp-safe-build-*/**";
 
@@ -60,4 +61,22 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* App Android (classe posta por src/lib/native-shell.ts): sem jeito de navegador.
+   Sem o "flash" azul ao tocar, sem o puxar-e-esticar da página, sem menu de
+   copiar link ao segurar botões. Textos e campos continuam selecionáveis. */
+.orkto-native {
+  -webkit-tap-highlight-color: transparent;
+}
+.orkto-native body {
+  overscroll-behavior: none;
+}
+.orkto-native :is(button, nav, [role="button"], [role="tab"], a) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.orkto-native img {
+  -webkit-touch-callout: none;
 }

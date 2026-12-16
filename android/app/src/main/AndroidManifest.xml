@@ -32,6 +32,17 @@
 
         </activity>
 
+        <!-- Notificações push (Firebase): ícone branco, cor da marca e canal "Mensagens". -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_orkto" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/colorAccent" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="mensagens" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -46,6 +57,11 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Tirar foto direto da conversa e anexar (pedida só quando a pessoa toca em "Câmera"). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Android 13+: avisar quando chega mensagem nova no WhatsApp. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Android 11+: permite achar navegador (Custom Tabs), WhatsApp, telefone e e-mail -->
     <queries>
@@ -67,6 +83,9 @@
         <intent>
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="mailto" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />

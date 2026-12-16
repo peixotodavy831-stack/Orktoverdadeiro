@@ -27,6 +27,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Plugin próprio (barras do sistema, salvar arquivos, saber se o push está ativo).
+        registerPlugin(OrktoShellPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
 

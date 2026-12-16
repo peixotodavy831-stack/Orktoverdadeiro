@@ -228,7 +228,7 @@ export default function QuotesPage({
   };
 
   return (
-    <div className="space-y-8 select-none">
+    <div className="orkto-quotes-page space-y-6 select-none">
       <p className="rounded-xl border border-orange-300 p-4 text-sm text-orange-700 dark:text-orange-300">Os orçamentos são excluídos 14 dias após a geração do link. Abra cada orçamento para baixar os dados ou prorrogar no Pro e Business.</p>
       {quotes.some(q => q.retentionExpiresAt && new Date(q.retentionExpiresAt).getTime() - Date.now() < 3 * 86400000) && <p role="alert" className="font-bold text-orange-600">Há orçamentos com exclusão prevista nos próximos 3 dias. Baixe os arquivos para guardá-los.</p>}
       {/* Header section with top stats and new button */}
@@ -238,11 +238,11 @@ export default function QuotesPage({
             <span className="p-1 bg-orange-500/10 text-orange-400 border border-orange-500/20 rounded-lg">
               <FileText className="w-5 h-5" />
             </span>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight uppercase font-display">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight sm:uppercase font-display">
               Gestão de Orçamentos
             </h1>
           </div>
-          <p className="text-xs text-zinc-400">
+          <p className="hidden text-xs text-zinc-400 sm:block">
             Acompanhe o funil comercial de suas propostas, links digitais registrados e as taxas de fechamento em tempo real.
           </p>
         </div>

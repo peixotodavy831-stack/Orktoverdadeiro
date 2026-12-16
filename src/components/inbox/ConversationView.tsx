@@ -24,8 +24,11 @@ import {
   Send,
   Eye,
   PanelRightOpen,
-  Paperclip
+  Paperclip,
+  Camera
 } from 'lucide-react';
+import { shrinkPhoto } from '../../lib/image-shrink';
+import { canCaptureWithCamera } from '../../lib/native-shell';
 import { 
   Conversation, 
   ConversationMessage, 
@@ -351,7 +354,11 @@ export default function ConversationView({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [fileNotice, setFileNotice] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
   const [fileSending, setFileSending] = useState(false);
-  const handleSendFile = async (file: File) => {
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const showCamera = canCaptureWithCamera();
+  const handleSendFile = async (picked: File) => {
+    // Foto do celular costuma passar de 5 MB: reduz antes de mandar.
+    const file = await shrinkPhoto(picked);
     const problem = whatsappOutboundFileProblem(file);
     if (problem) { setFileNotice({ kind: 'error', text: problem }); return; }
     setFileSending(true); setFileNotice({ kind: 'info', text: `Enviando ${file.name}…` });
@@ -375,6 +382,7 @@ export default function ConversationView({
     } finally {
       setFileSending(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+      if (cameraInputRef.current) cameraInputRef.current.value = '';
     }
   };
 
@@ -469,13 +477,13 @@ export default function ConversationView({
               <div className={`max-w-[75%] ${isIncoming ? 'lg:max-w-[65%]' : ''}`}>
                 {/* Sender badge (se for bot ou humano diferente do interlocutor) */}
                 {(isBot || msg.senderRole === 'operator') && (
-                  <div className={`flex items-center gap-2 mb-1.5 px-2 ${isIncoming ? 'bg-zinc-900/40 rounded-t-xl' : ''}`}>
+                  <div className={`orkto-sender-row flex items-center gap-2 mb-1.5 px-2 ${isIncoming ? 'bg-zinc-900/40 rounded-t-xl' : ''}`}>
                     {isBot ? (
                       <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-extrabold border ${BOT_COLORS[msg.botName || 'hermes']}`}>
                         {senderInitials}
                       </div>
                     ) : (
-                      <div className="w-6 h-6 rounded-full bg-zinc-700 flex items-center justify-center text-[10px] font-bold text-zinc-300">
+                      <div className="orkto-sender-avatar w-6 h-6 rounded-full bg-zinc-700 flex items-center justify-center text-[10px] font-bold text-zinc-300">
                         {senderInitials}
                       </div>
                     )}
@@ -522,7 +530,7 @@ export default function ConversationView({
               <div className={`flex items-center justify-end gap-2 mt-1.5 ${
                 isBot ? 'text-zinc-500' : 'text-zinc-500'
               }`}>
-                <span className="text-[10px] font-mono">
+                <span className="orkto-msg-time text-[11px] tabular-nums">
                   {formatTimestamp(msg.sentAt)}
                 </span>
               </div>
@@ -678,7 +686,7 @@ export default function ConversationView({
       {/* Header fixo */}
       <header className="sticky top-0 z-30 bg-zinc-950/95 backdrop-blur-md border-b border-zinc-800/60 flex-shrink-0">
         <div className="flex items-center justify-between px-4 lg:px-6 h-14">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
               type="button"
               onClick={onBack}
@@ -687,15 +695,15 @@ export default function ConversationView({
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-zinc-800 flex items-center justify-center text-xs font-bold text-zinc-300 border border-zinc-700">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="orkto-thread-avatar w-8 h-8 rounded-full bg-zinc-800 flex items-center justify-center text-xs font-bold text-zinc-300 border border-zinc-700">
                 {conversation.contactName.slice(0, 2).toUpperCase()}
               </div>
-              <div>
-                <h2 className="text-sm font-extrabold text-zinc-100 leading-tight">
+              <div className="min-w-0">
+                <h2 className="truncate text-sm font-extrabold text-zinc-100 leading-tight">
                   {conversation.contactName}
                 </h2>
-                <p className="text-[10px] text-zinc-500 font-mono">
+                <p className="orkto-thread-phone truncate text-[11px] text-zinc-500 tabular-nums">
                   {conversation.contactPhone ? formatPhone(conversation.contactPhone) : ''}
                   {conversation.status === 'paused' && ' · Pausada'}
                   {conversation.status === 'closed' && ' · Encerrada'}
@@ -704,9 +712,9 @@ export default function ConversationView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             {conversation.mood && (
-              <span className={`px-2 py-0.5 text-[10px] font-bold uppercase rounded-full border ${
+              <span className={`hidden sm:inline-flex px-2 py-0.5 text-[10px] font-bold uppercase rounded-full border ${
                 conversation.mood === 'green' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
                 conversation.mood === 'yellow' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
                 conversation.mood === 'red' ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' :
@@ -828,7 +836,7 @@ export default function ConversationView({
           <p className="min-w-0 flex-1 leading-5">{sendError.message} <span className="orkto-product-muted">O rascunho continua disponível e o envio não foi confirmado.</span></p>
           <div className="flex shrink-0 gap-2">{sendError.configurationRequired && onOpenConfiguration && <button type="button" onClick={onOpenConfiguration} className="min-h-10 rounded-lg border px-3 font-medium orkto-product-border orkto-product-control">Configurar canal</button>}<button type="button" onClick={() => void handleSend(newMessage)} disabled={!newMessage.trim()} className="min-h-10 rounded-lg px-3 font-semibold orkto-product-primary disabled:opacity-50">Tentar novamente</button></div>
         </div>}
-        <form onSubmit={event => { event.preventDefault(); void handleSend(); }} className="mx-auto flex max-w-2xl items-end gap-2 rounded-xl border p-2 orkto-product-border orkto-product-surface">
+        <form onSubmit={event => { event.preventDefault(); void handleSend(); }} className="orkto-composer mx-auto flex max-w-2xl items-end gap-2 rounded-xl border p-2 orkto-product-border orkto-product-surface">
           <input ref={fileInputRef} type="file" accept={WHATSAPP_OUTBOUND_ACCEPT.join(',')} className="sr-only" tabIndex={-1} aria-hidden="true"
             onChange={event => { const file = event.target.files?.[0]; if (file) void handleSendFile(file); }} />
           <button type="button" onClick={() => fileInputRef.current?.click()} disabled={fileSending || sendStatus === 'sending'}
@@ -836,6 +844,15 @@ export default function ConversationView({
             className="orkto-product-control flex h-11 w-11 shrink-0 items-center justify-center rounded-lg disabled:opacity-50">
             {fileSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
           </button>
+          {showCamera && <>
+            <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true"
+              onChange={event => { const file = event.target.files?.[0]; if (file) void handleSendFile(file); }} />
+            <button type="button" onClick={() => cameraInputRef.current?.click()} disabled={fileSending || sendStatus === 'sending'}
+              aria-label="Tirar foto e enviar" title="Abre a câmera. A foto é reduzida antes de enviar; o texto do campo vira legenda."
+              className="orkto-product-control flex h-11 w-11 shrink-0 items-center justify-center rounded-lg disabled:opacity-50">
+              <Camera className="h-4 w-4" />
+            </button>
+          </>}
           <button type="button" onClick={() => void suggestReply()} disabled={suggesting || sendStatus === 'sending'}
             aria-label="Sugerir resposta com a WIA" title="A WIA escreve um rascunho com base nas últimas mensagens. Você revisa antes de enviar."
             className="orkto-product-control flex h-11 w-11 shrink-0 items-center justify-center rounded-lg disabled:opacity-50">
@@ -851,7 +868,7 @@ export default function ConversationView({
             rows={1}
             placeholder="Escreva uma mensagem para o cliente…"
             aria-describedby="inbox-compose-hint"
-            className="orkto-product-control min-h-11 max-h-28 min-w-0 flex-1 resize-y border-0 bg-transparent px-3 py-2 text-sm leading-5 focus-visible:outline-none"
+            className="orkto-composer-input orkto-product-control min-h-11 max-h-28 min-w-0 flex-1 resize-none border-0 bg-transparent px-3 py-2.5 text-base leading-5 focus-visible:outline-none"
           />
           <button type="submit" disabled={!newMessage.trim() || sendStatus === 'sending'} aria-label={sendStatus === 'sending' ? 'Solicitando envio' : sendStatus === 'accepted' ? 'Solicitação aceita, entrega não confirmada' : sendStatus === 'acknowledged' ? 'Provedor confirmou recebimento, entrega não confirmada' : sendStatus === 'delivered' ? 'Entrega confirmada' : `Enviar mensagem para ${conversation.contactName}`} className="orkto-product-primary flex h-11 w-11 shrink-0 items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-50">
             {sendStatus === 'sending' ? <Loader2 className="h-4 w-4 animate-spin" /> : ['accepted', 'acknowledged', 'delivered'].includes(sendStatus) ? <CheckCircle className="h-4 w-4" /> : <Send className="h-4 w-4" />}

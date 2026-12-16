@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import {readMetaBody,metaMessageFingerprint,metaReceiptOutcome,metaIngestConfirmed,metaRecipientMatches,metaMediaReference,metaMediaContent,metaInboundText} from './event-boundary.ts';
 import {shouldPrepareWhatsAppReplyReview,stableWiaId,whatsappReplyReviewDraft} from './wia-review.ts';
+import {notifyInboundMessage} from './push.ts';
 
 const numericId=z.string().regex(/^\d{5,30}$/);
 const unixTime=z.string().regex(/^\d{1,12}$/);
@@ -109,6 +110,10 @@ async function tagInboundType(admin:any,workspaceId:string,stored:unknown,type:s
   await admin.from('orkto_messages').update({metadata}).eq('workspace_id',workspaceId).eq('id',row.message_id);
 }
 
+function pushMediaLabel(type:string):string{
+  return ({image:'📷 Foto',audio:'🎤 Áudio',video:'🎬 Vídeo',document:'📄 Documento',sticker:'Figurinha'} as Record<string,string>)[type]||'Nova mensagem';
+}
+
 Deno.serve(async(req:Request)=>{
   const requestId=crypto.randomUUID();
   const verifyToken=Deno.env.get('META_WEBHOOK_VERIFY_TOKEN')||'';
@@ -168,6 +173,12 @@ Deno.serve(async(req:Request)=>{
       if(prepareReview&&typeof claim.workspace_id==='string'&&!await ensureInboundWiaReplyReview(admin,{
         workspaceId:claim.workspace_id,providerEventId:eventId,serviceMode:claim.service_mode,humanTakeover:claim.human_takeover,
       }))retryRequired=true;
+      // Aviso no celular (app Android). Só para mensagem nova de verdade, nunca em reentrega.
+      const storedRow=(Array.isArray(stored)?stored[0]:stored) as {decision?:string;conversation_id?:string}|null;
+      if(storedRow?.decision==='APPLIED'&&typeof storedRow.conversation_id==='string'&&typeof claim.workspace_id==='string'&&item.type!=='reaction'){
+        await notifyInboundMessage(admin,{workspaceId:claim.workspace_id,conversationId:storedRow.conversation_id,
+          preview:inbound??pushMediaLabel(item.type)});
+      }
     }
     for(const item of change.value.statuses||[]){
       const eventId=`status:${item.id}:${item.status}:${item.timestamp}`;const at=occurredAt(item.timestamp);

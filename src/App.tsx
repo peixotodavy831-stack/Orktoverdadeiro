@@ -28,6 +28,9 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { LiveQuoteTimeline, Quote, SavedClient, SavedService, UserProfile } from './types';
 import { supabase } from './lib/supabase';
+import { shareOrigin } from './lib/native-api-base';
+import { installNativeBackButton, previousNativeView, syncSystemBars } from './lib/native-shell';
+import { OPEN_CONVERSATION_EVENT, disableNativePush, enableNativePush, takePendingPushConversation } from './lib/native-push';
 import { resolveSignedOutView } from './lib/auth-navigation';
 
 // Core UI Modules (kept as static — always needed)
@@ -177,6 +180,9 @@ export default function App() {
     document.documentElement.style.colorScheme = darkMode ? 'dark' : 'light';
     localStorage.setItem('orkto_dark_mode', String(darkMode));
   }, [darkMode]);
+
+  const appBarTitle = [...primaryNavigation.flatMap(section => section.items), ...secondaryNavigation]
+    .find(item => item.id === getActiveNavigationId(currentView))?.label ?? 'ORKTO';
 
   // T5: a aba do navegador acompanha a tela atual em vez de dizer "Protótipo".
   useEffect(() => {
@@ -436,6 +442,10 @@ export default function App() {
 
   // Conversation/Inbox tracking state
   const [conversations, setConversations] = useState<import('./types').Conversation[]>([]);
+  const [unreadTotal, setUnreadTotal] = useState(0);
+  useEffect(() => {
+    setUnreadTotal((conversations as Array<{ unread_count?: number; unreadCount?: number }>).reduce((sum, item) => sum + Number(item.unread_count ?? item.unreadCount ?? 0), 0));
+  }, [conversations]);
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   const [pendingConversationDraft, setPendingConversationDraft] = useState<{ conversationId: string; text: string; actionId: string } | null>(null);
   useEffect(() => { setPendingConversationDraft(null); }, [accessToken]);
@@ -468,8 +478,41 @@ export default function App() {
     setTimeout(() => setToast(null), 4000);
   };
 
+  const sessionAccessToken = async () => (await supabase.auth.getSession()).data.session?.access_token ?? null;
+
+  // App Android: barra de status com a cor da tela, botão voltar e avisos de mensagem nova.
+  useEffect(() => { syncSystemBars(darkMode); }, [darkMode, currentView, user]);
+
+  const nativeBackRef = useRef<() => boolean>(() => false);
+  nativeBackRef.current = () => {
+    const previous = previousNativeView(currentView, Boolean(user));
+    if (!previous) return false;
+    if (currentView === 'conversation') setSelectedConversationId(null);
+    setCurrentView(previous as typeof currentView);
+    return true;
+  };
+  useEffect(() => { installNativeBackButton(() => nativeBackRef.current()); }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    void enableNativePush(sessionAccessToken);
+    const openConversation = (conversationId: string) => {
+      setSelectedConversationId(conversationId);
+      setCurrentView(window.matchMedia('(max-width: 1023px)').matches ? 'conversation' : 'conversations');
+    };
+    const pending = takePendingPushConversation();
+    if (pending) openConversation(pending);
+    const onOpen = (event: Event) => {
+      const id = (event as CustomEvent<{ conversationId?: string }>).detail?.conversationId;
+      if (id) { takePendingPushConversation(); openConversation(id); }
+    };
+    window.addEventListener(OPEN_CONVERSATION_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_CONVERSATION_EVENT, onOpen);
+  }, [user]);
+
   const handleSignOut = async () => {
     try {
+      await disableNativePush(sessionAccessToken);
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
       setAuthIdentity(null);
@@ -642,7 +685,7 @@ export default function App() {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { full_name: name.trim() }, emailRedirectTo: window.location.origin },
+      options: { data: { full_name: name.trim() }, emailRedirectTo: shareOrigin() },
     });
     if (error) throw error;
     // Confirmation is a successful pending state, not a failed password login.
@@ -1041,8 +1084,8 @@ export default function App() {
       />
       {/* Main Content Workspace viewport */}
       <main id="orkto-main" className={`relative flex h-full min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto ${currentView==='wia'?'wia-main':''}`}>
-        <div className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b px-3 orkto-product-border orkto-product-surface text-zinc-900 dark:text-white lg:hidden">
-          <button type="button" onClick={() => setCurrentView('dashboard')} aria-label="ORKTO, ir para Hoje" className="flex min-h-11 min-w-11 items-center rounded-lg"><OrktoLogo size="sm" showSlogan={false} onlyO={true} /></button>
+        <div className={`orkto-app-bar sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b px-3 orkto-product-border orkto-product-surface text-zinc-900 dark:text-white lg:hidden ${currentView === 'conversation' ? 'hidden' : ''}`}>
+          <button type="button" onClick={() => setCurrentView('dashboard')} aria-label="ORKTO, ir para Hoje" className="orkto-app-bar-brand flex min-h-11 items-center gap-3 rounded-lg pr-2"><OrktoLogo size="sm" showSlogan={false} onlyO={true} /><span className="orkto-app-bar-title text-[17px] font-semibold tracking-[-0.01em]">{appBarTitle}</span></button>
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -1059,7 +1102,7 @@ export default function App() {
               aria-expanded={isSidebarOpen}
               aria-label={isSidebarOpen ? 'Fechar menu' : 'Abrir menu'}
               data-mobile-menu-trigger="true"
-              className="flex h-11 w-11 items-center justify-center rounded-lg orkto-product-muted hover:orkto-product-surface-muted"
+              className="orkto-app-bar-menu flex h-11 w-11 items-center justify-center rounded-lg orkto-product-muted hover:orkto-product-surface-muted"
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -1429,6 +1472,7 @@ export default function App() {
                             <Suspense fallback={<PageFallback />}>
                               <InboxWorkspace
                                 onOpenWia={message=>{setWiaInitialMessage(message);setCurrentView('wia');}}
+                                onUnreadChange={setUnreadTotal}
                                 currentView={currentView}
                                 accessToken={accessToken}
                                 selectedConversationId={selectedConversationId}
@@ -1496,6 +1540,7 @@ export default function App() {
           menuOpen={isSidebarOpen}
           onMenuOpenChange={setIsSidebarOpen}
           onSignOut={() => { void handleSignOut(); }}
+          badges={{ inbox: unreadTotal }}
           onQuickCreate={(id, view) => {
             setSelectedQuoteId(null);
             if (id === 'client') setStartClientCreate(true);

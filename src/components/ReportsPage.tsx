@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, BarChart3, CalendarDays, Check, ClipboardList, FileCheck2, MessageSquareQuote, RefreshCw, Share2, Sparkles } from 'lucide-react';
+import { shareOrigin } from '../lib/native-api-base';
 
 type ReportType = 'DAILY_OPERATIONAL' | 'WEEKLY_TACTICAL' | 'MONTHLY_STRATEGIC' | 'ANNUAL_STRATEGIC';
 interface Report { id: string; report_type: ReportType; period_start: string; period_end: string; metrics: any; interpretation: string | null; generated_at: string }
@@ -145,7 +146,7 @@ export default function ReportsPage({ accessToken }: ReportsPageProps) {
       const response = await fetch(`/api/wrapped/${encodeURIComponent(wrappedId)}/share`, { method: 'POST', headers, body: JSON.stringify({ confirmShare: true }) });
       const payload = await response.json().catch(() => null);
       if (!response.ok) throw new Error(payload?.error || 'Não foi possível compartilhar o Wrapped.');
-      const url = new URL(payload.publicPath, window.location.origin).toString(); setSharedLink(url); setNotice('Link público criado e auditado. Copie-o apenas se deseja compartilhar estes dados.'); await loadAdvanced();
+      const url = new URL(payload.publicPath, shareOrigin()).toString(); setSharedLink(url); setNotice('Link público criado e auditado. Copie-o apenas se deseja compartilhar estes dados.'); await loadAdvanced();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível compartilhar o Wrapped.'); }
     finally { setAdvancedSaving(false); }
   };

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { PlayCircle } from "lucide-react";
 import OrktoLogo from "../OrktoLogo";
 import { validateNewPassword, type SignUpOutcome } from '../../lib/auth-flows';
+import { shareOrigin } from "../../lib/native-api-base";
 
 function detectWebGL2(): boolean {
   try {
@@ -162,7 +163,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
     try {
       const { supabase } = await import('../../lib/supabase');
       const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
-        redirectTo: window.location.origin,
+        redirectTo: shareOrigin(),
       });
       if (error) {
         setAuthError('Não foi possível enviar o link. Verifique o e-mail.');
