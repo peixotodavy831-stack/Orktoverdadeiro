@@ -45,16 +45,16 @@ export default function TubelightNavbar({
                   aria-current={isActive ? 'page' : undefined}
                   className={`relative flex h-full w-full touch-manipulation items-center justify-center rounded-2xl border transition-colors active:scale-95 ${
                     item.isSpecial
-                      ? 'border-orange-400 bg-[#FF9F1C] text-zinc-950 shadow-[0_6px_18px_rgba(255,159,28,0.35)]'
+                      ? 'border-orange-400 bg-[#FF5A00] text-zinc-950 shadow-[0_6px_18px_rgba(255,159,28,0.35)]'
                       : isActive
-                        ? 'border-orange-400/40 bg-orange-500/15 text-[#FF9F1C] dark:bg-orange-500/20'
+                        ? 'border-orange-400/40 bg-orange-500/15 text-[#FF5A00] dark:bg-orange-500/20'
                         : 'border-zinc-200 bg-zinc-100 text-zinc-500 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:text-white'
                   }`}
                   style={{ WebkitTapHighlightColor: 'transparent' }}
                 >
                   {item.isWia ? <WiaMark size={28} className="h-7 w-7 rounded-md" /> : <Icon className="h-6 w-6 stroke-[2.3]" />}
                   {isActive && !item.isSpecial && (
-                    <span className="absolute -bottom-1 h-1 w-1 rounded-full bg-[#FF9F1C]" />
+                    <span className="absolute -bottom-1 h-1 w-1 rounded-full bg-[#FF5A00]" />
                   )}
                 </button>
               </DockIcon>

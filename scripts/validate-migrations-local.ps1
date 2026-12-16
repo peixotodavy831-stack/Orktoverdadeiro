@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
   [string]$EvidenceDirectory,
-  [ValidateRange(1, 100)][int]$ExpectedMigrationCount = 57,
+  [ValidateRange(1, 100)][int]$ExpectedMigrationCount = 58,
   [string]$SecurityAssertionPath,
   [string]$ConcurrencyAssertionPath
 )

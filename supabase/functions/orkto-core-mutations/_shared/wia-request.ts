@@ -110,7 +110,8 @@ export async function prepareTrustedRequest(db: any, input: {
 
       const prepared=await prepareTrustedGemini({...configuration!,message:input.message,history,
         context:report?{reportMetrics:report.metrics,reportType:report.report_type,reportPeriod:{start:report.period_start,end:report.period_end}}
-          :{openQuotes:rows.length,clients:clients.count,truncated:(quotes.data||[]).length>50,relevantMemories:scoped.relevantMemories,memoryCoveragePartial:scoped.coveragePartial},
+          :{openQuotes:rows.length,clients:clients.count,truncated:(quotes.data||[]).length>50,relevantMemories:scoped.relevantMemories,memoryCoveragePartial:scoped.coveragePartial,
+            ...(scoped.recentMessages.length?{recentMessages:scoped.recentMessages}:{})},
         sourceIds:report?['report:'+report.id]:scoped.sourceIds},send);
       const estimate=estimateModelCost(approvedTariff,
         {provider:prepared.usage.provider,model:prepared.usage.model,input:prepared.usage.promptTokens,cached:prepared.usage.cachedInputTokens,output:prepared.usage.completionTokens},tariffAt);

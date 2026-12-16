@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import {readMetaBody,metaMessageFingerprint,metaReceiptOutcome,metaIngestConfirmed,metaRecipientMatches,metaMediaReference,metaMediaContent} from './event-boundary.ts';
+import {readMetaBody,metaMessageFingerprint,metaReceiptOutcome,metaIngestConfirmed,metaRecipientMatches,metaMediaReference,metaMediaContent,metaInboundText} from './event-boundary.ts';
 import {shouldPrepareWhatsAppReplyReview,stableWiaId,whatsappReplyReviewDraft} from './wia-review.ts';
+import {notifyInboundMessage} from './push.ts';
 
 const numericId=z.string().regex(/^\d{5,30}$/);
 const unixTime=z.string().regex(/^\d{1,12}$/);
@@ -97,6 +98,22 @@ async function attachMediaReference(admin:any,workspaceId:string,stored:unknown,
     .eq('workspace_id',workspaceId).eq('id',row.message_id);
 }
 
+/** Marca o tipo original (botão, lista, localização...) numa mensagem gravada como texto.
+ * Melhor esforço, como a mídia: a mensagem já está confirmada. */
+async function tagInboundType(admin:any,workspaceId:string,stored:unknown,type:string){
+  const row=(Array.isArray(stored)?stored[0]:stored) as {message_id?:string;decision?:string}|null;
+  if(!row?.message_id||row.decision!=='APPLIED')return;
+  const {data:current,error}=await admin.from('orkto_messages').select('metadata')
+    .eq('workspace_id',workspaceId).eq('id',row.message_id).maybeSingle();
+  if(error||!current)return;
+  const metadata={...(current.metadata&&typeof current.metadata==='object'?current.metadata:{}),provider_message_type:type};
+  await admin.from('orkto_messages').update({metadata}).eq('workspace_id',workspaceId).eq('id',row.message_id);
+}
+
+function pushMediaLabel(type:string):string{
+  return ({image:'📷 Foto',audio:'🎤 Áudio',video:'🎬 Vídeo',document:'📄 Documento',sticker:'Figurinha'} as Record<string,string>)[type]||'Nova mensagem';
+}
+
 Deno.serve(async(req:Request)=>{
   const requestId=crypto.randomUUID();
   const verifyToken=Deno.env.get('META_WEBHOOK_VERIFY_TOKEN')||'';
@@ -122,8 +139,12 @@ Deno.serve(async(req:Request)=>{
     const phoneNumberId=change.value.metadata.phone_number_id;
     for(const item of change.value.messages||[]){
       const eventId=`message:${item.id}`;const at=occurredAt(item.timestamp);
+      const typed=item as {type:string}&Record<string,unknown>;
+      // Botão, lista, localização, contato e reação chegam como texto legível.
+      const inbound=metaInboundText(typed);
+      const prepareReview=inbound!==null&&item.type!=='reaction';
       const fingerprint=await metaMessageFingerprint({eventId,phoneNumberId,wabaId:entry.id,from:item.from,type:item.type,at,
-        text:item.type==='text'?item.text?.body??null:null});
+        text:inbound});
       const {data:claimed,error:claimError}=await admin.rpc('orkto_claim_meta_webhook_event',{
         p_phone_number_id:phoneNumberId,p_waba_id:entry.id,p_provider_event_id:eventId,
         p_payload_fingerprint:fingerprint,p_event_kind:'message',p_occurred_at:at,
@@ -131,26 +152,33 @@ Deno.serve(async(req:Request)=>{
       const claim=Array.isArray(claimed)?claimed[0]:claimed;
       if(claimError){retryRequired=true;continue}
        if(claim?.decision==='DUPLICATE'){
-         if(item.type==='text'&&typeof claim.workspace_id==='string'&&!await ensureInboundWiaReplyReview(admin,{
+         if(prepareReview&&typeof claim.workspace_id==='string'&&!await ensureInboundWiaReplyReview(admin,{
            workspaceId:claim.workspace_id,providerEventId:eventId,serviceMode:claim.service_mode,humanTakeover:claim.human_takeover,
          }))retryRequired=true;
          continue;
        }
        if(claim?.decision==='IN_PROGRESS'){retryRequired=true;continue;}
        if(claim?.decision!=='CLAIMED'||typeof claim.connection_id!=='string'||typeof claim.claim_token!=='string')continue;
-      if(item.type==='text'&&!item.text){retryRequired=true;continue;}
-      const {data:stored,error:storeError}=await admin.rpc(item.type==='text'?'orkto_ingest_meta_text_message':'orkto_ingest_meta_unsupported_message',{
+      if(item.type==='text'&&inbound===null){retryRequired=true;continue;}
+      const {data:stored,error:storeError}=await admin.rpc(inbound!==null?'orkto_ingest_meta_text_message':'orkto_ingest_meta_unsupported_message',{
          p_connection_id:claim.connection_id,p_provider_event_id:eventId,p_claim_token:claim.claim_token,p_external_message_id:item.id,
-        p_sender_phone:item.from,...(item.type==='text'?{p_text:item.text!.body}:{p_message_type:item.type}),p_occurred_at:at,
+        p_sender_phone:item.from,...(inbound!==null?{p_text:inbound}:{p_message_type:item.type}),p_occurred_at:at,
       });
       if(storeError||!metaIngestConfirmed(stored)){
          retryRequired=true;await admin.rpc('orkto_finish_meta_webhook_event',{p_provider_event_id:eventId,p_claim_token:claim.claim_token,p_status:'failed',p_failure_category:'persistence_error'});
          continue;
       }
-      if(item.type!=='text'&&typeof claim.workspace_id==='string')await attachMediaReference(admin,claim.workspace_id,stored,item as {type:string}&Record<string,unknown>);
-      if(item.type==='text'&&typeof claim.workspace_id==='string'&&!await ensureInboundWiaReplyReview(admin,{
+      if(inbound===null&&typeof claim.workspace_id==='string')await attachMediaReference(admin,claim.workspace_id,stored,typed);
+      if(inbound!==null&&item.type!=='text'&&typeof claim.workspace_id==='string')await tagInboundType(admin,claim.workspace_id,stored,item.type);
+      if(prepareReview&&typeof claim.workspace_id==='string'&&!await ensureInboundWiaReplyReview(admin,{
         workspaceId:claim.workspace_id,providerEventId:eventId,serviceMode:claim.service_mode,humanTakeover:claim.human_takeover,
       }))retryRequired=true;
+      // Aviso no celular (app Android). Só para mensagem nova de verdade, nunca em reentrega.
+      const storedRow=(Array.isArray(stored)?stored[0]:stored) as {decision?:string;conversation_id?:string}|null;
+      if(storedRow?.decision==='APPLIED'&&typeof storedRow.conversation_id==='string'&&typeof claim.workspace_id==='string'&&item.type!=='reaction'){
+        await notifyInboundMessage(admin,{workspaceId:claim.workspace_id,conversationId:storedRow.conversation_id,
+          preview:inbound??pushMediaLabel(item.type)});
+      }
     }
     for(const item of change.value.statuses||[]){
       const eventId=`status:${item.id}:${item.status}:${item.timestamp}`;const at=occurredAt(item.timestamp);
