@@ -6,6 +6,8 @@ import type { DealView, InboxConversationView, ProductRequestState, WiaActionVie
 import { priorityLabel, BackendPending, ConfigurationRequired, EmptyState, ErrorState, LoadingState, Metric, PermissionState, StatusBadge } from '../ui/shared-states';
 import TodayRadarPanel from './today-radar-panel';
 import PulsoCounter from './pulso-counter';
+import { buildTodayLists, type TodayListItem } from '../today-lists';
+import { formatBRL } from '../../utils/format';
 import { StackCarousel } from '../ui/stack-carousel';
 
 interface TodayV2PageProps {
@@ -113,6 +115,7 @@ export default function TodayV2Page({
 
   useEffect(() => { void loadInbox(); void loadDeals(); void loadWia(); }, [loadInbox, loadDeals, loadWia, retryVersion]);
 
+  const todayLists = useMemo(() => buildTodayLists(quotes), [quotes]);
   const pendingQuotes = useMemo(() => quotes.filter(quote => quote.status === 'pending'), [quotes]);
   const attentionConversations = useMemo(() => inbox.data.filter(item => {
     const priority = String(item.priority || '').toLowerCase();
@@ -164,6 +167,16 @@ export default function TodayV2Page({
           <div className="today-metric today-glass-panel"><Metric label="Ações para revisar" value={wia.status === 'success' ? approvalActions.length : '—'} note={wia.status === 'success' ? 'Na lista carregada' : 'Aguardando a WIA'} icon={<ShieldCheck size={18} />} /></div>
         </StackCarousel>
       </div>
+      <section aria-labelledby="today-lists-title" className="today-glass-panel mt-5 space-y-3 p-4 sm:p-5">
+        <div><h2 id="today-lists-title" className="today-section-title">O que mexe no seu dinheiro hoje</h2><p className="mt-1 text-xs orkto-product-muted">Calculado a partir dos seus orçamentos. Nada é enviado ou cobrado daqui.</p></div>
+        {dataLoading ? <LoadingState rows={3} label="Carregando seus orçamentos" /> : dataError ? <ErrorState title="Os orçamentos não foram carregados" message={dataError} onRetry={onRetryAppData} /> : <div className="grid gap-3 md:grid-cols-3">
+          <TodayList id="today-collect" title="Quem pagar" hint="Aprovados nos últimos 30 dias. Combine o pagamento." empty="Nenhum orçamento aprovado nos últimos 30 dias." items={todayLists.toCollect} detail={item => item.days === 0 ? 'aprovado hoje' : `aprovado há ${item.days} dia${item.days === 1 ? '' : 's'}`} action="Abrir" onSelect={onSelectQuote} />
+          <TodayList id="today-follow-up" title="Quem responder" hint="Enviados há 2 dias ou mais, sem resposta. Vale um lembrete." empty="Nenhum orçamento parado esperando resposta." items={todayLists.toFollowUp} detail={item => `enviado há ${item.days} dias`} action="Abrir" onSelect={onSelectQuote} />
+          <TodayList id="today-remind" title="Quem lembrar" hint="Serviço aprovado há 6 meses ou mais, sem orçamento novo. Hora de oferecer a próxima limpeza." empty="Ninguém para lembrar ainda. Aparece aqui 6 meses depois de cada serviço." items={todayLists.toRemind} detail={item => `último serviço há ${Math.floor(item.days / 30)} meses`} action="Abrir" onSelect={onSelectQuote} />
+        </div>}
+      </section>
+      <details className="today-more-signals mt-5">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-1 text-sm font-semibold orkto-product-muted">Mais sinais da operação <ArrowRight size={14} aria-hidden="true" /></summary>
       <TodayRadarPanel accessToken={accessToken} refreshKey={retryVersion} onSelectQuote={onSelectQuote} onOpenConversation={onOpenConversation} onOpenDeal={onOpenDeal} onOpenWia={onOpenWia} />
       <div className="today-operation-grid">
 
@@ -227,6 +240,7 @@ export default function TodayV2Page({
       </section>
 
       </div>
+      </details>
 
       <section aria-labelledby="today-work-title" className="today-glass-panel today-operation-footer">
         <div><h2 id="today-work-title" className="today-section-title">Sua operação, a um passo</h2><p className="mt-1 text-xs orkto-product-muted">{dataLoading || dataError ? 'Clientes: aguardando dados do workspace.' : `${clients.length} cliente${clients.length === 1 ? '' : 's'} no workspace`}</p></div>
@@ -237,4 +251,18 @@ export default function TodayV2Page({
       </section>
     </div>
   );
+}
+
+function TodayList({ id, title, hint, empty, items, detail, action, onSelect }: { id: string; title: string; hint: string; empty: string; items: TodayListItem[]; detail: (item: TodayListItem) => string; action: string; onSelect: (quoteId: string) => void }) {
+  return <section aria-labelledby={`${id}-title`} className="rounded-xl border p-3 orkto-product-border">
+    <div className="flex items-baseline justify-between gap-2"><h3 id={`${id}-title`} className="text-sm font-semibold">{title}</h3><span className="text-xs orkto-product-muted">{items.length}</span></div>
+    <p className="mt-1 text-[11px] leading-4 orkto-product-subtle">{hint}</p>
+    {items.length === 0 ? <p className="mt-3 text-xs orkto-product-muted">{empty}</p> : <ul className="mt-2 divide-y orkto-product-border">
+      {items.slice(0, 5).map(item => <li key={item.quote.id} className="flex items-center justify-between gap-2 py-2">
+        <div className="min-w-0"><p className="truncate text-[13px] font-medium">{item.quote.clientName || 'Cliente sem nome'}</p><p className="text-[11px] orkto-product-subtle">{formatBRL(item.quote.total || 0)} · {detail(item)}</p></div>
+        <button type="button" onClick={() => onSelect(item.quote.id)} aria-label={`${action} orçamento de ${item.quote.clientName || 'cliente sem nome'}`} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold" style={{ color: 'var(--orkto-brand-text)' }}>{action} <ArrowRight size={14} aria-hidden="true" /></button>
+      </li>)}
+    </ul>}
+    {items.length > 5 && <p className="mt-1 text-[11px] orkto-product-subtle">E mais {items.length - 5} em Orçamentos.</p>}
+  </section>;
 }
