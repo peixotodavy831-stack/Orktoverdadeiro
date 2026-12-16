@@ -15,33 +15,40 @@ export interface NavigationSection {
   items: NavigationItem[];
 }
 
+// Menu enxuto: só o que o técnico usa todo dia fica à vista. O resto continua
+// registrado e acessível em "Mais"; nada foi removido nem teve permissão alterada.
 export const primaryNavigation: NavigationSection[] = [
   {
     label: 'Operação',
     items: [
       { id: 'today', label: 'Hoje', icon: 'today', view: 'dashboard', availability: 'available' },
       { id: 'inbox', label: 'Conversas', icon: 'inbox', view: 'conversations', availability: 'available' },
-      { id: 'deals', label: 'Negócios', icon: 'deals', view: 'deals', availability: 'available' },
-      { id: 'wia', label: 'WIA', icon: 'wia', view: 'wia', availability: 'available' },
-    ],
-  },
-  {
-    label: 'Comercial',
-    items: [
+      { id: 'proposals', label: 'Orçamentos', icon: 'proposals', view: 'quotes', availability: 'available' },
       { id: 'clients', label: 'Clientes', icon: 'clients', view: 'clients', availability: 'available' },
-      { id: 'proposals', label: 'Propostas', icon: 'proposals', view: 'quotes', availability: 'available' },
-      { id: 'catalog', label: 'Catálogo', icon: 'catalog', view: 'services', availability: 'available' },
-      { id: 'reports', label: 'Relatórios', icon: 'reports', view: 'analytics', availability: 'available' },
     ],
   },
   {
-    label: 'Gestão',
+    label: 'Vender',
     items: [
-      { id: 'integrations', label: 'Integrações', icon: 'integrations', view: 'integrations', availability: 'available' },
-      { id: 'team', label: 'Equipe', icon: 'team', view: 'team', availability: 'available' },
-      { id: 'billing', label: 'Plano & Cobrança', icon: 'billing', view: 'billing', availability: 'available' },
+      { id: 'catalog', label: 'Catálogo', icon: 'catalog', view: 'services', availability: 'available' },
+    ],
+  },
+  {
+    label: 'Empresa e conta',
+    items: [
       { id: 'settings', label: 'Configurações', icon: 'settings', view: 'settings', availability: 'available' },
       { id: 'profile', label: 'Perfil', icon: 'profile', view: 'profile', availability: 'available' },
+      { id: 'billing', label: 'Plano & Cobrança', icon: 'billing', view: 'billing', availability: 'available' },
+    ],
+  },
+  {
+    label: 'Avançado',
+    items: [
+      { id: 'deals', label: 'Negócios', icon: 'deals', view: 'deals', availability: 'available' },
+      { id: 'wia', label: 'WIA', icon: 'wia', view: 'wia', availability: 'available' },
+      { id: 'reports', label: 'Relatórios', icon: 'reports', view: 'analytics', availability: 'available' },
+      { id: 'integrations', label: 'Integrações', icon: 'integrations', view: 'integrations', availability: 'available' },
+      { id: 'team', label: 'Equipe', icon: 'team', view: 'team', availability: 'available' },
     ],
   },
 ];

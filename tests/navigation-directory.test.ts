@@ -20,6 +20,8 @@ test('search understands accents and task names without changing the registry',(
   assert.deepEqual(ids('pulsos'),['billing']);
   assert.deepEqual(ids('configuração'),['settings']);
   assert.deepEqual(ids('pessoas'),['clients','team']);
+  assert.deepEqual(ids('funil'),['deals']);
+  assert.deepEqual(ids('assistente'),['wia']);
   assert.deepEqual(ids('xxxxxxxxxxx'),[]);
   assert.deepEqual(ids('   '),navigationDirectory.flatMap(section=>section.items.map(item=>item.id)));
   assert.equal(JSON.stringify(navigationDirectory),original);
@@ -32,4 +34,11 @@ test('old detail routes retain their existing active destination',()=>{
 test('simplicity branch cannot deploy automatically',()=>{
   const config=JSON.parse(readFileSync('vercel.json','utf8'));
   assert.equal(config.git.deploymentEnabled['feat/orkto-simplicity-revolution'],false);
+});
+test('lean menu keeps the daily four in front and everything else one tap away',()=>{
+  assert.deepEqual(primaryNavigation[0].items.map(item=>item.id),['today','inbox','proposals','clients']);
+  const directoryIds=navigationDirectory.flatMap(section=>section.items.map(item=>item.id));
+  for(const id of ['deals','wia','reports','integrations','team','catalog','billing','settings','profile','audit','help'])assert.ok(directoryIds.includes(id),`${id} must stay reachable in Mais`);
+  const all=[...primaryNavigation.flatMap(section=>section.items),...secondaryNavigation].map(item=>item.id);
+  assert.equal(new Set(all).size,all.length);
 });
