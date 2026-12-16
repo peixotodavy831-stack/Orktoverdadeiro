@@ -150,3 +150,14 @@
   .orkto-mobile-sheet .orkto-navigation-directory li button[aria-current="page"] { background: var(--orkto-brand-tint); color: var(--orkto-brand-text); }
 }
 @media (prefers-reduced-motion: reduce) { .orkto-stack-card { transition: none; } }
+/* Hoje no celular: Pulsos em uma linha limpa e caixa da WIA sem o orbe decorativo */
+@media (max-width: 760px) {
+  .today-pulso-counter { flex-wrap: nowrap; align-items: center; margin-top: 16px; padding-block: 12px; }
+  .today-pulso-counter h3 + p { display: none; }
+  .today-pulso-counter .today-pulso-value { font-size: 20px; line-height: 1.2; }
+  .today-pulso-counter .today-pulso-value + p, .today-pulso-counter .today-pulso-status + p { display: none; }
+  .today-pulso-link { margin-left: 0; }
+  .today-pulso-link svg { display: none; }
+  .today-wia-orbit { display: none; }
+  .today-wia-command { padding: 16px; }
+}
