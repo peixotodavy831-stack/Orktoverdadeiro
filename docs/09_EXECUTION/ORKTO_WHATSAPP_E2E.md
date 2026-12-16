@@ -36,3 +36,18 @@ ACK de aceitação não equivale a entrega ou leitura. Estado incerto não dispa
 5. Validar recebimento, duplicatas, ordem, reconexão, revogação e recibos no candidato autorizado, sem promover probes negativos a E2E.
 
 Billing comercial e mensagens automáticas permanecem desativados. **READY_FOR_PRODUCTION_CANDIDATE=NO.**
+
+## Atualização 2026-12-14: o que o código cobre agora
+
+- **Respostas de botão e de lista, localização, contato e reação** chegam como texto legível na conversa (antes viravam "tipo não suportado"). O tipo original fica em `metadata.provider_message_type`. Botão, lista, localização e contato geram o rascunho de revisão da WIA; reação não.
+- **Foto, áudio, vídeo, documento e figurinha** podem ser abertos no Inbox. O arquivo é buscado na Meta só quando o operador clica (comando `READ_WHATSAPP_MEDIA`, rota `GET /api/conversations/:id/messages/:messageId/media`), com o token da conexão, limite de 16 MB e sem gravar nada. O token só vai para os hosts do CDN da Meta (`fbsbx.com`, `whatsapp.net`, `fbcdn.net`). Mídia com mais de ~30 dias expira na Meta e o app avisa para pedir reenvio.
+- **Marcar como lida**: depois de um envio aceito, a última mensagem do cliente é marcada como lida na Meta (tiques azuis). É cortesia: uma falha aqui não altera o envio.
+- **Teste do webhook publicado**: `scripts/whatsapp-webhook-probe.mjs` faz o desafio GET e um POST assinado para um número inexistente, sem criar conversa.
+
+Continua dependendo do dono: app/WABA/número na Meta, secrets `META_*`, tarifa aprovada, `ORKTO_EXTERNAL_MESSAGING_ENABLED=true` e o site no ar (ver `docs/ACOES_DO_DONO.md`).
+
+## Atualização 2026-12-15: envio de mídia, Inbox em tempo real e sugestão da WIA
+
+- **Enviar arquivo** (clipe no campo de mensagem): foto JPG/PNG, áudio, vídeo MP4 e PDF/Office até 5 MB. O texto do campo vira legenda. Rota `POST /api/conversations/:id/send-media` → comando `SEND_WHATSAPP_MEDIA`, que passa pela mesma reserva, tarifa, idempotência e recibos do texto. Só dentro da janela de 24 h (mídia não vai por template). O arquivo vai para a Meta e não é guardado no ORKTO; a conversa registra "Imagem enviada: nome".
+- **Inbox em tempo real**: migration `20261215190000_inbox_realtime_publication.sql` coloca `orkto_conversations` e `orkto_messages` na publicação `supabase_realtime` (a RLS de membro continua valendo). `VITE_ORKTO_INBOX_REALTIME=ON` no build liga. Sem conexão, volta a atualizar a cada 30 s.
+- **Sugerir resposta (WIA)** (ícone de brilho no campo): a WIA recebe as últimas 12 mensagens da conversa e escreve um rascunho no campo. Usa o mesmo caminho de custo e auditoria da WIA (Gemini, tarifa, Pulsos). Nada é enviado sem o operador apertar enviar.

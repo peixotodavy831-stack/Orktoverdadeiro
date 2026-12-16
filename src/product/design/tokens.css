@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  --orkto-brand: #FF9F1C;
+  --orkto-brand: #FF5A00;
   --orkto-brand-hover: #E9890B;
   --orkto-brand-text: #8A4B00;
   --orkto-brand-on-fill: #0B0B0B;
@@ -43,7 +43,7 @@
 
 .dark {
   color-scheme: dark;
-  --orkto-brand: #FF9F1C;
+  --orkto-brand: #FF5A00;
   --orkto-brand-hover: #FFB347;
   --orkto-brand-text: #FFC36D;
   --orkto-brand-on-fill: #0B0B0B;

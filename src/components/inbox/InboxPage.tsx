@@ -61,7 +61,7 @@ function SandboxSimulator({ onMessageReceived }: { onMessageReceived: (phone: st
           >
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <Zap size={16} className="text-[#FF9F1C]" />
+                <Zap size={16} className="text-[#FF5A00]" />
                 <span className="text-sm font-semibold text-white">Sandbox WhatsApp</span>
               </div>
               <button onClick={() => setIsOpen(false)} className="text-zinc-500 hover:text-zinc-300">
@@ -81,7 +81,7 @@ function SandboxSimulator({ onMessageReceived }: { onMessageReceived: (phone: st
                   value={phone}
                   onChange={e => setPhone(e.target.value)}
                   placeholder="+5511999999999"
-                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#FF9F1C] focus:ring-1 focus:ring-[#FF9F1C]/50"
+                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#FF5A00] focus:ring-1 focus:ring-[#FF5A00]/50"
                 />
               </div>
               <div>
@@ -91,13 +91,13 @@ function SandboxSimulator({ onMessageReceived }: { onMessageReceived: (phone: st
                   onChange={e => setMessage(e.target.value)}
                   placeholder="Olá, gostaria de mais informações sobre..."
                   rows={2}
-                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#FF9F1C] focus:ring-1 focus:ring-[#FF9F1C]/50 resize-none"
+                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#FF5A00] focus:ring-1 focus:ring-[#FF5A00]/50 resize-none"
                 />
               </div>
               <button
                 onClick={handleSend}
                 disabled={!phone.trim() || !message.trim()}
-                className="w-full py-2 bg-[#FF9F1C] hover:bg-[#e68f1a] disabled:bg-zinc-700 disabled:text-zinc-500 text-black text-sm font-semibold rounded-lg transition-colors flex items-center justify-center gap-2"
+                className="w-full py-2 bg-[#FF5A00] hover:bg-[#e68f1a] disabled:bg-zinc-700 disabled:text-zinc-500 text-black text-sm font-semibold rounded-lg transition-colors flex items-center justify-center gap-2"
               >
                 <Send size={14} /> Simular Mensagem
               </button>
@@ -122,7 +122,7 @@ function SandboxSimulator({ onMessageReceived }: { onMessageReceived: (phone: st
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-2 px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-zinc-300 text-xs hover:bg-zinc-700 transition-colors shadow-lg"
       >
-        <Sparkles size={14} className="text-[#FF9F1C]" />
+        <Sparkles size={14} className="text-[#FF5A00]" />
         Sandbox
       </button>
     </div>
@@ -327,7 +327,7 @@ export default function InboxPage(props: InboxPageProps) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
         <div className="text-center">
-          <div className="w-8 h-8 border-2 border-[#FF9F1C] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <div className="w-8 h-8 border-2 border-[#FF5A00] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
           <p className="text-zinc-400 text-sm">Carregando...</p>
         </div>
       </div>
@@ -341,7 +341,7 @@ export default function InboxPage(props: InboxPageProps) {
         {/* Header */}
         <div className="p-4 border-b border-zinc-800">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#FF9F1C] to-black flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#FF5A00] to-black flex items-center justify-center">
               <span className="text-black font-bold text-lg">O</span>
             </div>
             <div>
@@ -366,7 +366,7 @@ export default function InboxPage(props: InboxPageProps) {
               className={`
                 flex-1 flex flex-col items-center gap-1 py-2 px-3 rounded-lg transition-colors text-xs font-medium
                 ${activeView === item.id 
-                  ? 'bg-[#FF9F1C]/10 text-[#FF9F1C] border border-[#FF9F1C]/20' 
+                  ? 'bg-[#FF5A00]/10 text-[#FF5A00] border border-[#FF5A00]/20' 
                   : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/50'}
               `}
             >
@@ -374,7 +374,7 @@ export default function InboxPage(props: InboxPageProps) {
               <span>{item.label}</span>
               {item.badge !== undefined && item.badge > 0 && (
                 <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
-                  activeView === item.id ? 'bg-[#FF9F1C] text-black' : 'bg-zinc-700 text-zinc-400'
+                  activeView === item.id ? 'bg-[#FF5A00] text-black' : 'bg-zinc-700 text-zinc-400'
                 }`}>
                   {item.badge}
                 </span>
@@ -400,13 +400,13 @@ export default function InboxPage(props: InboxPageProps) {
                   className={`
                     w-full flex items-center justify-between py-1.5 px-2 rounded-lg text-xs transition-colors
                     ${filter === f.id 
-                      ? 'bg-[#FF9F1C]/10 text-[#FF9F1C] font-medium' 
+                      ? 'bg-[#FF5A00]/10 text-[#FF5A00] font-medium' 
                       : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/50'}
                   `}
                 >
                   <span>{f.label}</span>
                   <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
-                    filter === f.id ? 'bg-[#FF9F1C]/20 text-[#FF9F1C]' : 'bg-zinc-800 text-zinc-500'
+                    filter === f.id ? 'bg-[#FF5A00]/20 text-[#FF5A00]' : 'bg-zinc-800 text-zinc-500'
                   }`}>
                     {f.count}
                   </span>
@@ -457,7 +457,7 @@ export default function InboxPage(props: InboxPageProps) {
             <span>Modo sandbox • Sem mensagens reais</span>
           </div>
           <div className="flex items-center gap-2 text-xs text-zinc-500 mt-1">
-            <Bot size={12} className="text-[#FF9F1C]/50" />
+            <Bot size={12} className="text-[#FF5A00]/50" />
             <span>DeepSeek: conexão futura</span>
           </div>
         </div>
@@ -476,7 +476,7 @@ export default function InboxPage(props: InboxPageProps) {
                   <input
                     type="text"
                     placeholder="Buscar conversas..."
-                    className="w-full bg-zinc-800 border border-zinc-700 rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#FF9F1C] focus:ring-1 focus:ring-[#FF9F1C]/50"
+                    className="w-full bg-zinc-800 border border-zinc-700 rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#FF5A00] focus:ring-1 focus:ring-[#FF5A00]/50"
                   />
                 </div>
               </div>
@@ -524,7 +524,7 @@ export default function InboxPage(props: InboxPageProps) {
                 />
               ) : convLoading ? (
                 <div className="flex-1 flex items-center justify-center">
-                  <div className="w-8 h-8 border-2 border-[#FF9F1C] border-t-transparent rounded-full animate-spin" />
+                  <div className="w-8 h-8 border-2 border-[#FF5A00] border-t-transparent rounded-full animate-spin" />
                 </div>
               ) : selectedConversation ? (
                 <>
@@ -538,7 +538,7 @@ export default function InboxPage(props: InboxPageProps) {
                     </button>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FF9F1C] to-black flex items-center justify-center text-black font-bold text-lg shrink-0">
+                        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FF5A00] to-black flex items-center justify-center text-black font-bold text-lg shrink-0">
                         {selectedConversation.contactName?.[0]?.toUpperCase() || selectedConversation.contactPhone?.replace(/^\+?(\d{2})(\d{5})(\d{4})$/, '($1) $2-$3') || '?'}
                         </div>
                         <div>
@@ -633,7 +633,7 @@ export default function InboxPage(props: InboxPageProps) {
           <div className="flex-1 overflow-y-auto p-4">
             <div className="mb-4">
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <Sparkles size={20} className="text-[#FF9F1C]" />
+                <Sparkles size={20} className="text-[#FF5A00]" />
                 Aprovações Pendentes
               </h2>
               <p className="text-sm text-zinc-500 mt-1">
