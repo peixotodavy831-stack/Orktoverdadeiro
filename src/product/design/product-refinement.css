@@ -2,9 +2,11 @@
 .orkto-glass-shell {
   --orkto-brand: #ff5a00;
   --orkto-brand-hover: #ed5200;
-  --orkto-brand-text: #963a00;
+  --orkto-brand-text: #c84300;
   --orkto-brand-on-fill: #17120e;
-  --orkto-focus: #a04000;
+  --orkto-brand-tint: #ffe9dc;
+  --orkto-brand-tint-border: #ffc9ad;
+  --orkto-focus: #c84300;
   --orkto-glass-canvas: #f4f1eb;
   --orkto-glass-fill: rgba(255, 254, 251, .78);
   --orkto-glass-edge: rgba(88, 71, 51, .17);
@@ -18,9 +20,11 @@
   background: var(--orkto-glass-canvas);
 }
 .dark .orkto-glass-shell {
-  --orkto-brand-hover: #ff7633;
-  --orkto-brand-text: #ffa36f;
-  --orkto-focus: #ffad80;
+  --orkto-brand-hover: #ff7433;
+  --orkto-brand-text: #ff7a33;
+  --orkto-brand-tint: #2a1608;
+  --orkto-brand-tint-border: #5c2a0e;
+  --orkto-focus: #ff8a4d;
   --orkto-glass-canvas: #111110;
   --orkto-glass-fill: rgba(32, 32, 31, .76);
   --orkto-glass-highlight: rgba(255, 245, 229, .045);

@@ -69,11 +69,11 @@ export default function SettingsPage({ userProfile, onProfileUpdated, onOpenWia,
   const [whatsappNumber, setWhatsappNumber] = useState(userProfile?.whatsappNumber || '');
   const whatsappTemplate = userProfile?.whatsappTemplate || '';
   const [paymentInfo, setPaymentInfo] = useState(userProfile?.paymentInfo || '');
-  const [quoteColor, setQuoteColor] = useState(userProfile?.quoteColor || '#FF9F1C');
+  const [quoteColor, setQuoteColor] = useState(userProfile?.quoteColor || '#FF5A00');
   const [address, setAddress] = useState(userProfile?.address || '');
 
   const colorsOption = [
-    { name: 'Laranja Orkto', hex: '#FF9F1C' },
+    { name: 'Laranja Orkto', hex: '#FF5A00' },
     { name: 'Azul Stripe Elegante', hex: '#2563eb' },
     { name: 'Verde Fintech Pix', hex: '#16a34a' },
     { name: 'Vermelho Linear Estilo', hex: '#dc2626' },
@@ -179,7 +179,7 @@ export default function SettingsPage({ userProfile, onProfileUpdated, onOpenWia,
               onDragLeave={() => setIsDragging(false)}
               onDrop={(e) => { e.preventDefault(); setIsDragging(false); const file = e.dataTransfer.files?.[0]; if (file) handleLogoFile(file); }}
               className={`border-2 border-dashed rounded-2xl p-5 text-center transition-all flex flex-col items-center justify-center gap-3 relative cursor-pointer group ${
-                isDragging ? 'border-[#FF9F1C] bg-[#FF9F1C]/5' : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-950/20'
+                isDragging ? 'border-[#FF5A00] bg-[#FF5A00]/5' : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-950/20'
               }`}
             >
               <input 

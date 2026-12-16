@@ -151,14 +151,14 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-semibold tracking-tight text-white">WIA</h1>
-              <span className="rounded-full border border-[#FF8A00]/25 bg-[#FF8A00]/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-[#FF8A00]">Contato direto</span>
+              <span className="rounded-full border border-[#FF5A00]/25 bg-[#FF5A00]/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-[#FF5A00]">Contato direto</span>
             </div>
             <p className="text-xs text-zinc-400">Converse com sua operação. A WIA prepara; você decide.</p>
           </div>
         </div>
         <div className="flex items-center gap-3">
           <span className="hidden items-center gap-2 text-[11px] text-zinc-500 sm:flex"><span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400" />Contexto da operação disponível</span>
-          <button type="button" onClick={() => { const next = crypto.randomUUID(); setMessages([]); setMessage(''); setSessionId(next); }} disabled={sending || loadingHistory || messages.length === 0} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-zinc-700 px-3 text-[11px] font-medium text-zinc-300 transition-colors hover:bg-zinc-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FF8A00] disabled:cursor-not-allowed disabled:opacity-40" aria-label="Iniciar nova conversa com a WIA"><RotateCcw size={13} />Nova conversa</button>
+          <button type="button" onClick={() => { const next = crypto.randomUUID(); setMessages([]); setMessage(''); setSessionId(next); }} disabled={sending || loadingHistory || messages.length === 0} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-zinc-700 px-3 text-[11px] font-medium text-zinc-300 transition-colors hover:bg-zinc-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FF5A00] disabled:cursor-not-allowed disabled:opacity-40" aria-label="Iniciar nova conversa com a WIA"><RotateCcw size={13} />Nova conversa</button>
         </div>
       </header>
 
@@ -167,7 +167,7 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-6 sm:py-5 lg:px-7" role="log" aria-live="polite" aria-label="Conversa com a WIA" aria-busy={sending}>
             <div className="mx-auto w-full max-w-3xl space-y-4">
               {historyError && <div role="alert" className="rounded-xl border border-amber-700/40 bg-amber-950/20 px-4 py-3 text-xs leading-5 text-amber-100">{historyError} A WIA não enviará mensagens enquanto o histórico não puder ser recuperado.</div>}
-              {loadingHistory && <div role="status" className="flex items-center gap-2 text-xs text-zinc-500"><Clock3 className="h-4 w-4 animate-spin text-[#FF8A00]" /> Recuperando conversa salva…</div>}
+              {loadingHistory && <div role="status" className="flex items-center gap-2 text-xs text-zinc-500"><Clock3 className="h-4 w-4 animate-spin text-[#FF5A00]" /> Recuperando conversa salva…</div>}
               <div className="flex items-start gap-3">
                 <WiaMark size={36} className="h-9 w-9" />
                 <div className="min-w-0 max-w-2xl rounded-2xl rounded-tl-md border border-zinc-800 bg-[#141517] px-3.5 py-3 sm:px-4">
@@ -198,7 +198,7 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
                         <span className="rounded-full border border-zinc-700 px-2 py-1 text-zinc-500">
                           {chatMessage.sourceCount || 0} fonte{chatMessage.sourceCount === 1 ? '' : 's'} verificada{chatMessage.sourceCount === 1 ? '' : 's'}
                         </span>
-                        {chatMessage.requiresApproval && <span className="rounded-full border border-[#FF8A00]/25 px-2 py-1 text-[#FF8A00]">Requer aprovação</span>}
+                        {chatMessage.requiresApproval && <span className="rounded-full border border-[#FF5A00]/25 px-2 py-1 text-[#FF5A00]">Requer aprovação</span>}
                       </div>
                     )}
                     {chatMessage.persistenceWarning && <p className="mt-2 border-t border-amber-700/30 pt-2 text-[11px] text-amber-300">Resposta não salva no histórico. Recarregar pode perder esta mensagem.</p>}
@@ -211,7 +211,7 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
                 <div className="flex items-center gap-3" role="status" aria-label="WIA está preparando uma resposta">
                   <WiaMark size={38} className="h-9 w-9" />
                   <div className="flex gap-1 rounded-2xl rounded-tl-md border border-zinc-800 bg-[#141517] px-4 py-4">
-                    {[0, 1, 2].map(item => <span key={item} className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#FF8A00]" style={{ animationDelay: `${item * 120}ms` }} />)}
+                    {[0, 1, 2].map(item => <span key={item} className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#FF5A00]" style={{ animationDelay: `${item * 120}ms` }} />)}
                   </div>
                 </div>
               )}
@@ -222,7 +222,7 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
             <div className="mx-auto w-full max-w-3xl">
               <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
                 {suggestions.map(suggestion => (
-                  <button key={suggestion} type="button" onClick={() => sendMessage(suggestion)} disabled={sending || loadingHistory || Boolean(historyError)} className="min-h-10 shrink-0 whitespace-nowrap rounded-full border border-zinc-800 bg-[#151618] px-3 text-[11px] text-zinc-400 transition-colors hover:border-[#FF8A00]/40 hover:text-white disabled:opacity-50">
+                  <button key={suggestion} type="button" onClick={() => sendMessage(suggestion)} disabled={sending || loadingHistory || Boolean(historyError)} className="min-h-10 shrink-0 whitespace-nowrap rounded-full border border-zinc-800 bg-[#151618] px-3 text-[11px] text-zinc-400 transition-colors hover:border-[#FF5A00]/40 hover:text-white disabled:opacity-50">
                     {suggestion}
                   </button>
                 ))}
@@ -252,7 +252,7 @@ export default function WiaContactPage({ userProfile }: WiaContactPageProps) {
             <ContextCard icon={Sparkles} title="Fontes consideradas" value="Orçamentos disponíveis" />
             <ContextCard icon={ShieldCheck} title="Autonomia da WIA" value="Sugerindo · controle humano" accent />
           </div>
-          <div className="mt-5 rounded-2xl border border-[#FF8A00]/25 bg-[#FF8A00]/5 p-4">
+          <div className="mt-5 rounded-2xl border border-[#FF5A00]/25 bg-[#FF5A00]/5 p-4">
             <div className="flex items-center gap-3">
               <WiaMark size={38} className="h-9 w-9" />
               <div>
@@ -271,7 +271,7 @@ function ContextCard({ icon: Icon, title, value, accent = false }: { icon: typeo
   return (
     <div className="rounded-2xl border border-zinc-800 bg-[#141517] p-4">
       <div className="flex items-start gap-3">
-        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${accent ? 'text-[#FF8A00]' : 'text-zinc-400'}`} />
+        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${accent ? 'text-[#FF5A00]' : 'text-zinc-400'}`} />
         <div>
           <p className="text-xs font-medium text-zinc-200">{title}</p>
           <p className="mt-1 text-[11px] leading-4 text-zinc-500">{value}</p>

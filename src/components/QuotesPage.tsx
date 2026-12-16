@@ -251,7 +251,7 @@ export default function QuotesPage({
           <button
             type="button"
             onClick={onCreateQuoteClick}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-3.5 bg-[#FF9F1C] text-black font-extrabold rounded-xl text-xs hover:opacity-90 transition-all shadow-lg active:scale-95 cursor-pointer"
+            className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-3.5 bg-[#FF5A00] text-black font-extrabold rounded-xl text-xs hover:opacity-90 transition-all shadow-lg active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             Adicionar Orçamento
@@ -302,7 +302,7 @@ export default function QuotesPage({
 
         {/* Card 3: Pending & follow ups */}
         <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-colors duration-300">
-          <div className="flex items-center justify-between text-[10px] font-extrabold text-[#FF9F1C] uppercase tracking-widest">
+          <div className="flex items-center justify-between text-[10px] font-extrabold text-[#FF5A00] uppercase tracking-widest">
             <span>Pendentes</span>
             <span className="p-1 bg-orange-500/10 text-orange-400 rounded-lg"><Clock className="w-3.5 h-3.5" /></span>
           </div>
@@ -350,25 +350,25 @@ export default function QuotesPage({
           <div className="flex flex-wrap items-center bg-zinc-100 dark:bg-[#1A1A1A] border border-zinc-200 dark:border-zinc-800/80 p-1 rounded-xl text-[11px] font-bold gap-1 self-start select-none transition-colors">
             <button
               onClick={() => setStatusFilter('all')}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${statusFilter === 'all' ? 'bg-[#FF9F1C] text-black shadow' : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50'}`}
+              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${statusFilter === 'all' ? 'bg-[#FF5A00] text-black shadow' : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50'}`}
             >
               Todos ({totalCount})
             </button>
             <button
               onClick={() => setStatusFilter('pending')}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${statusFilter === 'pending' ? 'bg-[#FF9F1C] text-black shadow' : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50'}`}
+              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${statusFilter === 'pending' ? 'bg-[#FF5A00] text-black shadow' : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50'}`}
             >
               Pendentes ({pendingCount})
             </button>
             <button
               onClick={() => setStatusFilter('approved')}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${statusFilter === 'approved' ? 'bg-[#FF9F1C] text-black shadow' : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50'}`}
+              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${statusFilter === 'approved' ? 'bg-[#FF5A00] text-black shadow' : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50'}`}
             >
               Aprovados ({approvedCount})
             </button>
             <button
               onClick={() => setStatusFilter('rejected')}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${statusFilter === 'rejected' ? 'bg-[#FF9F1C] text-black shadow' : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50'}`}
+              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${statusFilter === 'rejected' ? 'bg-[#FF5A00] text-black shadow' : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50'}`}
             >
               Recusados ({rejectedCount})
             </button>
@@ -397,7 +397,7 @@ export default function QuotesPage({
                   className="p-4 bg-zinc-950 border border-zinc-900 rounded-2xl hover:border-zinc-800 transition-all cursor-pointer relative"
                 >
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-bold text-[#FF9F1C] font-mono px-2 py-0.5 bg-zinc-900 border border-zinc-850/80 rounded">
+                    <span className="text-[10px] font-bold text-[#FF5A00] font-mono px-2 py-0.5 bg-zinc-900 border border-zinc-850/80 rounded">
                       #{quote.quoteNumber}
                     </span>
                     <div>{getStatusBadge(quote.status)}</div>
@@ -440,7 +440,7 @@ export default function QuotesPage({
                         type="button"
                         onClick={(e) => handleCopyLink(e, quote)}
                         title="Copiar Link Digital"
-                        className="p-2 bg-zinc-900 hover:bg-orange-500/15 border border-zinc-800 hover:border-[#FF9F1C]/20 text-zinc-400 hover:text-orange-400 rounded-lg transition-all"
+                        className="p-2 bg-zinc-900 hover:bg-orange-500/15 border border-zinc-800 hover:border-[#FF5A00]/20 text-zinc-400 hover:text-orange-400 rounded-lg transition-all"
                       >
                         <Copy className="w-3.5 h-3.5" />
                       </button>
@@ -493,7 +493,7 @@ export default function QuotesPage({
                                   <button
                                     type="button"
                                     onClick={(e) => handleTriggerAction(e, () => onDuplicateQuote(quote))}
-                                    className="w-full px-3 py-2 text-zinc-300 hover:bg-zinc-900 hover:text-[#FF9F1C] flex items-center justify-between"
+                                    className="w-full px-3 py-2 text-zinc-300 hover:bg-zinc-900 hover:text-[#FF5A00] flex items-center justify-between"
                                   >
                                     <span>Duplicar</span>
                                   </button>
@@ -547,8 +547,8 @@ export default function QuotesPage({
                       {/* Column 1: Client & Quote number */}
                       <td className="py-4 pr-3">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 bg-zinc-900 rounded-lg border border-zinc-800 flex items-center justify-center text-zinc-400 group-hover:border-[#FF9F1C]/40 transition-colors shrink-0">
-                            <span className="text-[10px] font-bold text-[#FF9F1C] font-mono">#{quote.quoteNumber}</span>
+                          <div className="w-9 h-9 bg-zinc-900 rounded-lg border border-zinc-800 flex items-center justify-center text-zinc-400 group-hover:border-[#FF5A00]/40 transition-colors shrink-0">
+                            <span className="text-[10px] font-bold text-[#FF5A00] font-mono">#{quote.quoteNumber}</span>
                           </div>
                           <div className="min-w-0">
                             <p className="text-xs font-bold text-white group-hover:text-orange-400 transition-colors truncate">{quote.clientName}</p>
@@ -608,7 +608,7 @@ export default function QuotesPage({
                             type="button"
                             onClick={(e) => handleCopyLink(e, quote)}
                             title="Copiar Link Digital"
-                            className="p-1.5 bg-zinc-900 hover:bg-orange-500/15 border border-zinc-800 hover:border-[#FF9F1C]/20 text-zinc-400 hover:text-orange-400 rounded-lg transition-all"
+                            className="p-1.5 bg-zinc-900 hover:bg-orange-500/15 border border-zinc-800 hover:border-[#FF5A00]/20 text-zinc-400 hover:text-orange-400 rounded-lg transition-all"
                           >
                             <Copy className="w-3.5 h-3.5" />
                           </button>
@@ -662,7 +662,7 @@ export default function QuotesPage({
                                       <button
                                         type="button"
                                         onClick={(e) => handleTriggerAction(e, () => onDuplicateQuote(quote))}
-                                        className="w-full px-3 py-2 text-zinc-300 hover:bg-zinc-900 hover:text-[#FF9F1C] flex items-center justify-between"
+                                        className="w-full px-3 py-2 text-zinc-300 hover:bg-zinc-900 hover:text-[#FF5A00] flex items-center justify-between"
                                       >
                                         <span>Duplicar</span>
                                       </button>
@@ -785,7 +785,7 @@ export default function QuotesPage({
                     type="button"
                     onClick={handleSendEmail}
                     disabled={isSendingEmail}
-                    className="px-5 py-2.5 bg-[#FF9F1C] hover:opacity-95 text-black font-extrabold rounded-xl text-xs transition-all flex items-center gap-2 shadow-lg disabled:opacity-45 cursor-pointer"
+                    className="px-5 py-2.5 bg-[#FF5A00] hover:opacity-95 text-black font-extrabold rounded-xl text-xs transition-all flex items-center gap-2 shadow-lg disabled:opacity-45 cursor-pointer"
                   >
                     {isSendingEmail ? (
                       <>

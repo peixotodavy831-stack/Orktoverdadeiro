@@ -47,7 +47,7 @@ function toast(text: string, action?: { label: string; run: () => void }) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = label;
-    b.style.cssText = `min-height:40px;padding:0 14px;border:0;border-radius:10px;font:600 14px/1 inherit;font-family:inherit;${primary ? 'background:#FF8A00;color:#0B0B0B' : 'background:transparent;color:#B5B5B5'}`;
+    b.style.cssText = `min-height:40px;padding:0 14px;border:0;border-radius:10px;font:600 14px/1 inherit;font-family:inherit;${primary ? 'background:#FF5A00;color:#0B0B0B' : 'background:transparent;color:#B5B5B5'}`;
     b.onclick = () => { bar.remove(); run(); };
     bar.append(b);
   };

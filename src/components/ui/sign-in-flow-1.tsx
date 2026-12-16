@@ -36,7 +36,7 @@ const AnimatedNavLink = ({ href, children }: { href: string; children: React.Rea
     <a href={href} className="group relative inline-block overflow-hidden h-5 flex items-center text-sm whitespace-nowrap shrink-0">
       <div className="flex flex-col transition-transform duration-400 ease-out transform group-hover:-translate-y-1/2 whitespace-nowrap">
         <span className="text-zinc-500 whitespace-nowrap leading-none">{children}</span>
-        <span className="text-[#FF9F1C] whitespace-nowrap leading-none">{children}</span>
+        <span className="text-[#FF5A00] whitespace-nowrap leading-none">{children}</span>
       </div>
     </a>
   );
@@ -71,7 +71,7 @@ function MiniNavbar({ onStart }: { onStart: () => void }) {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <button onClick={onStart} className="px-4 py-2 sm:px-3 text-xs sm:text-sm font-semibold text-zinc-950 bg-gradient-to-br from-[#FF9F1C] to-[#e88d0e] rounded-full hover:from-[#FF9F1C] hover:to-[#ffa933] transition-all duration-200 whitespace-nowrap">
+          <button onClick={onStart} className="px-4 py-2 sm:px-3 text-xs sm:text-sm font-semibold text-zinc-950 bg-gradient-to-br from-[#FF5A00] to-[#e88d0e] rounded-full hover:from-[#FF5A00] hover:to-[#FF5A00] transition-all duration-200 whitespace-nowrap">
             Criar conta grátis
           </button>
         </div>
@@ -276,7 +276,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                   >
                     <div className="space-y-1 mb-8">
                       <h1 className="text-[2.2rem] font-bold leading-[1.1] tracking-tight">Identifique-se</h1>
-                      <p className="text-[1.2rem] text-zinc-400 font-light mt-2">Acesse a plataforma <span className="text-[#FF9F1C] font-semibold">ORKTO</span></p>
+                      <p className="text-[1.2rem] text-zinc-400 font-light mt-2">Acesse a plataforma <span className="text-[#FF5A00] font-semibold">ORKTO</span></p>
                     </div>
                     
                     <div className="space-y-4">
@@ -289,14 +289,14 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             aria-label="Seu e-mail"
-                            className="w-full backdrop-blur-[2px] bg-zinc-900/50 text-white border border-zinc-800 rounded-full py-4 pl-6 pr-16 focus:outline-none focus:border focus:border-[#FF9F1C]/50 focus:ring-1 focus:ring-[#FF9F1C]/30 text-center text-sm font-medium"
+                            className="w-full backdrop-blur-[2px] bg-zinc-900/50 text-white border border-zinc-800 rounded-full py-4 pl-6 pr-16 focus:outline-none focus:border focus:border-[#FF5A00]/50 focus:ring-1 focus:ring-[#FF5A00]/30 text-center text-sm font-medium"
                             required
                           />
                           <button 
                             type="submit"
                             aria-label="Continuar com e-mail"
                             disabled={arrowSliding}
-                            className="absolute right-1.5 top-1/2 -translate-y-1/2 text-zinc-950 w-11 h-11 flex items-center justify-center rounded-full bg-[#FF9F1C] hover:bg-[#FF9F1C]/90 transition-colors overflow-hidden shadow-lg shadow-[#FF9F1C]/20 cursor-pointer"
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 text-zinc-950 w-11 h-11 flex items-center justify-center rounded-full bg-[#FF5A00] hover:bg-[#FF5A00]/90 transition-colors overflow-hidden shadow-lg shadow-[#FF5A00]/20 cursor-pointer"
                           >
                             <motion.span className="flex items-center justify-center" animate={{ x: arrowSliding ? 44 : 0 }} transition={{ duration: 0.22 }} onAnimationComplete={() => { if (arrowSliding) { setStep('password'); setArrowSliding(false); } }}>
                               <svg aria-hidden="true" viewBox="0 0 32 24" className="w-7 h-6" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M3 14C9 10 17 15 28 10M20 4C23 7 25 8 28 10C25 13 23 16 20 20" /></svg>
@@ -309,7 +309,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                         onClick={handleBypassOrkto}
                         type="button"
                         className="backdrop-blur-[2px] w-full flex items-center justify-center gap-3 bg-zinc-900/50 hover:bg-zinc-800 text-white border border-zinc-800 rounded-full py-3.5 px-4 transition-colors font-medium text-sm mt-4 cursor-pointer">
-                        <PlayCircle aria-hidden="true" className="w-5 h-5 text-[#FF9F1C]" />
+                        <PlayCircle aria-hidden="true" className="w-5 h-5 text-[#FF5A00]" />
                         <span>Explorar demonstração</span>
                       </button>}
 
@@ -341,13 +341,13 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                       </>}
 
                       <p className="text-[10px] text-zinc-600 pt-2">
-                        Precisa de ajuda? <a href="mailto:ola@orkto.co" className="text-zinc-400 hover:text-[#FF9F1C] transition-colors">ola@orkto.co</a>
+                        Precisa de ajuda? <a href="mailto:ola@orkto.co" className="text-zinc-400 hover:text-[#FF5A00] transition-colors">ola@orkto.co</a>
                       </p>
 
                       <button
                         onClick={() => { setStep("forgot"); setResetEmail(email || ""); }}
                         type="button"
-                        className="text-xs font-semibold text-zinc-500 hover:text-[#FF9F1C] transition-all cursor-pointer block mx-auto pt-2 hover:underline relative z-30"
+                        className="text-xs font-semibold text-zinc-500 hover:text-[#FF5A00] transition-all cursor-pointer block mx-auto pt-2 hover:underline relative z-30"
                       >
                         Esqueci minha senha / código de acesso
                       </button>
@@ -402,7 +402,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                             placeholder="seu@email.com"
                             value={resetEmail}
                             onChange={(e) => setResetEmail(e.target.value)}
-                            className="w-full backdrop-blur-[2px] bg-zinc-900/50 text-white border border-zinc-800 rounded-full py-4 px-6 focus:outline-none focus:border focus:border-[#FF9F1C]/50 focus:ring-1 focus:ring-[#FF9F1C]/30 text-center text-sm font-medium"
+                            className="w-full backdrop-blur-[2px] bg-zinc-900/50 text-white border border-zinc-800 rounded-full py-4 px-6 focus:outline-none focus:border focus:border-[#FF5A00]/50 focus:ring-1 focus:ring-[#FF5A00]/30 text-center text-sm font-medium"
                             required
                           />
                         </div>
@@ -418,7 +418,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                           <button
                             type="submit"
                             disabled={isSubmitting}
-                            className="flex-1 py-3 bg-[#FF9F1C] text-black hover:opacity-90 rounded-full font-bold text-xs transition-all shadow-lg active:scale-95"
+                            className="flex-1 py-3 bg-[#FF5A00] text-black hover:opacity-90 rounded-full font-bold text-xs transition-all shadow-lg active:scale-95"
                           >
                             {isSubmitting ? 'Enviando…' : 'Enviar Link de Acesso'}
                           </button>
@@ -438,7 +438,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                   >
                     <div className="space-y-1 mb-8">
                       <h1 className="text-[2.2rem] font-bold leading-[1.1] tracking-tight">Criar Conta</h1>
-                      <p className="text-[1rem] text-zinc-400 font-light">Preencha seus dados para se cadastrar na plataforma <span className="text-[#FF9F1C] font-semibold">ORKTO</span></p>
+                      <p className="text-[1rem] text-zinc-400 font-light">Preencha seus dados para se cadastrar na plataforma <span className="text-[#FF5A00] font-semibold">ORKTO</span></p>
                     </div>
 
                     {authError && (
@@ -484,7 +484,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                           placeholder="Seu nome completo"
                           value={signupName}
                           onChange={(e) => setSignupName(e.target.value)}
-                          className="w-full backdrop-blur-[2px] bg-zinc-900/50 text-white border border-zinc-800 rounded-full py-4 px-6 focus:outline-none focus:border focus:border-[#FF9F1C]/50 focus:ring-1 focus:ring-[#FF9F1C]/30 text-center text-sm font-medium"
+                          className="w-full backdrop-blur-[2px] bg-zinc-900/50 text-white border border-zinc-800 rounded-full py-4 px-6 focus:outline-none focus:border focus:border-[#FF5A00]/50 focus:ring-1 focus:ring-[#FF5A00]/30 text-center text-sm font-medium"
                           required
                         />
                       </div>
@@ -494,7 +494,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                           placeholder="seu@email.com"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
-                          className="w-full backdrop-blur-[2px] bg-zinc-900/50 text-white border border-zinc-800 rounded-full py-4 px-6 focus:outline-none focus:border focus:border-[#FF9F1C]/50 focus:ring-1 focus:ring-[#FF9F1C]/30 text-center text-sm font-medium"
+                          className="w-full backdrop-blur-[2px] bg-zinc-900/50 text-white border border-zinc-800 rounded-full py-4 px-6 focus:outline-none focus:border focus:border-[#FF5A00]/50 focus:ring-1 focus:ring-[#FF5A00]/30 text-center text-sm font-medium"
                           required
                         />
                       </div>
@@ -506,7 +506,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                           autoComplete="new-password"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          className="w-full backdrop-blur-[2px] bg-zinc-900/50 text-white border border-zinc-800 rounded-full py-4 px-6 focus:outline-none focus:border focus:border-[#FF9F1C]/50 focus:ring-1 focus:ring-[#FF9F1C]/30 text-center text-sm font-medium"
+                          className="w-full backdrop-blur-[2px] bg-zinc-900/50 text-white border border-zinc-800 rounded-full py-4 px-6 focus:outline-none focus:border focus:border-[#FF5A00]/50 focus:ring-1 focus:ring-[#FF5A00]/30 text-center text-sm font-medium"
                           required
                           minLength={12}
                           maxLength={256}
@@ -526,7 +526,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                           disabled={!email || !password || !signupName || isSubmitting}
                           className={`flex-1 rounded-full font-medium py-3.5 border transition-all duration-300 ${
                             email && password && signupName && !isSubmitting
-                            ? "bg-[#FF9F1C] text-black border-transparent hover:bg-[#e88d0e]"
+                            ? "bg-[#FF5A00] text-black border-transparent hover:bg-[#e88d0e]"
                             : "bg-zinc-900 text-zinc-500 border-zinc-800 cursor-not-allowed"
                           }`}
                         >
@@ -577,7 +577,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                     </p>
 
                     <p className="text-[10px] text-zinc-600">
-                      Precisa de ajuda? <a href="mailto:ola@orkto.co" className="text-zinc-400 hover:text-[#FF9F1C] transition-colors">ola@orkto.co</a>
+                      Precisa de ajuda? <a href="mailto:ola@orkto.co" className="text-zinc-400 hover:text-[#FF5A00] transition-colors">ola@orkto.co</a>
                     </p>
                   </motion.div>
                 ) : step === "password" ? (
@@ -591,7 +591,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                   >
                     <div className="space-y-1 mb-8">
                       <h1 className="text-[2.2rem] font-bold leading-[1.1] tracking-tight">Sua Senha</h1>
-                      <p className="text-[1rem] text-zinc-400 font-light">Digite a senha para <span className="text-[#FF9F1C] font-semibold">{email}</span></p>
+                      <p className="text-[1rem] text-zinc-400 font-light">Digite a senha para <span className="text-[#FF5A00] font-semibold">{email}</span></p>
                     </div>
                     
                     {authError && (
@@ -607,7 +607,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                           placeholder="Sua senha"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          className="w-full backdrop-blur-[2px] bg-zinc-900/50 text-white border border-zinc-800 rounded-full py-4 px-6 focus:outline-none focus:border focus:border-[#FF9F1C]/50 focus:ring-1 focus:ring-[#FF9F1C]/30 text-center text-sm font-medium"
+                          className="w-full backdrop-blur-[2px] bg-zinc-900/50 text-white border border-zinc-800 rounded-full py-4 px-6 focus:outline-none focus:border focus:border-[#FF5A00]/50 focus:ring-1 focus:ring-[#FF5A00]/30 text-center text-sm font-medium"
                           required
                           minLength={6}
                           autoFocus
@@ -627,7 +627,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                           disabled={!password || isSubmitting}
                           className={`flex-1 rounded-full font-medium py-3.5 border transition-all duration-300 ${
                             password && !isSubmitting
-                            ? "bg-[#FF9F1C] text-black border-transparent hover:bg-[#e88d0e]" 
+                            ? "bg-[#FF5A00] text-black border-transparent hover:bg-[#e88d0e]" 
                             : "bg-zinc-900 text-zinc-500 border-zinc-800 cursor-not-allowed"
                           }`}
                         >
@@ -639,7 +639,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                     <button
                       onClick={() => { setStep("forgot"); setResetEmail(email || ""); }}
                       type="button"
-                      className="text-xs font-semibold text-zinc-500 hover:text-[#FF9F1C] transition-all cursor-pointer block mx-auto pt-2 hover:underline relative z-30"
+                      className="text-xs font-semibold text-zinc-500 hover:text-[#FF5A00] transition-all cursor-pointer block mx-auto pt-2 hover:underline relative z-30"
                     >
                       Esqueci minha senha
                     </button>
@@ -663,7 +663,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                       transition={{ duration: 0.5, delay: 0.5 }}
                       className="py-10"
                     >
-                      <div className="mx-auto w-20 h-20 rounded-full bg-gradient-to-br from-[#FF9F1C] to-[#e88d0e] flex items-center justify-center shadow-[0_0_40px_rgba(255,159,28,0.4)]">
+                      <div className="mx-auto w-20 h-20 rounded-full bg-gradient-to-br from-[#FF5A00] to-[#e88d0e] flex items-center justify-center shadow-[0_0_40px_rgba(255,159,28,0.4)]">
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 text-black" viewBox="0 0 20 20" fill="currentColor">
                           <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                         </svg>
@@ -675,7 +675,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                       animate={{ opacity: 1 }}
                       transition={{ delay: 1 }}
                       onClick={onSignInSuccess}
-                      className="w-full relative z-50 pointer-events-auto rounded-full bg-[#FF9F1C] text-black font-bold py-4 hover:bg-[#e88d0e] transition-colors uppercase tracking-widest text-sm shadow-[0_0_20px_rgba(255,159,28,0.2)]"
+                      className="w-full relative z-50 pointer-events-auto rounded-full bg-[#FF5A00] text-black font-bold py-4 hover:bg-[#e88d0e] transition-colors uppercase tracking-widest text-sm shadow-[0_0_20px_rgba(255,159,28,0.2)]"
                     >
                       Prosseguir ao Painel
                     </motion.button>
