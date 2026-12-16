@@ -25,6 +25,15 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import android.content.SharedPreferences;
+import java.io.BufferedInputStream;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
@@ -44,6 +53,172 @@ import java.io.OutputStream;
 public class OrktoShellPlugin extends Plugin {
 
     private static final int MAX_FILE_BYTES = 25 * 1024 * 1024;
+
+    // ---------- Atualização ao vivo das telas ----------
+    // O app leva as telas dentro da APK. Quando o site publica uma versão nova, o app baixa o
+    // pacote (zip), confere o SHA-256, descompacta em files/web/<versão> e passa a abrir dali.
+    // Se o pacote novo não chegar a abrir 3 vezes seguidas, volta para as telas da APK.
+
+    private static final String PREFS = "orkto_web";
+    private static final int MAX_BUNDLE_BYTES = 40 * 1024 * 1024;
+
+    private SharedPreferences webPrefs() {
+        return getContext().getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE);
+    }
+
+    private long installedVersionCode() {
+        try {
+            android.content.pm.PackageInfo p = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+            return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? p.getLongVersionCode() : p.versionCode;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private File webRoot() {
+        return new File(getContext().getFilesDir(), "web");
+    }
+
+    @Override
+    public void load() {
+        try {
+            SharedPreferences prefs = webPrefs();
+            String version = prefs.getString("version", null);
+            if (version == null) return;
+            File dir = new File(webRoot(), version);
+            boolean sameApk = prefs.getLong("apk", -1) == installedVersionCode();
+            boolean good = prefs.getBoolean("good", false);
+            int boots = prefs.getInt("boots", 0);
+            if (!sameApk || !new File(dir, "index.html").isFile() || (!good && boots >= 3)) {
+                discardWebBundle();
+                return;
+            }
+            prefs.edit().putInt("boots", boots + 1).apply();
+            getBridge().setServerBasePath(dir.getAbsolutePath());
+        } catch (Exception ignored) {
+            discardWebBundle();
+        }
+    }
+
+    private void discardWebBundle() {
+        webPrefs().edit().clear().apply();
+        deleteRecursive(webRoot());
+    }
+
+    private static void deleteRecursive(File file) {
+        if (file == null || !file.exists()) return;
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) deleteRecursive(child);
+        file.delete();
+    }
+
+    /** O JS chama quando a tela abriu bem: o pacote novo passa a ser considerado bom. */
+    @PluginMethod
+    public void markWebBundleGood(PluginCall call) {
+        webPrefs().edit().putBoolean("good", true).putInt("boots", 0).apply();
+        call.resolve();
+    }
+
+    /** Passa a abrir já o pacote baixado (recarrega a tela). */
+    @PluginMethod
+    public void applyWebBundle(PluginCall call) {
+        String version = webPrefs().getString("version", null);
+        File dir = version == null ? null : new File(webRoot(), version);
+        if (dir == null || !new File(dir, "index.html").isFile()) {
+            call.reject("NO_BUNDLE");
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            getBridge().setServerBasePath(dir.getAbsolutePath());
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void webBundleInfo(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("version", webPrefs().getString("version", ""));
+        ret.put("apk", installedVersionCode());
+        call.resolve(ret);
+    }
+
+    /** Baixa, confere e descompacta o pacote. Vale na próxima abertura; apply=true recarrega já. */
+    @PluginMethod
+    public void stageWebBundle(PluginCall call) {
+        final String url = call.getString("url");
+        final String version = call.getString("version");
+        final String sha256 = call.getString("sha256");
+        final boolean apply = Boolean.TRUE.equals(call.getBoolean("apply", false));
+        if (url == null || !url.startsWith("https://") || version == null || !version.matches("[A-Za-z0-9._-]{1,40}") || sha256 == null) {
+            call.reject("INVALID_BUNDLE");
+            return;
+        }
+        new Thread(() -> {
+            File zip = new File(getContext().getCacheDir(), "web-bundle.zip");
+            File target = new File(webRoot(), version);
+            File temp = new File(webRoot(), version + ".tmp");
+            try {
+                deleteRecursive(temp);
+                HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(30000);
+                if (connection.getResponseCode() != 200) throw new Exception("HTTP " + connection.getResponseCode());
+                MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                long total = 0;
+                try (InputStream in = new BufferedInputStream(connection.getInputStream()); FileOutputStream out = new FileOutputStream(zip)) {
+                    byte[] buffer = new byte[16384];
+                    int read;
+                    while ((read = in.read(buffer)) != -1) {
+                        total += read;
+                        if (total > MAX_BUNDLE_BYTES) throw new Exception("TOO_BIG");
+                        digest.update(buffer, 0, read);
+                        out.write(buffer, 0, read);
+                    }
+                }
+                StringBuilder hex = new StringBuilder();
+                for (byte b : digest.digest()) hex.append(String.format("%02x", b));
+                if (!hex.toString().equalsIgnoreCase(sha256)) throw new Exception("BAD_HASH");
+
+                temp.mkdirs();
+                String base = temp.getCanonicalPath() + File.separator;
+                long unzipped = 0;
+                try (ZipInputStream zin = new ZipInputStream(new BufferedInputStream(new FileInputStream(zip)))) {
+                    ZipEntry entry;
+                    while ((entry = zin.getNextEntry()) != null) {
+                        File out = new File(temp, entry.getName());
+                        if (!out.getCanonicalPath().startsWith(base)) throw new Exception("BAD_ENTRY");
+                        if (entry.isDirectory()) { out.mkdirs(); continue; }
+                        out.getParentFile().mkdirs();
+                        try (FileOutputStream fos = new FileOutputStream(out)) {
+                            byte[] buffer = new byte[16384];
+                            int read;
+                            while ((read = zin.read(buffer)) != -1) {
+                                unzipped += read;
+                                if (unzipped > MAX_BUNDLE_BYTES * 3L) throw new Exception("TOO_BIG");
+                                fos.write(buffer, 0, read);
+                            }
+                        }
+                    }
+                }
+                if (!new File(temp, "index.html").isFile()) throw new Exception("NO_INDEX");
+                String previous = webPrefs().getString("version", null);
+                deleteRecursive(target);
+                if (!temp.renameTo(target)) throw new Exception("RENAME");
+                webPrefs().edit().putString("version", version).putLong("apk", installedVersionCode())
+                    .putBoolean("good", false).putInt("boots", 0).apply();
+                if (previous != null && !previous.equals(version)) deleteRecursive(new File(webRoot(), previous));
+                zip.delete();
+                if (apply) {
+                    getActivity().runOnUiThread(() -> getBridge().setServerBasePath(target.getAbsolutePath()));
+                }
+                call.resolve();
+            } catch (Exception e) {
+                deleteRecursive(temp);
+                zip.delete();
+                call.reject(e.getMessage() == null ? "STAGE_FAILED" : e.getMessage());
+            }
+        }).start();
+    }
 
     @PluginMethod
     public void info(PluginCall call) {

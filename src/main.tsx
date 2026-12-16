@@ -9,12 +9,14 @@ import './index.css';
 import { installNativeApiBase, isBundledApp } from './lib/native-api-base';
 import { installNativeAuthListener } from './lib/native-auth';
 import { installNativeUpdateCheck } from './lib/native-update';
+import { installLiveUpdateCheck } from './lib/native-live-update';
 import { installNativePushListeners } from './lib/native-push';
 import { installOfflineNotice, markNativeDocument } from './lib/native-shell';
 
 installNativeApiBase();
 installNativeAuthListener();
 installNativeUpdateCheck();
+installLiveUpdateCheck();
 installNativePushListeners();
 markNativeDocument();
 if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', () => installOfflineNotice(), { once: true }); else installOfflineNotice();

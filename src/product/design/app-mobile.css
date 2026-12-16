@@ -92,3 +92,26 @@
   .orkto-inbox-conversation { animation: none; }
   .orkto-ptr[data-refreshing="true"] svg { animation-duration: 2s; }
 }
+
+/* ---- Hoje e Orçamentos no celular: ação primeiro, sem texto de vitrine ---- */
+@media (max-width: 1023px) {
+  .orkto-today .today-intro h1,
+  .orkto-today .today-intro-description { display: none; }
+  .orkto-today .today-intro h2 { margin-top: 4px; font-size: 22px; line-height: 1.2; letter-spacing: -0.01em; }
+  .orkto-today .today-date-row { margin-bottom: 2px; }
+  .orkto-today .today-refresh span { display: none; }
+  .orkto-today .today-refresh { min-width: 44px; min-height: 44px; justify-content: center; padding: 0; border-radius: 999px; }
+  .orkto-today .today-intro-actions { margin-top: 14px; }
+  .orkto-today .today-primary-action { flex: 1; min-height: 52px; justify-content: center; border-radius: 16px; font-size: 16px; }
+  /* Números numa fileira que rola, em vez de quatro cartões altos */
+  .orkto-today .today-metrics { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
+  .orkto-today .today-metrics::-webkit-scrollbar { display: none; }
+  .orkto-today .today-metric { flex: 0 0 62%; scroll-snap-align: start; }
+  /* Comando da WIA: um campo só, sem texto explicativo */
+  .orkto-today .today-wia-command > p,
+  .orkto-today .today-command-disclaimer { display: none; }
+  .orkto-today .today-wia-composer textarea { font-size: 16px; min-height: 52px; }
+
+  /* Orçamentos: título curto, botão grande e cartões com respiro */
+  .orkto-quotes-page { padding-inline: 16px; }
+}

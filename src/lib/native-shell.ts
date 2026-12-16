@@ -13,6 +13,10 @@ type OrktoShellPlugin = {
   setSystemBars?: (opts: { color: string; dark: boolean }) => Promise<void>;
   haptic?: (opts: { kind: 'tick' | 'confirm' }) => Promise<void>;
   printHtml?: (opts: { html: string; jobName: string }) => Promise<void>;
+  applyWebBundle?: () => Promise<void>;
+  markWebBundleGood?: () => Promise<void>;
+  webBundleInfo?: () => Promise<{ version?: string; apk?: number }>;
+  stageWebBundle?: (opts: { url: string; version: string; sha256: string; apply: boolean }) => Promise<void>;
   saveFile?: (opts: { data: string; filename: string; mimeType: string }) => Promise<{ savedTo: 'downloads' | 'app'; opened: boolean }>;
 };
 

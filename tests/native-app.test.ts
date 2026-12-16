@@ -103,3 +103,29 @@ test('capacitor: telas dentro da APK por padrão, site remoto só se pedido', as
   assert.match(source, /'dist-app'/);
   assert.match(source, /androidScheme: 'https'/);
 });
+
+test('atualização ao vivo: só baixa pacote diferente e compatível com a APK instalada', async () => {
+  const { parseWebManifest, shouldStageBundle } = await import('../src/lib/native-live-update.ts');
+  const sha = 'a'.repeat(64);
+  const ok = parseWebManifest({ webVersion: 'abc123', minVersionCode: 5, zip: '/download/web-bundle.zip', sha256: sha });
+  assert.ok(ok);
+  assert.equal(parseWebManifest({ webVersion: '../x', minVersionCode: 5, zip: '/a.zip', sha256: sha }), null);
+  assert.equal(parseWebManifest({ webVersion: 'a', minVersionCode: 5, zip: '//evil.test/a.zip', sha256: sha }), null);
+  assert.equal(parseWebManifest({ webVersion: 'a', minVersionCode: 5, zip: '/a.zip', sha256: 'curto' }), null);
+  assert.equal(shouldStageBundle('velha', 5, ok), true);
+  assert.equal(shouldStageBundle('abc123', 5, ok), false);
+  assert.equal(shouldStageBundle('velha', 4, ok), false);
+  assert.equal(shouldStageBundle('', 5, ok), false);
+  assert.equal(shouldStageBundle('dev', 5, ok), false);
+});
+
+test('build do app gera pacote de atualização e a Vercel o publica', async () => {
+  const script = await readFile('scripts/build-android-web.mjs', 'utf8');
+  assert.match(script, /web-bundle\.zip/);
+  assert.match(script, /web-version\.json/);
+  assert.match(await readFile('vite.config.ts', 'utf8'), /build-android-web\.mjs', '--bundle', '--soft'/);
+  const java = await readFile('android/app/src/main/java/co/orkto/app/OrktoShellPlugin.java', 'utf8');
+  assert.match(java, /stageWebBundle/);
+  assert.match(java, /BAD_HASH/);
+  assert.match(java, /BAD_ENTRY/);
+});
