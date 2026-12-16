@@ -37,6 +37,7 @@
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
     "lint:edge": "node scripts/typecheck-edge.mjs",
+    "android:web": "node scripts/build-android-web.mjs",
     "android:sync": "cap sync android",
     "android:icons": "powershell -ExecutionPolicy Bypass -File scripts/android-icons.ps1"
   },

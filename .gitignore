@@ -18,3 +18,6 @@ supabase/.temp/
 output/
 tests/visual/artifacts/
 .deploy/
+
+# Telas do app Android (geradas por npm run android:web)
+dist-app/

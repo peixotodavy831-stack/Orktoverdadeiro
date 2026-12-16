@@ -5,6 +5,7 @@
 // nova: quando /download/app-version.json anuncia um versionCode maior que o
 // instalado, mostramos um aviso com o botão "Atualizar" que baixa a APK.
 import { bridge, isNativeApp } from './native-auth-callback.js';
+import { shareOrigin } from './native-api-base.js';
 
 export const APP_VERSION_URL = '/download/app-version.json';
 export const APK_DOWNLOAD_PATH = '/download/orkto.apk';
@@ -52,7 +53,7 @@ function showBanner(latest: AppVersionManifest) {
   update.textContent = 'Atualizar';
   update.style.cssText = 'min-height:40px;padding:0 16px;border:0;border-radius:10px;background:#FF8A00;color:#0B0B0B;font:600 14px/1 inherit;font-family:inherit';
   update.onclick = () => {
-    const url = new URL(latest.apk, window.location.origin).toString();
+    const url = new URL(latest.apk, shareOrigin()).toString();
     // O WebView não baixa arquivos; o navegador do sistema baixa e o Android instala por cima.
     const browser = bridge()?.Plugins?.Browser;
     if (browser) void browser.open({ url });

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { canPrintNatively, printHtml } from '../lib/native-shell';
+import { shareOrigin } from '../lib/native-api-base';
 import { motion } from 'motion/react';
 import { 
   FileText, 
@@ -119,7 +120,7 @@ export default function QuoteDetail({
       const response = await fetch(`/api/live-quotes/from-quote/${encodeURIComponent(quote.id)}`, { method:'POST', headers:{ Authorization:`Bearer ${token}`, 'Content-Type':'application/json', 'x-idempotency-key':pendingQuotePublicationKey(quote.id) }, body:JSON.stringify({}) });
       const payload = await response.json().catch(() => null);
       if (!response.ok) throw new Error(payload?.error || 'Não foi possível criar o Orçamento Vivo.');
-      const link = `${window.location.origin}${payload.publicPath}`;
+      const link = `${shareOrigin()}${payload.publicPath}`;
       completeQuotePublication(quote.id);
       setLiveQuoteLink(link); setRecoveryNotice(`Orçamento Vivo versão ${payload.data.version} criado. O preço foi validado no Catálogo.`);
     } catch (cause) { setRecoveryError(cause instanceof Error ? cause.message : 'Não foi possível criar o Orçamento Vivo.'); }

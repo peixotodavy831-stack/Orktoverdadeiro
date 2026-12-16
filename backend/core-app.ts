@@ -127,11 +127,13 @@ app.set('trust proxy', 1);
 
 const configuredOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map(origin => origin.trim()).filter(Boolean);
 const allowedOrigins = process.env.APP_ENV === 'staging'
-  ? [...configuredOrigins, process.env.APP_URL, stagingPreviewOrigin(process.env)].filter((origin): origin is string => Boolean(origin))
+  ? [...configuredOrigins, process.env.APP_URL, stagingPreviewOrigin(process.env), 'https://localhost'].filter((origin): origin is string => Boolean(origin))
   : [
       'http://localhost:3000', 'http://localhost:4173', 'http://localhost:5173',
       'https://orktoverdeiro.vercel.app', 'https://orkto.co', 'https://www.orkto.co',
       'https://orkto.vercel.app', 'https://project-ao409.vercel.app',
+      // App Android com as telas dentro da APK (Capacitor, androidScheme https).
+      'https://localhost',
       ...configuredOrigins,
     ];
 
