@@ -1,8 +1,8 @@
 :root {
   color-scheme: light;
   --orkto-brand: #FF5A00;
-  --orkto-brand-hover: #E9890B;
-  --orkto-brand-text: #8A4B00;
+  --orkto-brand-hover: #E65100;
+  --orkto-brand-text: #C2410C;
   --orkto-brand-on-fill: #0B0B0B;
   --orkto-canvas: #F5F5F5;
   --orkto-surface-1: #FFFFFF;
@@ -19,7 +19,7 @@
   --orkto-attention: #8A5A00;
   --orkto-success: #16794A;
   --orkto-info: #245DB3;
-  --orkto-focus: #8A4B00;
+  --orkto-focus: #C2410C;
   --orkto-overlay: rgba(11, 11, 11, 0.48);
   --orkto-shadow-panel: 0 8px 24px rgba(0, 0, 0, 0.12);
   --orkto-radius-sm: 6px;
@@ -44,17 +44,17 @@
 .dark {
   color-scheme: dark;
   --orkto-brand: #FF5A00;
-  --orkto-brand-hover: #FFB347;
-  --orkto-brand-text: #FFC36D;
+  --orkto-brand-hover: #FF7A33;
+  --orkto-brand-text: #FF8A4C;
   --orkto-brand-on-fill: #0B0B0B;
-  --orkto-canvas: #0B0B0B;
-  --orkto-surface-1: #111111;
-  --orkto-surface-2: #1A1A1A;
-  --orkto-surface-3: #222222;
-  --orkto-border: #2B2B2B;
+  --orkto-canvas: #000000;
+  --orkto-surface-1: #1C1C1E;
+  --orkto-surface-2: #2C2C2E;
+  --orkto-surface-3: #3A3A3C;
+  --orkto-border: rgba(84, 84, 88, 0.6);
   --orkto-border-strong: #414141;
   --orkto-text-primary: #F5F5F5;
-  --orkto-text-secondary: #B8B8B8;
+  --orkto-text-secondary: rgba(235, 235, 245, 0.64);
   --orkto-text-muted: #929292;
   --orkto-text-disabled: #686868;
   --orkto-icon-primary: #E7E7E7;
@@ -62,7 +62,7 @@
   --orkto-attention: #F4B740;
   --orkto-success: #4FC18B;
   --orkto-info: #77A9FF;
-  --orkto-focus: #FFB347;
+  --orkto-focus: #FF8A4C;
   --orkto-overlay: rgba(0, 0, 0, 0.64);
   --orkto-shadow-panel: 0 8px 24px rgba(0, 0, 0, 0.34);
 }

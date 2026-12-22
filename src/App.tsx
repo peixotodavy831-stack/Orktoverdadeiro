@@ -303,7 +303,7 @@ export default function App() {
         whatsappNumber: data.whatsapp_number || '',
         whatsappTemplate: data.whatsapp_template || '',
         paymentInfo: data.payment_info || '',
-        quoteColor: data.quote_color || '#FF5A00',
+        quoteColor: data.quote_color || '#FF9F1C',
         address: data.address || '',
         profession: data.profession || '',
         brandName: data.brand_name || '',
@@ -537,7 +537,7 @@ export default function App() {
   const [onboardProfession, setOnboardProfession] = useState('Oficina');
   const [onboardBrandName, setOnboardBrandName] = useState('');
   const [onboardBrandTone, setOnboardBrandTone] = useState<'formal' | 'técnico' | 'comercial' | 'criativo'>('comercial');
-  const [onboardQuoteColor, setOnboardQuoteColor] = useState('#FF5A00');
+  const [onboardQuoteColor, setOnboardQuoteColor] = useState('#ff9f1c');
   const [onboardStep, setOnboardStep] = useState(1);
   const [onboardSubmitting, setOnboardSubmitting] = useState(false);
 
@@ -560,7 +560,7 @@ export default function App() {
       setOnboardProfession(userProfile.profession || 'Oficina');
       setOnboardBrandName(userProfile.brandName || userProfile.companyName || '');
       setOnboardBrandTone(userProfile.brandTone || 'comercial');
-      setOnboardQuoteColor(userProfile.quoteColor || '#FF5A00');
+      setOnboardQuoteColor(userProfile.quoteColor || '#ff9f1c');
     }
   }, [userProfile]);
 
@@ -932,7 +932,7 @@ export default function App() {
                       <div className="flex flex-wrap gap-2.5 pb-1">
                         {[
                           { name: 'Ouro Real', hex: '#f59e0b', bgClass: 'bg-[#f59e0b]' },
-                          { name: 'Orkto Orange', hex: '#FF5A00', bgClass: 'bg-[#FF5A00]' },
+                          { name: 'Orkto Orange', hex: '#ff9f1c', bgClass: 'bg-[#ff9f1c]' },
                           { name: 'Azul Premium', hex: '#3b82f6', bgClass: 'bg-[#3b82f6]' },
                           { name: 'Esmeralda Pix', hex: '#10b981', bgClass: 'bg-[#10b981]' },
                           { name: 'Dark Charcoal', hex: '#1f2937', bgClass: 'bg-[#1f2937]' },
@@ -990,7 +990,7 @@ export default function App() {
                           setOnboardSubmitting(false);
                           setUserProfile(prev => prev ? { ...prev, onboardingCompleted: true } : null);
                         }}
-                        className="px-6 py-3 bg-[#FF5A00] text-black font-extrabold text-sm rounded-xl shadow-lg transition-all cursor-pointer"
+                        className="px-6 py-3 bg-[#FF9F1C] text-black font-extrabold text-sm rounded-xl shadow-lg transition-all cursor-pointer"
                       >
                         Ir para o Painel →
                       </button>
@@ -1084,18 +1084,30 @@ export default function App() {
       />
       {/* Main Content Workspace viewport */}
       <main id="orkto-main" className={`relative flex h-full min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto ${currentView==='wia'?'wia-main':''}`}>
-        <div className={`orkto-app-bar sticky top-0 z-30 grid h-14 shrink-0 grid-cols-[48px_1fr_48px] items-center border-b px-2 orkto-product-border orkto-product-surface text-zinc-900 dark:text-white lg:hidden ${currentView === 'conversation' ? 'hidden' : ''}`}>
-          <span aria-hidden="true" />
-          <button type="button" onClick={() => setCurrentView('dashboard')} aria-label="ORKTO, ir para Hoje" className="orkto-app-bar-brand mx-auto flex min-h-11 items-center justify-center rounded-lg px-2"><OrktoLogo size="sm" showSlogan={false} darkMode={darkMode} /></button>
-          <button
-            type="button"
-            onClick={() => setDarkMode(value => !value)}
-            aria-label={darkMode ? 'Ativar modo claro' : 'Ativar modo escuro'}
-            aria-pressed={darkMode}
-            className="flex h-11 w-11 items-center justify-center rounded-full orkto-product-muted hover:orkto-product-surface-muted"
-          >
-            {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-          </button>
+        <div className={`orkto-app-bar sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b px-3 orkto-product-border orkto-product-surface text-zinc-900 dark:text-white lg:hidden ${currentView === 'conversation' ? 'hidden' : ''}`}>
+          <span className="orkto-app-bar-slot" aria-hidden="true" />
+          <button type="button" onClick={() => setCurrentView('dashboard')} aria-label={`ORKTO, ir para Hoje. Tela atual: ${appBarTitle}`} className="orkto-app-bar-brand flex min-h-11 items-center justify-center rounded-lg"><OrktoLogo size="sm" showSlogan={false} onlyO={false} darkMode={darkMode} /><span className="orkto-app-bar-title sr-only">{appBarTitle}</span></button>
+          <div className="orkto-app-bar-actions flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setDarkMode(value => !value)}
+              aria-label={darkMode ? 'Ativar modo claro' : 'Ativar modo escuro'}
+              aria-pressed={darkMode}
+              className="flex h-11 w-11 items-center justify-center rounded-lg orkto-product-muted hover:orkto-product-surface-muted"
+            >
+              {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsSidebarOpen(open => !open)}
+              aria-expanded={isSidebarOpen}
+              aria-label={isSidebarOpen ? 'Fechar menu' : 'Abrir menu'}
+              data-mobile-menu-trigger="true"
+              className="orkto-app-bar-menu flex h-11 w-11 items-center justify-center rounded-lg orkto-product-muted hover:orkto-product-surface-muted"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+          </div>
         </div>
         {/* Router Render with beautiful transitions */}
         <div className={`orkto-workspace-content relative min-h-0 w-full min-w-0 flex-1 ${currentView === 'wia' ? 'wia-workspace-viewport' : currentView === 'conversations' || currentView === 'conversation' ? 'overflow-hidden' : ''}`}>

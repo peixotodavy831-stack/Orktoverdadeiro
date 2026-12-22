@@ -36,7 +36,7 @@ export default function WiaInline({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <span className="inline-flex items-center gap-1 text-[9px] text-zinc-600"><ShieldCheck className="h-3.5 w-3.5" />controle humano</span>
-          {onPrimaryAction && <button type="button" onClick={onPrimaryAction} className="inline-flex items-center gap-2 rounded-xl bg-[#FF5A00] px-3.5 py-2.5 text-xs font-bold text-black hover:bg-[#FF5A00]">{primaryLabel}<ArrowRight className="h-3.5 w-3.5" /></button>}
+          {onPrimaryAction && <button type="button" onClick={onPrimaryAction} className="inline-flex items-center gap-2 rounded-xl bg-[#FF5A00] px-3.5 py-2.5 text-xs font-bold text-black hover:bg-[#ff9d2e]">{primaryLabel}<ArrowRight className="h-3.5 w-3.5" /></button>}
         </div>
       </div>
     </section>

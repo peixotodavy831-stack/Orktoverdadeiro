@@ -314,7 +314,7 @@ export const PromptInput = React.forwardRef<HTMLDivElement, PromptInputProps>(fu
             type="button"
             onClick={() => recording ? stopRecording() : hasContent ? void submit() : void startRecording()}
             disabled={disabled || status === 'sending'}
-            className="absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-full bg-[#FF5A00] text-black transition-colors hover:bg-[#FF5A00] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A00] disabled:bg-zinc-700 disabled:text-zinc-500"
+            className="absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-full bg-[#FF5A00] text-black transition-colors hover:bg-[#ff9d2e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A00] disabled:bg-zinc-700 disabled:text-zinc-500"
             aria-label={recording ? 'Parar gravação' : hasContent ? 'Enviar mensagem' : 'Usar voz'}
           >
             {status === 'sending' ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-500 border-t-black" /> : status === 'sent' ? <CheckCircle2 className="h-4 w-4" /> : status === 'error' ? <AlertCircle className="h-4 w-4" /> : recording ? <Square className="h-3 w-3 fill-current" /> : hasContent ? <ArrowUp className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
