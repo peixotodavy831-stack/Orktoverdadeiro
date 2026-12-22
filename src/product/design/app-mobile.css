@@ -23,6 +23,7 @@
   .orkto-mobile-dock > div { height: 64px; padding-inline: 4px; }
   .orkto-mobile-dock button { min-height: 56px; gap: 2px; font-size: 11px; letter-spacing: .01em; -webkit-tap-highlight-color: transparent; }
   .orkto-tab-icon { display: grid; place-items: center; width: 56px; height: 30px; border-radius: 15px; transition: background-color .18s ease; }
+  /* Aba ativa: só o ícone e o texto em laranja forte. Laranja transparente no escuro vira marrom. */
   .orkto-tab[aria-current="page"] .orkto-tab-icon { background: transparent; }
   .orkto-tab:active .orkto-tab-icon { background: var(--orkto-surface-2); }
   .orkto-tab-badge {
@@ -103,6 +104,10 @@
   .orkto-today .today-refresh { min-width: 44px; min-height: 44px; justify-content: center; padding: 0; border-radius: 999px; }
   .orkto-today .today-intro-actions { margin-top: 14px; }
   .orkto-today .today-primary-action { flex: 1; min-height: 52px; justify-content: center; border-radius: 16px; font-size: 16px; }
+  /* Números numa fileira que rola, em vez de quatro cartões altos */
+  .orkto-today .today-metrics { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
+  .orkto-today .today-metrics::-webkit-scrollbar { display: none; }
+  .orkto-today .today-metric { flex: 0 0 62%; scroll-snap-align: start; }
   /* Comando da WIA: um campo só, sem texto explicativo */
   .orkto-today .today-wia-command > p,
   .orkto-today .today-command-disclaimer { display: none; }
@@ -111,42 +116,3 @@
   /* Orçamentos: título curto, botão grande e cartões com respiro */
   .orkto-quotes-page { padding-inline: 16px; }
 }
-
-/* ---- Carrossel de cards empilhados (Hoje) ---- */
-.today-hero-grid > .orkto-stack-wrap { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
-.orkto-stack-dots { display: none; }
-@media (max-width: 1023px) {
-  .orkto-stack-wrap { margin-inline: -16px; }
-  .orkto-stack {
-    display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; perspective: 1000px;
-    padding: 8px 10% 14px; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
-    -webkit-overflow-scrolling: touch; outline: none;
-  }
-  .orkto-stack::-webkit-scrollbar { display: none; }
-  .orkto-stack-card { flex: 0 0 80%; scroll-snap-align: center; scroll-snap-stop: always; will-change: transform, opacity; transform-origin: center; }
-  .orkto-stack-card .today-metric { min-height: 148px; border-radius: 24px; padding: 20px; }
-  .orkto-stack-card .today-metric strong, .orkto-stack-card .today-metric [class*="text-3xl"], .orkto-stack-card .today-metric [class*="text-4xl"] { font-size: 44px; line-height: 1; font-variant-numeric: tabular-nums; }
-  .orkto-stack-dots { display: flex; justify-content: center; align-items: center; gap: 2px; margin-top: -4px; }
-  .orkto-stack-dots button {
-    position: relative; width: 24px; height: 24px; display: grid; place-items: center; background: transparent; border: 0; padding: 0;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .orkto-stack-dots button::after { content: ""; width: 6px; height: 6px; border-radius: 3px; background: var(--orkto-text-muted, #8a8a8a); opacity: .45; transition: width .2s ease, background-color .2s ease, opacity .2s ease; }
-  .orkto-stack-dots button[data-active="true"]::after { width: 18px; background: var(--orkto-brand); opacity: 1; }
-
-  /* ---- Barra de cima: só o logo, no centro ---- */
-  .orkto-app-bar { height: 52px; padding-inline: 8px; }
-  .orkto-app-bar-brand { justify-self: center; }
-
-  /* ---- Menu "Mais": uma coluna, linhas grandes, sem busca ---- */
-  .orkto-mobile-sheet .orkto-navigation-directory { gap: 20px; }
-  .orkto-mobile-sheet .orkto-navigation-directory > div:has(input[type="search"]) { display: none; }
-  .orkto-mobile-sheet .orkto-navigation-directory section { background: var(--orkto-surface-2, rgba(255,255,255,.04)); border-radius: 20px; padding: 4px 0; overflow: hidden; }
-  .orkto-mobile-sheet .orkto-navigation-directory h3 { padding: 12px 16px 4px; font-size: 13px; letter-spacing: .02em; text-transform: uppercase; }
-  .orkto-mobile-sheet .orkto-navigation-directory ul { display: block; }
-  .orkto-mobile-sheet .orkto-navigation-directory li + li { border-top: .5px solid var(--orkto-border, rgba(255,255,255,.08)); }
-  .orkto-mobile-sheet .orkto-navigation-directory li button { min-height: 56px; width: 100%; gap: 16px; padding-inline: 16px; font-size: 17px; border-radius: 0; }
-  .orkto-mobile-sheet .orkto-navigation-directory li button svg { width: 24px; height: 24px; padding: 0; color: var(--orkto-brand-text); }
-  .orkto-mobile-sheet .orkto-navigation-directory li button[aria-current="page"] { background: var(--orkto-brand-tint); color: var(--orkto-brand-text); }
-}
-@media (prefers-reduced-motion: reduce) { .orkto-stack-card { transition: none; } }

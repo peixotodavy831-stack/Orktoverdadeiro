@@ -45,7 +45,7 @@ export default function TubelightNavbar({
                   aria-current={isActive ? 'page' : undefined}
                   className={`relative flex h-full w-full touch-manipulation items-center justify-center rounded-2xl border transition-colors active:scale-95 ${
                     item.isSpecial
-                      ? 'border-orange-400 bg-[#FF5A00] text-zinc-950 shadow-[0_6px_18px_rgba(255,159,28,0.35)]'
+                      ? 'border-orange-400 bg-[#FF5A00] text-zinc-950 shadow-[0_6px_18px_rgba(255, 90, 0,0.35)]'
                       : isActive
                         ? 'border-orange-400/40 bg-orange-500/15 text-[#FF5A00] dark:bg-orange-500/20'
                         : 'border-zinc-200 bg-zinc-100 text-zinc-500 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:text-white'
