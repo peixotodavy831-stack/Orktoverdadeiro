@@ -1,0 +1,38 @@
+/* Carrossel 3D dos números do Hoje (só no celular). Sem sombras animadas e sem blur:
+   é o que trava WebView de Android. */
+.kpi-carousel { --kpi-w: min(72vw, 320px); --kpi-overlap: 6vw; margin: 4px -16px 0; }
+.kpi-carousel-track {
+  display: flex; align-items: center; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  padding: 18px calc(50% - var(--kpi-w) / 2 + var(--kpi-overlap)) 14px;
+  outline: none;
+}
+.kpi-carousel-track::-webkit-scrollbar { display: none; }
+.kpi-carousel-track:focus-visible { box-shadow: inset 0 0 0 2px var(--orkto-focus); border-radius: 20px; }
+.kpi-carousel-slide {
+  position: relative; flex: 0 0 var(--kpi-w); margin-inline: calc(var(--kpi-overlap) * -1);
+  scroll-snap-align: center; scroll-snap-stop: always; perspective: 1000px; cursor: pointer;
+}
+.kpi-carousel-card {
+  display: flex; flex-direction: column; justify-content: space-between; height: 164px; padding: 18px 20px;
+  border-radius: 20px; background: var(--orkto-surface-1); border: 1px solid var(--orkto-border);
+  color: var(--orkto-text-primary); will-change: transform, opacity; transform-origin: center center;
+  backface-visibility: hidden;
+}
+.dark .kpi-carousel-card { background: #1c1c1e; border-color: rgba(255, 255, 255, .08); }
+.kpi-carousel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.kpi-carousel-label { font-size: 15px; line-height: 20px; color: var(--orkto-text-secondary); }
+.kpi-carousel-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: var(--orkto-brand-text); background: var(--orkto-surface-2); flex: none; }
+.dark .kpi-carousel-icon { background: #2c2c2e; }
+.kpi-carousel-value { font-size: 44px; line-height: 1; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.kpi-carousel-note { font-size: 13px; line-height: 18px; color: var(--orkto-text-muted); }
+.kpi-carousel-dots { display: flex; justify-content: center; gap: 2px; }
+.kpi-carousel-dot { width: 24px; height: 24px; display: grid; place-items: center; background: transparent; border: 0; padding: 0; }
+.kpi-carousel-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--orkto-text-muted); opacity: .35; transition: opacity .2s, background-color .2s, width .2s; }
+.kpi-carousel-dot[aria-selected="true"]::before { width: 18px; border-radius: 4px; background: var(--orkto-brand); opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kpi-carousel { --kpi-overlap: 0px; }
+  .kpi-carousel-slide { padding-inline: 6px; perspective: none; }
+  .kpi-carousel-card { will-change: auto; }
+}

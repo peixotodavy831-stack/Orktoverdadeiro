@@ -9,6 +9,7 @@
 @import "./product/design/mobile-operations.css";
 @import "./product/design/app-mobile.css";
 @import "./product/design/wia-chat.css";
+@import "./product/design/ios-mobile.css";
 @source not "../.tmp-safe-build-*/**";
 
 @custom-variant dark (&:where(.dark, .dark *));

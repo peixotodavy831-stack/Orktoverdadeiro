@@ -1,6 +1,6 @@
 import {useModalFocus as useModalKeyboard} from '../ui/use-modal-focus';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowRight, MoreHorizontal, Plus, X } from 'lucide-react';
+import { ArrowRight, ChevronRight, MoreHorizontal, Plus, X } from 'lucide-react';
 import { OrktoIcon } from '../icons/orkto-icon';
 import { quickCreateItems, getActiveNavigationId } from './navigation-config';
 import type { ProductView } from '../types';
@@ -54,7 +54,7 @@ export function MobileNavigation({ currentView, onNavigate, menuOpen, onMenuOpen
         <div className="mx-auto grid h-16 max-w-xl grid-cols-5 items-center px-2">
           {dock.map(item => {
             const active = activeId === item.id;
-            if (item.id === 'more') return <button key={item.id} type="button" onClick={() => { hapticTap(); onMenuOpenChange(true); }} aria-label="Mais módulos" aria-haspopup="dialog" aria-expanded={menuOpen} aria-current={moreActive ? 'page' : undefined} style={moreActive ? {color: 'var(--orkto-brand-text)'} : undefined} className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-xs orkto-product-muted"><MoreHorizontal size={21} aria-hidden="true" /><span>Mais</span></button>;
+            if (item.id === 'more') return <button key={item.id} type="button" onClick={() => { hapticTap(); onMenuOpenChange(true); }} aria-label="Mais módulos" aria-haspopup="dialog" aria-expanded={menuOpen} aria-current={moreActive ? 'page' : undefined} style={moreActive ? {color: 'var(--orkto-brand-text)'} : undefined} className={`orkto-tab relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] ${moreActive ? 'font-semibold' : 'orkto-product-muted'}`}><span className="orkto-tab-icon"><MoreHorizontal size={24} aria-hidden="true" /></span><span>Mais</span></button>;
             const badge = badges?.[item.id] ?? 0;
             return <button key={item.id} type="button" onClick={() => { if (!item.view) return; if (!active) hapticTap(); navigate(item.view); }} aria-current={active ? 'page' : undefined} aria-label={badge > 0 ? `${item.label}, ${badge} não lida${badge === 1 ? '' : 's'}` : item.label} className={`orkto-tab relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] ${active ? 'font-semibold' : 'orkto-product-muted'}`} style={active ? { color: 'var(--orkto-brand-text)' } : undefined}>
               {item.icon && <span className="orkto-tab-icon relative"><OrktoIcon name={item.icon} size={22} />{badge > 0 && <span aria-hidden="true" className="orkto-tab-badge">{badge > 99 ? '99+' : badge}</span>}</span>}
@@ -67,17 +67,22 @@ export function MobileNavigation({ currentView, onNavigate, menuOpen, onMenuOpen
 
       {menuOpen && <div className="fixed inset-0 z-[140] lg:hidden" onMouseDown={event => { if (event.target === event.currentTarget) onMenuOpenChange(false); }}>
         <div className="absolute inset-0 bg-[var(--orkto-overlay)]" aria-hidden="true" onMouseDown={() => onMenuOpenChange(false)} />
-        <section ref={menuRef} role="dialog" aria-modal="true" aria-labelledby="mobile-menu-title" onKeyDown={handlePanelKeyDown} className="orkto-mobile-sheet absolute inset-x-0 bottom-0 flex max-h-[min(90dvh,760px)] flex-col overflow-hidden rounded-t-2xl border-t p-4 pb-[max(16px,env(safe-area-inset-bottom))] orkto-product-border orkto-product-surface shadow-[var(--orkto-shadow-panel)]">
-          <div className="mx-auto mb-4 h-1 w-10 rounded-full orkto-product-surface-muted" aria-hidden="true" />
-          <div className="mb-3 flex items-center justify-between">
-            <h2 id="mobile-menu-title" className="text-lg font-semibold">Mais</h2>
-            <button type="button" data-autofocus="true" onClick={() => onMenuOpenChange(false)} aria-label="Fechar menu" className="flex h-11 w-11 items-center justify-center rounded-lg orkto-product-muted hover:orkto-product-surface-muted"><X size={18} /></button>
+        <section ref={menuRef} role="dialog" aria-modal="true" aria-labelledby="mobile-menu-title" onKeyDown={handlePanelKeyDown} className="orkto-mobile-sheet orkto-ios-sheet absolute inset-x-0 bottom-0 flex flex-col overflow-hidden">
+          <div className="orkto-ios-grabber" aria-hidden="true" />
+          <div className="orkto-ios-sheet-head">
+            <span aria-hidden="true" />
+            <h2 id="mobile-menu-title">Mais</h2>
+            <button type="button" data-autofocus="true" onClick={() => onMenuOpenChange(false)} aria-label="Fechar menu" className="orkto-ios-text-button">Fechar</button>
           </div>
-          <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label="Todos os módulos">
-            <NavigationDirectory currentView={currentView} onNavigate={navigate}/>
-            <button type="button" onClick={()=>{onMenuOpenChange(false);setQuickCreateOpen(true);}} className="mt-4 flex min-h-11 w-full items-center gap-2 rounded-lg border px-3 text-sm orkto-product-border orkto-product-muted"><Plus size={18} aria-hidden="true"/>Outras criações</button>
+          <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain orkto-ios-sheet-body" aria-label="Todos os módulos">
+            <NavigationDirectory currentView={currentView} onNavigate={navigate} variant="grouped"/>
+            <section className="orkto-ios-group" aria-label="Criar">
+              <ul className="orkto-ios-list"><li><button type="button" onClick={()=>{onMenuOpenChange(false);setQuickCreateOpen(true);}} className="orkto-ios-row"><span className="orkto-ios-row-icon" style={{background:'#8E8E93'}} aria-hidden="true"><Plus size={17}/></span><span className="orkto-ios-row-label">Outras criações</span><ChevronRight size={18} className="orkto-ios-chevron" aria-hidden="true"/></button></li></ul>
+            </section>
+            <section className="orkto-ios-group" aria-label="Conta">
+              <ul className="orkto-ios-list"><li><button type="button" onClick={onSignOut} className="orkto-ios-row orkto-ios-row-danger"><OrktoIcon name="signout" size={18} />Sair</button></li></ul>
+            </section>
           </nav>
-          <button type="button" onClick={onSignOut} className="mt-3 flex min-h-12 w-full items-center gap-3 border-t pt-3 text-left text-sm orkto-product-border orkto-product-muted"><OrktoIcon name="signout" size={18} />Sair</button>
         </section>
       </div>}
 
