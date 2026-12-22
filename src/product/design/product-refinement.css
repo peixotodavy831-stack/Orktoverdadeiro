@@ -2,11 +2,9 @@
 .orkto-glass-shell {
   --orkto-brand: #ff5a00;
   --orkto-brand-hover: #ed5200;
-  --orkto-brand-text: #c84300;
+  --orkto-brand-text: #c2410c;
   --orkto-brand-on-fill: #17120e;
-  --orkto-brand-tint: #ffe9dc;
-  --orkto-brand-tint-border: #ffc9ad;
-  --orkto-focus: #c84300;
+  --orkto-focus: #c2410c;
   --orkto-glass-canvas: #f4f1eb;
   --orkto-glass-fill: rgba(255, 254, 251, .78);
   --orkto-glass-edge: rgba(88, 71, 51, .17);
@@ -20,26 +18,24 @@
   background: var(--orkto-glass-canvas);
 }
 .dark .orkto-glass-shell {
-  --orkto-brand-hover: #ff7433;
-  --orkto-brand-text: #ff7a33;
-  --orkto-brand-tint: #2a1608;
-  --orkto-brand-tint-border: #5c2a0e;
-  --orkto-focus: #ff8a4d;
-  --orkto-glass-canvas: #111110;
-  --orkto-glass-fill: rgba(32, 32, 31, .76);
+  --orkto-brand-hover: #ff7a33;
+  --orkto-brand-text: #ff8a4c;
+  --orkto-focus: #ff8a4c;
+  --orkto-glass-canvas: #000000;
+  --orkto-glass-fill: #1c1c1e;
   --orkto-glass-highlight: rgba(255, 245, 229, .045);
-  --orkto-glass-edge: rgba(244, 229, 208, .13);
-  --orkto-glass-soft: rgba(53, 49, 44, .54);
-  --orkto-glass-control: rgba(21, 20, 18, .86);
-  --orkto-glass-elevated: rgba(35, 33, 30, .97);
+  --orkto-glass-edge: rgba(255, 255, 255, .08);
+  --orkto-glass-soft: #2c2c2e;
+  --orkto-glass-control: #1c1c1e;
+  --orkto-glass-elevated: #2c2c2e;
   --orkto-glass-shadow: 0 8px 24px rgba(0, 0, 0, .12);
-  --orkto-text-secondary: #c2bbb1;
-  --orkto-text-muted: #aaa297;
+  --orkto-text-secondary: rgba(235, 235, 245, .64);
+  --orkto-text-muted: rgba(235, 235, 245, .5);
 }
 .orkto-glass-shell #orkto-main,
 .orkto-glass-shell #visual-main,
 .orkto-glass-shell .orkto-today-glass {
-  background: radial-gradient(ellipse at 85% 0%, rgba(255, 90, 0, .025), transparent 46%), var(--orkto-glass-canvas);
+  background: var(--orkto-glass-canvas);
 }
 .orkto-glass-shell ::selection { background: #ff5a0038; color: var(--orkto-text-primary); }
 .orkto-glass-shell :is(input, textarea) { caret-color: var(--orkto-brand); }

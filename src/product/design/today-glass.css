@@ -14,7 +14,7 @@
   --orkto-glass-canvas: #0c0f12;
 }
 .orkto-glass-shell {
-  background: radial-gradient(ellipse at 5% 93%, rgba(255, 159, 28, .1), transparent 34%), var(--orkto-glass-canvas);
+  background: radial-gradient(ellipse at 5% 93%, rgba(255, 90, 0, .1), transparent 34%), var(--orkto-glass-canvas);
 }
 .orkto-sidebar-glass {
   height: calc(100dvh - 16px);
@@ -39,7 +39,7 @@
 .orkto-today-glass {
   position: relative;
   isolation: isolate;
-  background: radial-gradient(ellipse at 56% 5%, rgba(255, 159, 28, .1), transparent 45%), radial-gradient(ellipse at 0% 80%, rgba(120, 151, 181, .09), transparent 55%), var(--orkto-glass-canvas);
+  background: radial-gradient(ellipse at 56% 5%, rgba(255, 90, 0, .1), transparent 45%), radial-gradient(ellipse at 0% 80%, rgba(120, 151, 181, .09), transparent 55%), var(--orkto-glass-canvas);
 }
 .orkto-today-glass > * { position: relative; }
 .today-hero-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(290px, .9fr); gap: 20px; align-items: stretch; }
@@ -63,7 +63,7 @@
 .today-orbit-ring { position: absolute; inset: 15px 5px; border: 1px solid color-mix(in srgb, var(--orkto-brand) 44%, transparent); border-radius: 50%; transform: rotate(-32deg); }
 .today-orbit-ring-two { inset: 3px 28px; transform: rotate(32deg); border-color: color-mix(in srgb, var(--orkto-brand) 28%, transparent); }
 .today-orbit-ring-three { inset: 25px -1px; transform: rotate(26deg); border-color: var(--orkto-glass-edge); }
-.today-wia-core { position: relative; display: grid; place-items: center; width: 72px; height: 72px; border: 1px solid color-mix(in srgb, var(--orkto-brand) 65%, transparent); border-radius: 20px; color: var(--orkto-brand-text); background: linear-gradient(145deg, color-mix(in srgb, var(--orkto-brand) 22%, transparent), transparent), var(--orkto-glass-fill); box-shadow: 0 10px 24px rgba(255, 143, 0, .12); font-size: 18px; font-weight: 650; letter-spacing: -.02em; }
+.today-wia-core { position: relative; display: grid; place-items: center; width: 72px; height: 72px; border: 1px solid color-mix(in srgb, var(--orkto-brand) 65%, transparent); border-radius: 20px; color: var(--orkto-brand-text); background: linear-gradient(145deg, color-mix(in srgb, var(--orkto-brand) 22%, transparent), transparent), var(--orkto-glass-fill); box-shadow: 0 10px 24px rgba(255, 90, 0, .12); font-size: 18px; font-weight: 650; letter-spacing: -.02em; }
 .today-orbit-point { position: absolute; width: 5px; height: 5px; border-radius: 50%; left: 15px; bottom: 34px; background: var(--orkto-brand); }
 .today-command-capabilities { display: grid; gap: 14px; color: var(--orkto-text-secondary); font-size: 11px; line-height: 1.4; }
 .today-command-capabilities li { display: flex; align-items: center; gap: 8px; }

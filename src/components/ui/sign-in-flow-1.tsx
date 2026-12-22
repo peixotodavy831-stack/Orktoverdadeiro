@@ -71,7 +71,7 @@ function MiniNavbar({ onStart }: { onStart: () => void }) {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <button onClick={onStart} className="px-4 py-2 sm:px-3 text-xs sm:text-sm font-semibold text-zinc-950 bg-gradient-to-br from-[#FF5A00] to-[#e88d0e] rounded-full hover:from-[#FF5A00] hover:to-[#FF5A00] transition-all duration-200 whitespace-nowrap">
+          <button onClick={onStart} className="px-4 py-2 sm:px-3 text-xs sm:text-sm font-semibold text-zinc-950 bg-gradient-to-br from-[#FF5A00] to-[#e88d0e] rounded-full hover:from-[#FF5A00] hover:to-[#ffa933] transition-all duration-200 whitespace-nowrap">
             Criar conta grátis
           </button>
         </div>
@@ -663,7 +663,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                       transition={{ duration: 0.5, delay: 0.5 }}
                       className="py-10"
                     >
-                      <div className="mx-auto w-20 h-20 rounded-full bg-gradient-to-br from-[#FF5A00] to-[#e88d0e] flex items-center justify-center shadow-[0_0_40px_rgba(255,159,28,0.4)]">
+                      <div className="mx-auto w-20 h-20 rounded-full bg-gradient-to-br from-[#FF5A00] to-[#e88d0e] flex items-center justify-center shadow-[0_0_40px_rgba(255, 90, 0,0.4)]">
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 text-black" viewBox="0 0 20 20" fill="currentColor">
                           <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                         </svg>
@@ -675,7 +675,7 @@ export const SignInPage = ({ className, onSignInSuccess, onSignUp, onDemoLogin, 
                       animate={{ opacity: 1 }}
                       transition={{ delay: 1 }}
                       onClick={onSignInSuccess}
-                      className="w-full relative z-50 pointer-events-auto rounded-full bg-[#FF5A00] text-black font-bold py-4 hover:bg-[#e88d0e] transition-colors uppercase tracking-widest text-sm shadow-[0_0_20px_rgba(255,159,28,0.2)]"
+                      className="w-full relative z-50 pointer-events-auto rounded-full bg-[#FF5A00] text-black font-bold py-4 hover:bg-[#e88d0e] transition-colors uppercase tracking-widest text-sm shadow-[0_0_20px_rgba(255, 90, 0,0.2)]"
                     >
                       Prosseguir ao Painel
                     </motion.button>

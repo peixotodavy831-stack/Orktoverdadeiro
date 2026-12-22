@@ -8,7 +8,7 @@ import TodayRadarPanel from './today-radar-panel';
 import PulsoCounter from './pulso-counter';
 import { buildTodayLists, type TodayListItem } from '../today-lists';
 import { formatBRL } from '../../utils/format';
-import { StackCarousel } from '../ui/stack-carousel';
+import { KpiCarousel, useIsMobileLayout, type KpiItem } from '../components/kpi-carousel';
 
 interface TodayV2PageProps {
   user?: { displayName?: string | null } | null;
@@ -134,6 +134,14 @@ export default function TodayV2Page({
   const greeting = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
   const dateLabel = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
+  const isMobile = useIsMobileLayout();
+  const metricItems: KpiItem[] = [
+    { id: 'conversations', label: 'Conversas prioritárias', value: inbox.status === 'success' ? attentionConversations.length : '—', note: inbox.status === 'success' ? 'Na fila consultada' : 'Aguardando a Inbox', icon: <Inbox size={18} /> },
+    { id: 'deals', label: 'Negócios abertos', value: deals.status === 'success' ? deals.data.filter(deal => deal.status === 'open').length : '—', note: deals.status === 'success' ? 'Negócios carregados' : 'Aguardando negócios', icon: <BriefcaseBusiness size={18} /> },
+    { id: 'quotes', label: 'Propostas pendentes', value: dataLoading || dataError ? '—' : pendingQuotes.length, note: dataError ? 'Dados indisponíveis' : 'Acompanhe o retorno', icon: <Clock3 size={18} /> },
+    { id: 'approvals', label: 'Ações para revisar', value: wia.status === 'success' ? approvalActions.length : '—', note: wia.status === 'success' ? 'Na lista carregada' : 'Aguardando a WIA', icon: <ShieldCheck size={18} /> },
+  ];
+
   const handleRetryAll = () => {
     setRetryVersion(version => version + 1);
     onRetryAppData?.();
@@ -160,12 +168,9 @@ export default function TodayV2Page({
           </form>
           <p className="today-command-disclaimer">Seu pedido abre para revisão. Nenhum registro é criado aqui.</p>
         </aside>
-        <StackCarousel className="today-metrics" label="Resumo da operação">
-          <div className="today-metric today-glass-panel"><Metric label="Conversas prioritárias" value={inbox.status === 'success' ? attentionConversations.length : '—'} note={inbox.status === 'success' ? 'Na fila consultada' : 'Aguardando a Inbox'} icon={<Inbox size={18} />} /></div>
-          <div className="today-metric today-glass-panel"><Metric label="Negócios abertos" value={deals.status === 'success' ? deals.data.filter(deal => deal.status === 'open').length : '—'} note={deals.status === 'success' ? 'Negócios carregados' : 'Aguardando negócios'} icon={<BriefcaseBusiness size={18} />} /></div>
-          <div className="today-metric today-glass-panel"><Metric label="Propostas pendentes" value={dataLoading || dataError ? '—' : pendingQuotes.length} note={dataError ? 'Dados indisponíveis' : 'Acompanhe o retorno'} icon={<Clock3 size={18} />} /></div>
-          <div className="today-metric today-glass-panel"><Metric label="Ações para revisar" value={wia.status === 'success' ? approvalActions.length : '—'} note={wia.status === 'success' ? 'Na lista carregada' : 'Aguardando a WIA'} icon={<ShieldCheck size={18} />} /></div>
-        </StackCarousel>
+        {isMobile ? <KpiCarousel label="Resumo da operação" items={metricItems} /> : <section className="today-metrics" aria-label="Resumo da operação">
+          {metricItems.map(item => <div key={item.id} className="today-metric today-glass-panel"><Metric label={item.label} value={item.value} note={item.note} icon={item.icon} /></div>)}
+        </section>}
       </div>
       <section aria-labelledby="today-lists-title" className="today-glass-panel mt-5 space-y-3 p-4 sm:p-5">
         <div><h2 id="today-lists-title" className="today-section-title">O que mexe no seu dinheiro hoje</h2><p className="mt-1 text-xs orkto-product-muted">Calculado a partir dos seus orçamentos. Nada é enviado ou cobrado daqui.</p></div>
